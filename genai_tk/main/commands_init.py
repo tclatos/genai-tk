@@ -109,12 +109,12 @@ def _copy_tree(src_traversable, dest: Path, force: bool, written_ref) -> None:
 _INSTALLABLE_EXTRAS: dict[str, str] = {
     "aio-sandbox": "AIO sandbox (OpenSandbox, agent-sandbox client)",
     "deerflow": "DeerFlow agent harness and TUI",
-    "browser": "Browser automation (Playwright)",
     "nlp": "NLP with spaCy and English language models (~500 MB)",
     "postgres": "PostgreSQL vector store",
     "streamlit": "Streamlit web interface",
-    "baml": "BAML structured extraction",
+    "linkml": "LinkML structured extraction and schema tooling",
     "chromadb": "ChromaDB vector database",
+    "docling": "Docling local document conversion (PDF, Office, HTML)",
 }
 
 
@@ -157,11 +157,6 @@ def _print_next_steps(app_name: str, installed_extras: list[str], with_graph: bo
     for name, info in FEATURES.items():
         status = "[green]✓[/green]" if name in installed_extras else "  "
         console.print(f"  {status} [cyan]{name:<14}[/cyan] {info.description}")
-
-    console.print("\n[bold]BAML structured extraction:[/bold]")
-    console.print("  baml-cli is a native binary — it must be a direct dep to be exposed:")
-    console.print("  [dim]uv add baml-py[/dim]                                (exposes baml-cli in your venv)")
-    console.print(f"  [dim]uv run baml-cli init --dest {pkg}/baml_src[/dim]  (scaffold BAML under your package)")
 
     console.print("\n[bold]IDE setup[/bold] [dim](copy the command for your IDE):[/dim]")
     console.print("  VS Code + Copilot : already configured via .github/copilot-instructions.md")

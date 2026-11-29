@@ -488,7 +488,10 @@ classes:
     tree_root: true
     attributes:
       title:
+        description: Exact name or title of the workflow as stated in the document.
         required: true
+        annotations:
+          prompt: "Extract the exact name/title of the workflow from the text (e.g. 'Deploy')."
       steps:
         range: AbstractStep
         multivalued: true

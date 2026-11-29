@@ -81,10 +81,22 @@ class LinkMLCommands(CliTopCommand):
                 str | None,
                 typer.Option("--out-file", help="Output filename (.json)"),
             ] = None,
+            var: Annotated[
+                list[str] | None,
+                typer.Option("--var", "-v", help="Template variable KEY=VALUE (repeatable)"),
+            ] = None,
             force: bool = typer.Option(False, "--force", help="Force reprocessing even if cached"),
         ) -> None:
             """Execute LinkML structured extraction on a single input text or file."""
             console = Console()
+
+            parsed_vars: dict[str, str] = {}
+            for item in var or []:
+                if "=" not in item:
+                    console.print(f"[red]Error: --var must use KEY=VALUE format, got '{item}'[/red]")
+                    raise typer.Exit(1)
+                k, v = item.split("=", 1)
+                parsed_vars[k.strip()] = v
 
             if file_path:
                 input_text = file_path
@@ -106,8 +118,10 @@ class LinkMLCommands(CliTopCommand):
             if not input_text:
                 if not sys.stdin.isatty():
                     input_text = sys.stdin.read().strip()
+                elif parsed_vars:
+                    input_text = ""
                 else:
-                    console.print("[red]Error: No input provided via --input, --file, or stdin[/red]")
+                    console.print("[red]Error: No input provided via --input, --file, --var, or stdin[/red]")
                     raise typer.Exit(1)
 
             try:
@@ -122,6 +136,7 @@ class LinkMLCommands(CliTopCommand):
                     output_dir=output_dir,
                     output_file=output_file,
                     force=force,
+                    template_vars=parsed_vars or None,
                 )
             except Exception as exc:
                 console.print(f"[red]Error executing LinkML extraction: {exc}[/red]")

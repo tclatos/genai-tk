@@ -62,12 +62,6 @@ FEATURES: dict[str, FeatureInfo] = {
         check_modules=["deerflow"],
         install_cmd='uv sync --extra deerflow  # or: uv add "genai-tk[deerflow]"',
     ),
-    "browser": FeatureInfo(
-        description="Browser automation (Playwright)",
-        packages=["playwright"],
-        check_modules=["playwright"],
-        install_cmd='uv sync --extra browser  # or: uv add "genai-tk[browser]"',
-    ),
     "nlp": FeatureInfo(
         description="NLP with spaCy, English language models, and Presidio PII detection",
         packages=["spacy", "presidio-analyzer", "presidio-anonymizer"],
@@ -85,12 +79,6 @@ FEATURES: dict[str, FeatureInfo] = {
         packages=["streamlit"],
         check_modules=["streamlit"],
         install_cmd='uv sync --extra streamlit  # or: uv add "genai-tk[streamlit]"',
-    ),
-    "baml": FeatureInfo(
-        description="BAML structured data extraction",
-        packages=["baml-py"],
-        check_modules=["baml_py"],
-        install_cmd='uv sync --extra baml  # or: uv add "genai-tk[baml]"',
     ),
     "linkml": FeatureInfo(
         description="LinkML structured data extraction, Pydantic generation, and SchemaView",

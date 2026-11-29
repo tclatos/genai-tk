@@ -182,7 +182,7 @@ class LocalTraceLog(BaseCallbackHandler):
             logger.warning(f"local_trace_log write failed: {exc}")
 
 
-# ── Standalone helpers (LiteLLM, BAML, custom) ────────────────────────────────
+# ── Standalone helpers (LiteLLM, LinkML, custom) ────────────────────────────────
 
 
 def log_llm_call(
@@ -198,12 +198,12 @@ def log_llm_call(
 ) -> None:
     """Write a single LLM call record to the local JSONL log.
 
-    Suitable for use as a LiteLLM success/failure callback or from BAML collectors.
+    Suitable for use as a LiteLLM success/failure callback or custom loggers.
     Does nothing if the local log singleton is not yet initialised.
 
     Args:
         model: Model identifier string.
-        framework: Source framework name (``litellm``, ``baml``, etc.).
+        framework: Source framework name (``litellm``, ``linkml``, etc.).
         prompt: Optional prompt text (truncated per config).
         response: Optional response text (truncated per config).
         tokens_in: Input token count.
@@ -233,35 +233,6 @@ def log_llm_call(
             error=error,
         )
     )
-
-
-def baml_log_usage(collector: Any, model: str, prompt_snippet: str | None = None) -> None:
-    """Log token usage from a BAML collector to the local JSONL log.
-
-    Args:
-        collector: BAML ``BamlTracer`` or ``Collector`` instance.
-        model: Model identifier string.
-        prompt_snippet: Optional truncated prompt text to store.
-    """
-    if LocalTraceLog._instance is None:
-        return
-    try:
-        usage = getattr(collector, "usage", None) or {}
-        tokens_in: int | None = getattr(usage, "input_tokens", None) or (
-            usage.get("input_tokens") if isinstance(usage, dict) else None
-        )
-        tokens_out: int | None = getattr(usage, "output_tokens", None) or (
-            usage.get("output_tokens") if isinstance(usage, dict) else None
-        )
-        log_llm_call(
-            model=model,
-            framework="baml",
-            prompt=prompt_snippet,
-            tokens_in=tokens_in,
-            tokens_out=tokens_out,
-        )
-    except Exception as exc:
-        logger.warning(f"baml_log_usage failed: {exc}")
 
 
 def get_session_id() -> str:

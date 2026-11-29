@@ -660,21 +660,6 @@ wheels = [
 ]
 
 [[package]]
-name = "baml-py"
-version = "0.223.0"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/d7/1842274b48fe12ff383927283cc8cd6ce6b5d6bd6d60c4b9946b96ef13bc/baml_py-0.223.0-cp38-abi3-macosx_10_12_x86_64.whl", hash = "sha256:8f5282318333e94a0e9483c1c14179ff4f3d5fc6ad33f8fa9b5b677014c39c90", size = 21813824, upload-time = "2026-06-23T23:59:53.951Z" },
-    { url = "https://files.pythonhosted.org/packages/d6/89/499374c4fe8ef278ab531aacf602ca56254b92319f83d748f0d695a19d65/baml_py-0.223.0-cp38-abi3-macosx_11_0_arm64.whl", hash = "sha256:79704fe95cc26dfe41e27c3074357f85e2a5d04fd499aab1bcfb97f2242b240c", size = 20676660, upload-time = "2026-06-23T23:59:56.407Z" },
-    { url = "https://files.pythonhosted.org/packages/49/2c/568a27090155a86f8a8bb34ff20c1ce9f80de879b5ec7e74f4ed9381e30c/baml_py-0.223.0-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:f1eba3a83d4692e723a3d1442d26e5178d72fd77bc1ab165c7a41f225ba4b1ae", size = 24370225, upload-time = "2026-06-23T23:59:58.731Z" },
-    { url = "https://files.pythonhosted.org/packages/c2/2b/9a8857f3c42a8a55cca2a737a8a9a31de84a215f2a06b184c182b5ec1317/baml_py-0.223.0-cp38-abi3-manylinux_2_24_aarch64.whl", hash = "sha256:463dae411fe21de1f5ddccdf38ce55f008a5956d63fb5eb3dde0577fa285608f", size = 23736398, upload-time = "2026-06-24T00:00:01.118Z" },
-    { url = "https://files.pythonhosted.org/packages/80/2b/2c295c3ca91dfac072100262a918558e2293a50aad500089bf2bb0429c42/baml_py-0.223.0-cp38-abi3-musllinux_1_1_aarch64.whl", hash = "sha256:d8211e4f48d3e679776b54e05425db4ef8660c7448408489476465309daca916", size = 24126261, upload-time = "2026-06-24T00:00:03.883Z" },
-    { url = "https://files.pythonhosted.org/packages/81/1b/7ac664c05f9704f12fe4c4cb8fd001aa78b1c02f11463c56ba5acc029a4c/baml_py-0.223.0-cp38-abi3-musllinux_1_1_x86_64.whl", hash = "sha256:fac3abc52cdc62b6c4c881e4a58b1f06c4baec62cbf265ae31f7af614b95a86b", size = 24612237, upload-time = "2026-06-24T00:00:06.573Z" },
-    { url = "https://files.pythonhosted.org/packages/e4/c4/d790cebed2f38c6040c926473e41e8a04c79357da614e5603014862aa68b/baml_py-0.223.0-cp38-abi3-win_amd64.whl", hash = "sha256:15e7ffbca26b73441f350d42635c68e802df822923cb29822b17b9d36e58c442", size = 22012895, upload-time = "2026-06-24T00:00:09.236Z" },
-    { url = "https://files.pythonhosted.org/packages/93/b4/b7d8c36333b3d3b1cd26cb7e47cc01cfa5122957f75346f14ab05ff2a4e6/baml_py-0.223.0-cp38-abi3-win_arm64.whl", hash = "sha256:f2316454f2db47cc5dc231f9b5858e55db2415bc31097e4f3e40d2dcf6c9569d", size = 20366612, upload-time = "2026-06-24T00:00:12.314Z" },
-]
-
-[[package]]
 name = "bcrypt"
 version = "5.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2645,6 +2630,7 @@ dependencies = [
     { name = "omegaconf" },
     { name = "openai" },
     { name = "openpyxl" },
+    { name = "pandas" },
     { name = "pathspec" },
     { name = "prefect" },
     { name = "prefect-yaml" },
@@ -2677,7 +2663,6 @@ aio-sandbox = [
 ]
 all = [
     { name = "agent-sandbox" },
-    { name = "baml-py" },
     { name = "chromadb" },
     { name = "deerflow-harness", extra = ["tui"] },
     { name = "docling" },
@@ -2690,7 +2675,6 @@ all = [
     { name = "linkml-runtime" },
     { name = "opensandbox" },
     { name = "opensandbox-server" },
-    { name = "playwright" },
     { name = "presidio-analyzer" },
     { name = "presidio-anonymizer" },
     { name = "psycopg", extra = ["binary"] },
@@ -2698,12 +2682,6 @@ all = [
     { name = "spacy" },
     { name = "streamlit" },
     { name = "streamlit-monaco" },
-]
-baml = [
-    { name = "baml-py" },
-]
-browser = [
-    { name = "playwright" },
 ]
 chromadb = [
     { name = "chromadb" },
@@ -2768,7 +2746,6 @@ requires-dist = [
     { name = "abbreviations", specifier = ">=0.2.5" },
     { name = "ag-ui-protocol", specifier = ">=1.0.0" },
     { name = "agent-sandbox", marker = "extra == 'aio-sandbox'", specifier = ">=0.0.24" },
-    { name = "baml-py", marker = "extra == 'baml'", specifier = "==0.223.0" },
     { name = "bcrypt", specifier = ">=4.0" },
     { name = "beartype", specifier = ">=0.21.0" },
     { name = "bm25s", specifier = ">=0.2.13" },
@@ -2782,7 +2759,7 @@ requires-dist = [
     { name = "easyocr", marker = "extra == 'docling'", specifier = ">=1.7" },
     { name = "fastembed", specifier = ">=0.8.0" },
     { name = "fuzzysearch", specifier = ">=0.8.0" },
-    { name = "genai-tk", extras = ["aio-sandbox", "deerflow", "browser", "nlp", "postgres", "streamlit", "baml", "chromadb", "docling", "linkml"], marker = "extra == 'all'" },
+    { name = "genai-tk", extras = ["aio-sandbox", "deerflow", "nlp", "postgres", "streamlit", "chromadb", "docling", "linkml"], marker = "extra == 'all'" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "jinaai", specifier = ">=0.2.10" },
     { name = "jinja2", specifier = ">=3.1.0" },
@@ -2827,8 +2804,8 @@ requires-dist = [
     { name = "opensandbox-server", marker = "extra == 'aio-sandbox'", specifier = ">=0.1.7" },
     { name = "opentelemetry-exporter-otlp", marker = "extra == 'monitoring'", specifier = ">=1.25" },
     { name = "opentelemetry-sdk", marker = "extra == 'monitoring'", specifier = ">=1.25" },
+    { name = "pandas", specifier = ">=2.0.0" },
     { name = "pathspec", specifier = ">=1.0.2,<1.1.1" },
-    { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.51.0" },
     { name = "prefect", specifier = ">=3.6.7" },
     { name = "prefect-yaml" },
     { name = "presidio-analyzer", marker = "extra == 'nlp'", specifier = ">=2.2.362" },
@@ -2858,7 +2835,7 @@ requires-dist = [
     { name = "xxhash", specifier = ">=3.6.0" },
     { name = "zvec", specifier = ">=0.5.0" },
 ]
-provides-extras = ["aio-sandbox", "deerflow", "browser", "nlp", "postgres", "streamlit", "baml", "linkml", "chromadb", "docling", "monitoring", "all"]
+provides-extras = ["aio-sandbox", "deerflow", "nlp", "postgres", "streamlit", "linkml", "chromadb", "docling", "monitoring", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -6799,25 +6776,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d7/9a/8475be631fb33ca1466915e70fd594c42a4e84b512db650eaa14f90fe75d/platformdirs-4.14.5.tar.gz", hash = "sha256:32e9921db7385aa8169bee4fe9501923e5715ba9fb7ea3b9c69b0d8e0639f7a1", size = 71464, upload-time = "2026-11-04T16:54:50.358Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7c/ae/ecbbbfd0e4343a6a521d49b3c8656fb4643dee2a4f6eaf941cf3280391a8/platformdirs-4.14.5-py3-none-any.whl", hash = "sha256:8e778c6fa421516f4d3369449f8df3b0e1b72c0e0005fe88e3ec772d0a14e750", size = 35402, upload-time = "2026-11-04T16:54:48.875Z" },
-]
-
-[[package]]
-name = "playwright"
-version = "1.65.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "greenlet" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/26/bfd17cb22beaab2c41ae68b245338ca25b83bffd809fa8d4117d648002d6/playwright-1.65.0.tar.gz", hash = "sha256:81f6a4c56e25d2e0f66232c3548649b17697ee3211e222aae78d4ecafad51918", size = 10224005, upload-time = "2026-11-09T21:10:01.425Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/8c/e98c8ac52e9187bff759893a4009bf468dbd56255dc34ad8f53c8e77f10c/playwright-1.65.0-py3-none-macosx_10_13_x86_64.whl", hash = "sha256:78d2bd6127463552ddd890516e5eb4cc805559af474aa5ccf5b62e907972ce16", size = 50319011, upload-time = "2026-11-09T21:09:30.436Z" },
-    { url = "https://files.pythonhosted.org/packages/c4/5d/213c3f278d4f3b110d61b4082222c52b9f7187d3f4ca3dde2d217e0d752f/playwright-1.65.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:229d6b184de3da7bf292cc38a63ee82aefb5c9f0a4233b1142f3ffb1cbd410ec", size = 48808710, upload-time = "2026-11-09T21:09:34.587Z" },
-    { url = "https://files.pythonhosted.org/packages/73/76/ed4f88c6cc56a31b21c9820df74b65d1fef8f0500b8bc85c5f994a3b9d36/playwright-1.65.0-py3-none-macosx_11_0_universal2.whl", hash = "sha256:17e8e46065aa1a2e2aa3c3efde37788fecd0e5e645c7020780ebe684305118ca", size = 50319014, upload-time = "2026-11-09T21:09:38.488Z" },
-    { url = "https://files.pythonhosted.org/packages/a9/5c/fddffe92237452d23b19c4703ca8a2ddffc3da9eaf4424b0f019dd5608f3/playwright-1.65.0-py3-none-manylinux1_x86_64.whl", hash = "sha256:e8e4d4a177bef2c2f2a17019febadded1c84cd1499b80f7100bb30ff20df7bad", size = 53470748, upload-time = "2026-11-09T21:09:42.382Z" },
-    { url = "https://files.pythonhosted.org/packages/c0/ff/952586cd6d9ec43739d66fa6bfebfd92656ab03e97bc54659b23c23ad069/playwright-1.65.0-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:9072e6394fec07e56e17fec0ca271a7847dda4716db9d716291d1f7344f199bb", size = 53142506, upload-time = "2026-11-09T21:09:46.401Z" },
-    { url = "https://files.pythonhosted.org/packages/fe/21/af53bd727a8dfb7289c9f5c9477f84aa3dd8d9e7786ed68b65c9e2625ec3/playwright-1.65.0-py3-none-win32.whl", hash = "sha256:d9efef7b809020325d3d1bb34eb05c93865199274319249c9f6a77cd17fd8573", size = 42664070, upload-time = "2026-11-09T21:09:50.532Z" },
-    { url = "https://files.pythonhosted.org/packages/8c/0d/32e96514b48fabd16ece31bae11afba5e18cf425123fb7c36c6b8bd8db8f/playwright-1.65.0-py3-none-win_amd64.whl", hash = "sha256:ab22611318e8747477c949c81b055ee6e224ecedf66c2a794209c7fd0210a743", size = 42664080, upload-time = "2026-11-09T21:09:54.425Z" },
-    { url = "https://files.pythonhosted.org/packages/ac/d6/2a75d6eeda7b23e1b241ef898ed53bc3ea134ff52d2c959c770dce843e3c/playwright-1.65.0-py3-none-win_arm64.whl", hash = "sha256:67f0b1a80d0d2d4349f67c1ccfeceaa067f1d85aaac32d4d81dd3e971a96ddbb", size = 38367903, upload-time = "2026-11-09T21:09:58.28Z" },
 ]
 
 [[package]]

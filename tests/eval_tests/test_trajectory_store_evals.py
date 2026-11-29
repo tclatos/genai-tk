@@ -154,8 +154,9 @@ async def test_captured_trajectory_correctness_judge(tmp_path: Path) -> None:
         )
         agent = await _create_deep_agent(model, [echo], MemorySaver(), profile, middlewares=[], backend=None)
         handler = get_relay_callback_handler()
+        inputs = "Use the echo tool to echo 'hello', then tell me the result."
         await agent.ainvoke(
-            {"messages": "Use the echo tool to echo 'hello', then tell me the result."},
+            {"messages": inputs},
             config={"configurable": {"thread_id": "1"}, "callbacks": [handler]},
         )
         await flush_nemo_relay_async()
@@ -172,8 +173,8 @@ async def test_captured_trajectory_correctness_judge(tmp_path: Path) -> None:
                 {
                     "kind": "correctness",
                     "judge": get_llm("fast_model", streaming=False),
-                    "inputs": "Use the echo tool to echo 'hello', then tell me the result.",
-                    "reference_outputs": "echo:hello",
+                    "inputs": inputs,
+                    "reference_outputs": "The echo tool returned hello (or 'hello').",
                 }
             ],
             store=store,

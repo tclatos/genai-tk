@@ -9,7 +9,7 @@ workflows:
           output_dir: "${paths.data_root}/processed"
 
       - id: summarize
-        run: genai_tk.workflow.prefect.flows.baml_flow.baml_flow
+        run: genai_tk.workflow.prefect.flows.linkml_flow.linkml_flow
         after: [process]
         with:
           source_dir: "${paths.data_root}/processed"

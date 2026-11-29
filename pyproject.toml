@@ -107,6 +107,7 @@ dependencies = [
     # ============================================
     "scipy>=1.18.1",
     "laya>=0.4.35",
+    "pandas>=2.0.0",
 ]
 
 [project.urls]
@@ -143,11 +144,6 @@ deerflow = [
     "deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@795af20a6b79b22fd9e95f674554605c5bfb6cdc#subdirectory=backend/packages/harness",
 ]
 
-# Browser automation
-browser = [
-    "playwright>=1.51.0", # Browser automation via CDP
-]
-
 # NLP: spaCy + Presidio PII detection. The spaCy language model (e.g. en_core_web_md) is NOT pinned here
 # because it is hosted on GitHub, which breaks `uv sync`/`uv run` on networks that cannot reach it.
 # It is downloaded on first use by SpaCyModelManager (see genai_tk/extra/nlp/model_manager.py).
@@ -167,9 +163,6 @@ postgres = [
 
 # Streamlit web interface
 streamlit = ["streamlit>=1.49", "streamlit-monaco>=0.1.3"]
-
-# BAML structured extraction — baml-py ships both the runtime and the baml-cli command
-baml = ["baml-py==0.223.0"]
 
 # LinkML structured extraction and schema tooling
 linkml = [
@@ -193,7 +186,7 @@ monitoring = [
 ]
 
 # Everything (for full installs / CI images)
-all = ["genai-tk[aio-sandbox,deerflow,browser,nlp,postgres,streamlit,baml,chromadb,docling,linkml]"]
+all = ["genai-tk[aio-sandbox,deerflow,nlp,postgres,streamlit,chromadb,docling,linkml]"]
 
 [dependency-groups]
 # Developer-only groups (NOT published to PyPI).

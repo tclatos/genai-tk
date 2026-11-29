@@ -127,10 +127,8 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
 
     def _build_browser_env(self) -> dict[str, str]:
         """Build browser-related environment variables for the sandbox container."""
-        from genai_tk.agents.tools.sandbox_browser.factory import _load_browser_config  # noqa: PLC0415
-
-        browser_config = _load_browser_config()
-        locale_tag = browser_config.locale
+        locale_tag = "fr-FR"
+        timezone_id = "Europe/Paris"
         locale_env = f"{locale_tag.replace('-', '_')}.UTF-8"
         env = dict(self.config.env_vars)
 
@@ -139,7 +137,7 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
         # version and navigator.userAgentData brands, which is detectable.
         # Clear it unless the caller explicitly opted into a custom UA.
         env.setdefault("BROWSER_USER_AGENT", "")
-        env.setdefault("TZ", browser_config.timezone_id)
+        env.setdefault("TZ", timezone_id)
         env.setdefault("LANG", locale_env)
         env.setdefault("LC_ALL", locale_env)
         env.setdefault("LANGUAGE", f"{locale_tag.replace('-', '_')}:{locale_tag.split('-')[0]}")
@@ -149,9 +147,9 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
         # not inject TLS-altering flags such as --ignore-certificate-errors.
         browser_extra_args = env.get("BROWSER_EXTRA_ARGS", "").strip()
         if "--lang=" not in browser_extra_args:
-            browser_extra_args = f"{browser_extra_args} --lang={browser_config.locale}".strip()
+            browser_extra_args = f"{browser_extra_args} --lang={locale_tag}".strip()
         if "--time-zone-for-testing=" not in browser_extra_args:
-            browser_extra_args = f"{browser_extra_args} --time-zone-for-testing={browser_config.timezone_id}".strip()
+            browser_extra_args = f"{browser_extra_args} --time-zone-for-testing={timezone_id}".strip()
         if "--disable-blink-features=AutomationControlled" not in browser_extra_args:
             browser_extra_args = f"{browser_extra_args} --disable-blink-features=AutomationControlled".strip()
         env["BROWSER_EXTRA_ARGS"] = browser_extra_args

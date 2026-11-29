@@ -9,11 +9,19 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Literal, TypeAlias
 
 from langchain_core.messages import HumanMessage
 from loguru import logger
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+if TYPE_CHECKING:
+    from langchain_core.language_models.chat_models import BaseChatModel
+
+    from genai_tk.core.factories.llm_factory import LlmFactory
+    from genai_tk.core.models.models_dev import ModelProfile
 
 try:
     from genai_tk.extra.structured.exceptions import StructuredOutputError
@@ -35,8 +43,139 @@ class ModelCapabilityError(StructuredOutputError):
         super().__init__(msg)
 
 
+# ---------------------------------------------------------------------------
+# Multimodal Domain Models (Pydantic v2)
+# ---------------------------------------------------------------------------
+
+
+class ContentPayload(BaseModel):
+    """Normalized metadata and raw/encoded representation of multimodal content."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    filename: str = Field(..., description="File name including extension")
+    mime_type: str = Field(..., description="MIME type of the media")
+    b64: str | None = Field(default=None, description="Base64-encoded file payload")
+    data_url: str | None = Field(default=None, description="RFC 2397 Data URI")
+    url: str | None = Field(default=None, description="Remote HTTP/HTTPS URL")
+    file_id: str | None = Field(default=None, description="Provider-managed file identifier")
+
+    @field_validator("mime_type")
+    @classmethod
+    def _normalize_mime(cls, v: str) -> str:
+        return v.strip().lower()
+
+    @field_validator("filename")
+    @classmethod
+    def _normalize_filename(cls, v: str) -> str:
+        return v.strip() or "document.pdf"
+
+
+class OpenAIFileRef(BaseModel):
+    """File reference payload within an OpenAI / OpenRouter / EdenAI file content block."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    file_id: str | None = Field(default=None, description="Provider-managed file ID")
+    filename: str | None = Field(default=None, description="Filename of the file")
+    file_url: str | None = Field(default=None, description="Remote URL of the file")
+    file_data: str | None = Field(default=None, description="Data URI of the file content")
+
+
+class OpenAIFileBlock(BaseModel):
+    """File content block formatted for OpenAI / OpenRouter / EdenAI."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["file"] = "file"
+    file: OpenAIFileRef
+
+
+class AnthropicSource(BaseModel):
+    """Source payload for an Anthropic document block."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["base64", "url"]
+    media_type: str | None = None
+    data: str | None = None
+    url: str | None = None
+
+
+class AnthropicDocumentBlock(BaseModel):
+    """Document content block formatted for Anthropic Claude."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["document"] = "document"
+    source: AnthropicSource
+
+
+class GoogleMediaBlock(BaseModel):
+    """Media content block formatted for Google Gemini."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["media"] = "media"
+    mime_type: str
+    data: str
+
+
+class LangChainFileBlock(BaseModel):
+    """Standard fallback file content block for LangChain."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["file"] = "file"
+    url: str | None = None
+    file_id: str | None = None
+    base64: str | None = None
+    mime_type: str | None = None
+
+
+class ImageUrlRef(BaseModel):
+    """Image URL payload for standard image_url content block."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    url: str
+    detail: str = "auto"
+
+
+class ImageContentBlock(BaseModel):
+    """Image content block formatted for LangChain / OpenAI vision."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["image_url"] = "image_url"
+    image_url: ImageUrlRef
+
+
+class TextContentBlock(BaseModel):
+    """Text content block for LangChain messages."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["text"] = "text"
+    text: str
+
+
+MultimodalBlock: TypeAlias = (
+    OpenAIFileBlock
+    | AnthropicDocumentBlock
+    | GoogleMediaBlock
+    | LangChainFileBlock
+    | ImageContentBlock
+    | TextContentBlock
+)
+
+ContentBlockDict: TypeAlias = dict[str, object]
+ContentSource: TypeAlias = Path | bytes | str | ContentPayload
+LlmCapabilityTarget: TypeAlias = str | object
+
+
 def validate_llm_capabilities(
-    target: Any,
+    target: LlmCapabilityTarget,
     requires_pdf: bool = False,
     requires_vision: bool = False,
 ) -> None:
@@ -44,13 +183,14 @@ def validate_llm_capabilities(
 
     Accepts an LLM identifier string, LlmInfo, or LlmFactory instance.
     """
-    profile = None
-    provider = ""
-    model_id = str(target)
+    profile: ModelProfile | None = None
+    provider: str = ""
+    model_id: str = str(target)
 
     try:
         from genai_tk.core.factories.llm_factory import LlmFactory
 
+        factory: LlmFactory | object
         if isinstance(target, str):
             factory = LlmFactory(llm=target)
         else:
@@ -157,11 +297,14 @@ def normalize_pdf_orientation(pdf_bytes: bytes) -> bytes:
 
 
 def _prepare_payload(
-    content: Path | bytes | str,
+    content: ContentSource,
     default_filename: str = "document.pdf",
     default_mime_type: str = "application/pdf",
-) -> dict[str, Any]:
+) -> ContentPayload:
     """Normalize file or image content into payload metadata (b64, data_url, url, or file_id)."""
+    if isinstance(content, ContentPayload):
+        return content
+
     filename = default_filename
     mime_type = default_mime_type
 
@@ -175,14 +318,14 @@ def _prepare_payload(
             raw_bytes = normalize_pdf_orientation(raw_bytes)
         b64 = base64.b64encode(raw_bytes).decode("ascii")
         data_url = f"data:{mime_type};base64,{b64}"
-        return {"filename": filename, "mime_type": mime_type, "b64": b64, "data_url": data_url}
+        return ContentPayload(filename=filename, mime_type=mime_type, b64=b64, data_url=data_url)
 
     if isinstance(content, bytes):
         if mime_type == "application/pdf":
             content = normalize_pdf_orientation(content)
         b64 = base64.b64encode(content).decode("ascii")
         data_url = f"data:{mime_type};base64,{b64}"
-        return {"filename": filename, "mime_type": mime_type, "b64": b64, "data_url": data_url}
+        return ContentPayload(filename=filename, mime_type=mime_type, b64=b64, data_url=data_url)
 
     if isinstance(content, str):
         content_str = content.strip()
@@ -190,7 +333,7 @@ def _prepare_payload(
             url_filename = content_str.split("?")[0].rstrip("/").split("/")[-1]
             if url_filename:
                 filename = url_filename
-            return {"filename": filename, "mime_type": mime_type, "url": content_str}
+            return ContentPayload(filename=filename, mime_type=mime_type, url=content_str)
 
         if content_str.startswith("data:"):
             # Data URI: data:application/pdf;base64,...
@@ -198,7 +341,7 @@ def _prepare_payload(
             extracted_mime = header.replace("data:", "").partition(";")[0]
             if extracted_mime:
                 mime_type = extracted_mime
-            return {"filename": filename, "mime_type": mime_type, "b64": b64_part, "data_url": content_str}
+            return ContentPayload(filename=filename, mime_type=mime_type, b64=b64_part, data_url=content_str)
 
         # Check if local path exists
         try:
@@ -213,35 +356,35 @@ def _prepare_payload(
                     raw_bytes = normalize_pdf_orientation(raw_bytes)
                 b64 = base64.b64encode(raw_bytes).decode("ascii")
                 data_url = f"data:{mime_type};base64,{b64}"
-                return {"filename": filename, "mime_type": mime_type, "b64": b64, "data_url": data_url}
+                return ContentPayload(filename=filename, mime_type=mime_type, b64=b64, data_url=data_url)
         except (OSError, ValueError):
             pass
 
         # Check for provider-managed file_id (e.g. file-abc123 or uuid)
         if content_str.startswith("file-") or (len(content_str) == 36 and content_str.count("-") == 4):
-            return {"filename": filename, "mime_type": mime_type, "file_id": content_str}
+            return ContentPayload(filename=filename, mime_type=mime_type, file_id=content_str)
 
         # Assume raw base64 string
         data_url = f"data:{mime_type};base64,{content_str}"
-        return {"filename": filename, "mime_type": mime_type, "b64": content_str, "data_url": data_url}
+        return ContentPayload(filename=filename, mime_type=mime_type, b64=content_str, data_url=data_url)
 
     raise TypeError(f"Unsupported content type for multimodal input: {type(content).__name__}")
 
 
 def format_file_content_block(
-    file: Path | bytes | str,
+    file: ContentSource,
     filename: str | None = None,
     mime_type: str = "application/pdf",
     provider: str | None = None,
-    chat_model: Any = None,
-) -> dict[str, Any]:
+    chat_model: BaseChatModel | object | None = None,
+) -> dict[str, object]:
     """Format a file (such as a PDF) into a model-compatible content block dictionary.
 
     Supports OpenAI, OpenRouter, EdenAI, Anthropic, Google, and standard LangChain formats.
     """
     payload = _prepare_payload(file, default_filename=filename or "document.pdf", default_mime_type=mime_type)
-    resolved_filename = filename or payload.get("filename") or "document.pdf"
-    resolved_mime = payload.get("mime_type") or mime_type
+    resolved_filename = filename or payload.filename or "document.pdf"
+    resolved_mime = payload.mime_type or mime_type
 
     # Determine provider hints
     prov = (provider or "").lower()
@@ -257,95 +400,62 @@ def format_file_content_block(
 
     # 1. EdenAI / OpenAI / OpenRouter format
     if is_openai_family:
-        if payload.get("file_id"):
-            return {
-                "type": "file",
-                "file": {
-                    "file_id": payload["file_id"],
-                },
-            }
-        if payload.get("url"):
-            return {
-                "type": "file",
-                "file": {
-                    "filename": resolved_filename,
-                    "file_url": payload["url"],
-                },
-            }
-        return {
-            "type": "file",
-            "file": {
-                "filename": resolved_filename,
-                "file_data": payload.get("data_url") or f"data:{resolved_mime};base64,{payload.get('b64', '')}",
-            },
-        }
+        if payload.file_id:
+            block = OpenAIFileBlock(file=OpenAIFileRef(file_id=payload.file_id))
+            return block.model_dump(exclude_none=True)
+        if payload.url:
+            block = OpenAIFileBlock(file=OpenAIFileRef(filename=resolved_filename, file_url=payload.url))
+            return block.model_dump(exclude_none=True)
+        file_data = payload.data_url or f"data:{resolved_mime};base64,{payload.b64 or ''}"
+        block = OpenAIFileBlock(file=OpenAIFileRef(filename=resolved_filename, file_data=file_data))
+        return block.model_dump(exclude_none=True)
 
     # 2. Anthropic document block format
     if is_anthropic:
-        if payload.get("url"):
-            return {
-                "type": "document",
-                "source": {
-                    "type": "url",
-                    "url": payload["url"],
-                },
-            }
-        return {
-            "type": "document",
-            "source": {
-                "type": "base64",
-                "media_type": resolved_mime,
-                "data": payload.get("b64", ""),
-            },
-        }
+        if payload.url:
+            ant_block = AnthropicDocumentBlock(source=AnthropicSource(type="url", url=payload.url))
+            return ant_block.model_dump(exclude_none=True)
+        ant_block = AnthropicDocumentBlock(
+            source=AnthropicSource(type="base64", media_type=resolved_mime, data=payload.b64 or "")
+        )
+        return ant_block.model_dump(exclude_none=True)
 
     # 3. Google Gemini media format
     if is_google:
-        return {
-            "type": "media",
-            "mime_type": resolved_mime,
-            "data": payload.get("b64", ""),
-        }
+        goo_block = GoogleMediaBlock(mime_type=resolved_mime, data=payload.b64 or "")
+        return goo_block.model_dump(exclude_none=True)
 
     # 4. Standard LangChain content block format (fallback)
-    if payload.get("url"):
-        return {"type": "file", "url": payload["url"], "mime_type": resolved_mime}
-    if payload.get("file_id"):
-        return {"type": "file", "file_id": payload["file_id"]}
-    return {
-        "type": "file",
-        "base64": payload.get("b64", ""),
-        "mime_type": resolved_mime,
-    }
+    if payload.url:
+        lc_block = LangChainFileBlock(url=payload.url, mime_type=resolved_mime)
+        return lc_block.model_dump(exclude_none=True)
+    if payload.file_id:
+        lc_block = LangChainFileBlock(file_id=payload.file_id)
+        return lc_block.model_dump(exclude_none=True)
+    lc_block = LangChainFileBlock(base64=payload.b64 or "", mime_type=resolved_mime)
+    return lc_block.model_dump(exclude_none=True)
 
 
 def format_image_content_block(
-    image: Path | bytes | str,
+    image: ContentSource,
     detail: str = "auto",
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Format an image into a LangChain standard image_url content block."""
     payload = _prepare_payload(image, default_filename="image.jpg", default_mime_type="image/jpeg")
-    if payload.get("url"):
-        url = payload["url"]
+    if payload.url:
+        url = payload.url
     else:
-        url = (
-            payload.get("data_url") or f"data:{payload.get('mime_type', 'image/jpeg')};base64,{payload.get('b64', '')}"
-        )
-    return {
-        "type": "image_url",
-        "image_url": {
-            "url": url,
-            "detail": detail,
-        },
-    }
+        url = payload.data_url or f"data:{payload.mime_type or 'image/jpeg'};base64,{payload.b64 or ''}"
+    block = ImageContentBlock(image_url=ImageUrlRef(url=url, detail=detail))
+    return block.model_dump(exclude_none=True)
 
 
 def create_pdf_message(
     prompt: str,
-    pdf: Path | bytes | str,
+    pdf: ContentSource,
     filename: str | None = None,
     provider: str | None = None,
-    chat_model: Any = None,
+    chat_model: BaseChatModel | object | None = None,
 ) -> HumanMessage:
     """Create a multimodal HumanMessage with a prompt and a PDF document attachment."""
     file_block = format_file_content_block(
@@ -365,13 +475,13 @@ def create_pdf_message(
 
 def create_multimodal_message(
     prompt: str,
-    files: list[Any] | None = None,
-    images: list[Any] | None = None,
+    files: Sequence[ContentSource] | None = None,
+    images: Sequence[ContentSource] | None = None,
     provider: str | None = None,
-    chat_model: Any = None,
+    chat_model: BaseChatModel | object | None = None,
 ) -> HumanMessage:
     """Create a multimodal HumanMessage with text and optional files and images."""
-    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+    content: list[dict[str, object]] = [{"type": "text", "text": prompt}]
 
     for f in files or []:
         content.append(format_file_content_block(f, provider=provider, chat_model=chat_model))

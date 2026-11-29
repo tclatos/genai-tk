@@ -393,6 +393,10 @@ class LinkMLContract:
                 lines.append(f"{enum_info.description}\n")
             if enum_info.values:
                 if enum_info.hierarchy:
+                    lines.append(
+                        "*(Note: Indented entries are specific subcategories (`is_a`). "
+                        "Always select the most specific leaf category that matches rather than a broader parent category.)*\n"
+                    )
                     # Render hierarchical taxonomy tree (is_a parent -> indented children)
                     children_map: dict[str, list[str]] = {}
                     roots: list[str] = []

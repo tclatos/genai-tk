@@ -1,6 +1,6 @@
 """Prefect flow to convert JSON extraction outputs to tabular CSV/Excel format.
 
-Reads JSON files produced by ``baml_extract`` (or any JSON files whose top-level
+Reads JSON files produced by ``linkml_extract`` (or any JSON files whose top-level
 keys match a Pydantic model), optionally sub-selects a list of columns, and
 writes the result as a CSV or Excel file.
 
@@ -10,14 +10,14 @@ Typical usage::
     uv run cli workflow run json_to_table \\
         --set input_dir=./data/structured/Resume \\
         --set output_file=./data/results.csv \\
-        --set model=myapp.baml_client.types.Resume \\
+        --set model=myapp.schema.generated.Resume \\
         --set keys='["name","skills","years_experience"]'
 
     # Excel output (auto-detected by file extension)
     uv run cli workflow run json_to_table \\
         --set input_dir=./data/structured/Resume \\
         --set output_file=./data/results.xlsx \\
-        --set model=myapp.baml_client.types.Resume
+        --set model=myapp.schema.generated.Resume
 """
 
 from __future__ import annotations

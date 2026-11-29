@@ -4,8 +4,6 @@ from unittest.mock import MagicMock, patch
 
 from genai_tk.agents.sandbox.config import (
     get_docker_aio_settings,
-    get_docker_smol_settings,
-    get_e2b_settings,
     load_sandbox_config,
     resolve_sandbox_name,
 )
@@ -52,9 +50,7 @@ class TestLoadSandboxConfig:
             "default": "docker",
             "docker": {
                 "aio": {"opensandbox_server_url": "http://prod:8080", "image": "custom:v1"},
-                "smolagents": {"mem_limit": "2g"},
             },
-            "e2b": {"api_key": "mykey"},
             "wasm": {"enabled": False},
         }
         with patch(_PATCH_TARGET) as mock_gc:
@@ -63,20 +59,17 @@ class TestLoadSandboxConfig:
         assert cfg.default == "docker"
         assert cfg.docker.aio.opensandbox_server_url == "http://prod:8080"
         assert cfg.docker.aio.image == "custom:v1"
-        assert cfg.docker.smolagents.mem_limit == "2g"
-        assert cfg.e2b.api_key == "mykey"
 
     def test_handles_omegaconf_container(self) -> None:
         """Verify OmegaConf DictConfig objects are converted via to_container."""
         from omegaconf import OmegaConf
 
-        raw_omega = OmegaConf.create({"default": "e2b", "e2b": {"api_key": "omega-key", "timeout": 60}})
+        raw_omega = OmegaConf.create({"default": "docker", "docker": {"aio": {"image": "omega-img"}}})
         with patch(_PATCH_TARGET) as mock_gc:
             mock_gc.return_value = _mock_global_config(raw_omega)
             cfg = load_sandbox_config()
-        assert cfg.default == "e2b"
-        assert cfg.e2b.api_key == "omega-key"
-        assert cfg.e2b.timeout == 60
+        assert cfg.default == "docker"
+        assert cfg.docker.aio.image == "omega-img"
 
 
 class TestGetDockerAioSettings:
@@ -87,30 +80,6 @@ class TestGetDockerAioSettings:
             aio = get_docker_aio_settings()
         assert isinstance(aio, DockerAioSettings)
         assert aio.opensandbox_server_url == "http://myserver:8080"
-
-
-class TestGetDockerSmolSettings:
-    def test_returns_smol_defaults(self) -> None:
-        with patch(_PATCH_TARGET) as mock_gc:
-            mock_gc.return_value = _mock_global_config({})
-            smol = get_docker_smol_settings()
-        assert smol.image == "python:3.12-slim"
-        assert smol.mem_limit == "512m"
-
-
-class TestGetE2bSettings:
-    def test_api_key_none_by_default(self) -> None:
-        with patch(_PATCH_TARGET) as mock_gc:
-            mock_gc.return_value = _mock_global_config({})
-            e2b = get_e2b_settings()
-        assert e2b.api_key is None
-
-    def test_api_key_loaded(self) -> None:
-        raw = {"e2b": {"api_key": "loaded-key"}}
-        with patch(_PATCH_TARGET) as mock_gc:
-            mock_gc.return_value = _mock_global_config(raw)
-            e2b = get_e2b_settings()
-        assert e2b.api_key == "loaded-key"
 
 
 class TestResolveDefaultSandbox:

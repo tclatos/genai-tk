@@ -94,9 +94,6 @@ linkml:
       root: tests.chains
       modules:
         - ${..root}.joke
-    structured:
-      default:
-        baml_client: tests.baml_client
     monitoring:
       # ── LangFuse aliases ──────────────────────────────────────────────────
       # Switch between backends by changing which alias is merged under langfuse:
@@ -126,6 +123,8 @@ linkml:
       models:
         default: gpt_oss20@openrouter
         fake: parrot_local@fake
+        fake_llm: parrot_local@fake
+        fake_vision: parrot_local@fake
         cheap_model: claude-haiku@openrouter
         fast_model: claude-haiku@openrouter
         default_vlm: parrot_local@fake
@@ -157,9 +156,6 @@ linkml:
       level: INFO
     vector_store:
       postgres_url: null
-    structured:
-      default:
-        baml_client: tests.baml_client
 
   test_unit:
     test_env:
@@ -227,7 +223,6 @@ cli:
     - genai_tk.extra.commands_extra.ExtraCommands
     - genai_tk.agents.commands_agents.AgentCommands
     - genai_tk.agents.sandbox.cli_commands.SandboxCommands
-    - genai_tk.extra.structured.commands_baml.BamlCommands
     - genai_tk.extra.structured.commands_linkml.LinkMLCommands
     - genai_tk.workflow.rag.commands_rag.RagCommands
     - genai_tk.protocols.mcp.cli_commands.McpCommands
@@ -236,5 +231,4 @@ cli:
     - genai_tk.main.cli.register_commands
     - genai_tk.cli.commands_monitoring.MonitoringCommands
     - genai_tk.cli.commands_trajectory.TrajectoryCommands
-    - browser_control.commands.example_commands.ExampleCommands
 

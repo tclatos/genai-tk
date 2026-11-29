@@ -376,6 +376,7 @@ async def _process_single_input_task(
     force: bool,
     code_version: str,
     cache: ManifestCache | None,
+    template_vars: dict[str, str] | None = None,
 ) -> tuple[BaseModel, str, str | None]:
     """Process a single text or file input and optionally save result."""
     upath = _safe_resolve_file(input_text)
@@ -404,11 +405,14 @@ async def _process_single_input_task(
         upath.read_bytes() if (upath and is_pdf) else (upath.read_text(encoding="utf-8") if upath else input_text)
     )
 
-    result = await processor.aextract(
-        document_id=doc_id,
-        content=content,
-        is_pdf=is_pdf,
-    )
+    extract_kwargs: dict[str, object] = {
+        "document_id": doc_id,
+        "content": content,
+        "is_pdf": is_pdf,
+    }
+    if template_vars:
+        extract_kwargs["template_vars"] = template_vars
+    result = await processor.aextract(**extract_kwargs)  # type: ignore[arg-type]
 
     model_name = type(result).__name__
 
@@ -438,6 +442,7 @@ def linkml_single_input_flow(
     output_dir: str | None = None,
     output_file: str | None = None,
     force: bool = False,
+    template_vars: dict[str, str] | None = None,
 ) -> tuple[BaseModel, str | None, str | None]:
     """Execute LinkML extraction on a single input text or file path."""
     contract, model_cls, eff_prompt, eff_llm = resolve_linkml_contract(
@@ -450,7 +455,11 @@ def linkml_single_input_flow(
     )
 
     resolved_output_dir = resolve_config_path(output_dir) if output_dir else None
-    input_hash = buffer_digest(input_text.encode("utf-8"))
+    if template_vars:
+        vars_part = json.dumps(template_vars, sort_keys=True, ensure_ascii=False)
+        input_hash = buffer_digest(f"{input_text}::{vars_part}".encode("utf-8"))
+    else:
+        input_hash = buffer_digest(input_text.encode("utf-8"))
     code_version = compute_code_version(contract, eff_prompt, eff_llm)
 
     cache: ManifestCache | None = None
@@ -471,6 +480,7 @@ def linkml_single_input_flow(
         force=force,
         code_version=code_version,
         cache=cache,
+        template_vars=template_vars,
     )
 
     task_res = future.result()  # type: ignore[misc]

@@ -231,7 +231,7 @@ def import_model(dotted_path: str) -> type:
     specifically for loading Pydantic model classes.
 
     Args:
-        dotted_path: Dotted import path, e.g. ``myapp.baml_client.types.Resume``.
+        dotted_path: Dotted import path, e.g. ``myapp.schema.generated.Resume``.
 
     Returns:
         The class object.
@@ -240,7 +240,7 @@ def import_model(dotted_path: str) -> type:
         ```python
         from genai_tk.config_mgmt.import_utils import import_model
 
-        Resume = import_model("myapp.baml_client.types.Resume")
+        Resume = import_model("myapp.schema.generated.Resume")
         instance = Resume(name="John", skills=["Python"])
         ```
     """

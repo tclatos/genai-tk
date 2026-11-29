@@ -56,7 +56,7 @@ class LLMConverter(DocumentConverter):
         from langchain_core.messages import HumanMessage
 
         factory = LlmFactory(llm=self.llm, temperature=self.temperature, **self.extra_params)
-        model = factory.get()
+        model = self._get_model()
         prompt = self.prompt_template or DEFAULT_SYSTEM_PROMPT
         suffix = path.suffix.lower()
 

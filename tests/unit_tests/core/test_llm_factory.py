@@ -81,27 +81,6 @@ def test_llm_factory_get_litellm_model_name() -> None:
     assert model_name == "openrouter/openai/gpt-4.1-mini"
 
 
-def test_llm_factory_get_smolagent_model(fake_llm_id) -> None:
-    """Test get_smolagent_model returns a model object (smolagents mocked)."""
-    from unittest.mock import MagicMock, patch
-
-    factory = LlmFactory(llm=fake_llm_id)
-    mock_model = MagicMock()
-    mock_litellm_cls = MagicMock(return_value=mock_model)
-    mock_smolagents = MagicMock()
-    mock_smolagents.LiteLLMModel = mock_litellm_cls
-    mock_smolagents.AzureOpenAIServerModel = MagicMock()
-
-    with (
-        patch.dict("sys.modules", {"smolagents": mock_smolagents}),
-        patch.object(LlmFactory, "get_litellm_model_name", return_value="fake/parrot"),
-    ):
-        model = factory.get_smolagent_model()
-
-    assert model is mock_model
-    mock_litellm_cls.assert_called_once_with(model_id="fake/parrot", **factory.llm_params)
-
-
 def test_get_llm_info(fake_llm_id) -> None:
     """Test get_llm_info function."""
     info = get_llm_info(fake_llm_id)

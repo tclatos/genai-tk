@@ -225,20 +225,15 @@ def test_real_agent_multiturn_calculator_conversation(judge_llm) -> None:
     from tests.eval_tests.conftest import calculator, echo
 
     agent = LangchainAgent("eval-test", llm="fast_model", agent_type="react", tools=[calculator, echo])
+    loop = asyncio.new_event_loop()
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+
+    def _run(c: str) -> str:
+        return loop.run_until_complete(agent.arun(c))
 
     def agent_app(message: dict[str, Any], *, thread_id: str | None = None, **kwargs) -> dict[str, Any]:
         content = message.get("content", "") if isinstance(message, dict) else getattr(message, "content", "")
-
-        def _run():
-            loop = asyncio.new_event_loop()
-            try:
-                return loop.run_until_complete(agent.arun(content))
-            finally:
-                loop.close()
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            response = pool.submit(_run).result(timeout=60)
-
+        response = pool.submit(_run, content).result(timeout=60)
         return {"role": "assistant", "content": response}
 
     def check_correct_answers(*, outputs: Any, reference_outputs: Any = None, **kwargs) -> dict:
@@ -259,22 +254,26 @@ def test_real_agent_multiturn_calculator_conversation(judge_llm) -> None:
             "metadata": None,
         }
 
-    result = run_multiturn_simulation(
-        app=agent_app,
-        user=[
-            "What is 12 * 8?",
-            "What is 96 * 2?",
-        ],
-        max_turns=2,
-        trajectory_evaluators=[check_correct_answers],
-    )
-
-    eval_results = result.get("evaluator_results", [])
-    for er in eval_results:
-        score = er.get("score") if isinstance(er, dict) else getattr(er, "score", None)
-        key = er.get("key") if isinstance(er, dict) else getattr(er, "key", "")
-        comment = er.get("comment") if isinstance(er, dict) else getattr(er, "comment", "")
-        assert score is True or score == 1, (
-            f"Evaluator '{key}' failed ({comment}). Full result: {er}\n"
-            f"Trajectory: {result.get('trajectory', result.get('messages', []))}"
+    try:
+        result = run_multiturn_simulation(
+            app=agent_app,
+            user=[
+                "What is 12 * 8?",
+                "What is 96 * 2?",
+            ],
+            max_turns=2,
+            trajectory_evaluators=[check_correct_answers],
         )
+
+        eval_results = result.get("evaluator_results", [])
+        for er in eval_results:
+            score = er.get("score") if isinstance(er, dict) else getattr(er, "score", None)
+            key = er.get("key") if isinstance(er, dict) else getattr(er, "key", "")
+            comment = er.get("comment") if isinstance(er, dict) else getattr(er, "comment", "")
+            assert score is True or score == 1, (
+                f"Evaluator '{key}' failed ({comment}). Full result: {er}\n"
+                f"Trajectory: {result.get('trajectory', result.get('messages', []))}"
+            )
+    finally:
+        pool.shutdown(wait=False)
+        loop.close()

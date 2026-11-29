@@ -47,6 +47,69 @@ def _strip_think_blocks(text: str) -> str:
     return _THINK_BLOCK_RE.sub("", text).strip()
 
 
+def clean_json_schema(schema: Any) -> Any:
+    """Recursively strip LinkML runtime metadata ('linkml_meta') from a Pydantic JSON Schema.
+
+    LinkML's PydanticGenerator attaches ``linkml_meta`` inside ``json_schema_extra`` on every
+    generated field (including ``anyOf`` optional fields and OntoGPT prompt annotations).
+    Providers such as Anthropic, Bedrock, Azure, and Vertex AI reject ``linkml_meta`` inside
+    ``anyOf`` with HTTP 400. Stripping it fixes strict structured output and saves tokens.
+    """
+    if isinstance(schema, dict):
+        return {k: clean_json_schema(v) for k, v in schema.items() if k != "linkml_meta"}
+    if isinstance(schema, list):
+        return [clean_json_schema(item) for item in schema]
+    return schema
+
+
+_CLEAN_SCHEMA_MODEL_CACHE: dict[type[BaseModel], type[BaseModel]] = {}
+
+
+def _get_clean_schema_model(model: type[T]) -> type[T]:
+    """Return a cached subclass of ``model`` whose ``model_json_schema()`` omits ``linkml_meta``."""
+    cached = _CLEAN_SCHEMA_MODEL_CACHE.get(model)
+    if cached is not None:
+        return cached  # type: ignore[return-value]
+
+    try:
+        has_linkml_meta = "linkml_meta" in json.dumps(model.model_json_schema())
+    except Exception:
+        has_linkml_meta = False
+
+    if not has_linkml_meta:
+        _CLEAN_SCHEMA_MODEL_CACHE[model] = model
+        return model
+
+    class _CleanSchemaModel(model):  # type: ignore[valid-type, misc]
+        @classmethod
+        def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
+            cleaned = clean_json_schema(super().model_json_schema(*args, **kwargs))
+            if isinstance(cleaned, dict):
+                cleaned["title"] = model.__name__
+            return cleaned
+
+    _CleanSchemaModel.__name__ = model.__name__
+    _CleanSchemaModel.__qualname__ = model.__qualname__
+    _CleanSchemaModel.__doc__ = model.__doc__
+    _CLEAN_SCHEMA_MODEL_CACHE[model] = _CleanSchemaModel
+    return _CleanSchemaModel  # type: ignore[return-value]
+
+
+def _format_template_value(value: Any) -> str:
+    """Render a template variable value cleanly into prompt text."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (list, tuple)):
+        if all(isinstance(item, (str, int, float, bool)) for item in value):
+            return "\n".join(f"- {item}" for item in value)
+        return json.dumps(value, indent=2, ensure_ascii=False)
+    if isinstance(value, dict):
+        return json.dumps(value, indent=2, ensure_ascii=False)
+    return str(value)
+
+
 def extract_json_from_raw(raw: Any) -> str:
     """Extract raw JSON text from an AIMessage, tool call, or raw response object."""
     if raw is None:
@@ -102,13 +165,15 @@ def _append_instruction_to_messages(prompt_messages: Any, instruction: str) -> A
 
 
 def _is_structured_output_unsupported_error(exc: Exception) -> bool:
-    """Heuristic to detect provider runtime rejection of native structured output."""
-    msg = str(exc).lower()
+    """Heuristic to detect provider runtime rejection of native structured output (including OpenRouter body metadata)."""
+    body = getattr(exc, "body", None)
+    combined = f"{exc} {body if body is not None else ''}".lower()
     return any(
-        token in msg
+        token in combined
         for token in (
             "response_format",
             "json_schema",
+            "output_config.format.schema",
             "structured output",
             "structured_output",
             "additionalproperties",
@@ -152,10 +217,11 @@ async def linkml_extract(
     """
     runnable = None
     use_native = False
+    clean_model = _get_clean_schema_model(model)
 
     try:
         if hasattr(llm, "with_structured_output"):
-            runnable = llm.with_structured_output(model, include_raw=True)
+            runnable = llm.with_structured_output(clean_model, include_raw=True)
             use_native = True
     except (NotImplementedError, AttributeError, Exception) as exc:
         logger.debug("Native with_structured_output not available ({}): using schema prompt fallback", exc)
@@ -179,7 +245,9 @@ async def linkml_extract(
                 # Fast path: check if parsed successfully
                 if isinstance(result, dict) and result.get("parsed") is not None:
                     try:
-                        return model.model_validate(result["parsed"])
+                        parsed_obj = result["parsed"]
+                        payload = parsed_obj.model_dump() if isinstance(parsed_obj, BaseModel) else parsed_obj
+                        return model.model_validate(payload)
                     except ValidationError as val_err:
                         last_error = val_err
                         logger.warning("Native parsed output failed local revalidation: {}", val_err)
@@ -192,16 +260,18 @@ async def linkml_extract(
                 raw_json = extract_json_from_raw(raw)
 
                 if raw_json:
+                    cleaned_schema = clean_json_schema(model.model_json_schema())
                     repaired = json_repair.repair_json(
                         raw_json,
-                        schema=model.model_json_schema(),
+                        schema=cleaned_schema,
                         return_objects=True,
                     )
                     if isinstance(repaired, dict):
                         return model.model_validate(repaired)
             else:
                 # Fallback path for models without with_structured_output
-                schema_json = json.dumps(model.model_json_schema(), indent=2)
+                cleaned_schema = clean_json_schema(model.model_json_schema())
+                schema_json = json.dumps(cleaned_schema, indent=2)
                 schema_instruction = f"\n\nRespond ONLY with a valid JSON object matching this schema:\n{schema_json}"
                 augmented_messages = _append_instruction_to_messages(effective_messages, schema_instruction)
 
@@ -211,7 +281,7 @@ async def linkml_extract(
                 if raw_json:
                     repaired = json_repair.repair_json(
                         raw_json,
-                        schema=model.model_json_schema(),
+                        schema=cleaned_schema,
                         return_objects=True,
                     )
                     if isinstance(repaired, dict):
@@ -301,22 +371,42 @@ class LinkMLProcessor(Generic[T]):
                 pass
         return str(prompt)
 
-    def _render_prompt(self, document_content: str) -> str:
-        """Render the extraction prompt including document text and LinkML glossary/guidance."""
+    def _render_prompt(
+        self,
+        document_content: str = "",
+        template_vars: dict[str, Any] | None = None,
+    ) -> str:
+        """Render the extraction prompt including template variables, document text, and LinkML glossary/guidance."""
         base = self._prompt_template or "Extract structured data from the document:\n\n{{ document }}"
+        rendered = base
 
-        if "{{ document }}" in base:
-            rendered = base.replace("{{ document }}", document_content)
-        elif "{{ document_text }}" in base:
-            rendered = base.replace("{{ document_text }}", document_content)
-        elif "{{ content }}" in base:
-            rendered = base.replace("{{ content }}", document_content)
-        elif "{document}" in base:
-            rendered = base.replace("{document}", document_content)
-        elif "{content}" in base:
-            rendered = base.replace("{content}", document_content)
-        else:
-            rendered = f"{base}\n\nDocument:\n{document_content}"
+        # 1. Substitute named template variables (e.g. {{ opportunity_id }}, {{ category }}, {{ ru_list }})
+        if template_vars:
+            for key, raw_val in template_vars.items():
+                formatted_val = _format_template_value(raw_val)
+                pattern = re.compile(r"\{\{\s*" + re.escape(key) + r"\s*\}\}")
+                rendered = pattern.sub(lambda _m, v=formatted_val: v, rendered)
+                single_brace = f"{{{key}}}"
+                if single_brace in rendered:
+                    rendered = rendered.replace(single_brace, formatted_val)
+
+        # 2. Substitute primary document content if provided
+        doc_substituted = False
+        for token in (
+            "{{ document }}",
+            "{{document}}",
+            "{{ document_text }}",
+            "{{ content }}",
+            "{document}",
+            "{content}",
+        ):
+            if token in rendered:
+                rendered = rendered.replace(token, document_content)
+                doc_substituted = True
+                break
+
+        if not doc_substituted and document_content:
+            rendered = f"{rendered}\n\nDocument:\n{document_content}"
 
         if self.contract is not None:
             guidance = self.contract.get_slot_prompt_guidance(self.model_cls.__name__)
@@ -329,19 +419,30 @@ class LinkMLProcessor(Generic[T]):
 
         return rendered
 
+    @staticmethod
+    def _build_cache_key(document_id: str, template_vars: dict[str, Any] | None) -> str:
+        if not template_vars:
+            return document_id
+        from genai_tk.utils.hashing import buffer_digest
+
+        canonical = json.dumps(template_vars, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")
+        return f"{document_id}:{buffer_digest(canonical)[:12]}"
+
     async def aextract(
         self,
         document_id: str,
-        content: str | Path | bytes,
+        content: str | Path | bytes = "",
         is_pdf: bool = False,
+        template_vars: dict[str, Any] | None = None,
     ) -> T:
-        """Asynchronously extract structured data from a single document."""
+        """Asynchronously extract structured data from a single document or parameterized context."""
         from genai_tk.utils.pydantic_utils.kv_store import PydanticStore
 
+        cache_key = self._build_cache_key(document_id, template_vars)
         if self.kvstore_id and not self.force:
-            cached = await PydanticStore(kvstore_id=self.kvstore_id, model=self.model_cls).load_object(document_id)
+            cached = await PydanticStore(kvstore_id=self.kvstore_id, model=self.model_cls).load_object(cache_key)
             if cached is not None:
-                logger.debug("Loaded cached extraction for '{}'", document_id)
+                logger.debug("Loaded cached extraction for '{}'", cache_key)
                 return cached
 
         factory = LlmFactory(llm=self.llm)
@@ -357,7 +458,7 @@ class LinkMLProcessor(Generic[T]):
             else:
                 doc_text = str(content)
 
-        rendered_prompt = self._render_prompt(doc_text)
+        rendered_prompt = self._render_prompt(doc_text, template_vars=template_vars)
         llm_instance = factory.get()
 
         if is_pdf:
@@ -400,25 +501,28 @@ class LinkMLProcessor(Generic[T]):
             )
 
         if self.kvstore_id:
-            await PydanticStore(kvstore_id=self.kvstore_id, model=self.model_cls).save_obj(document_id, result)
+            await PydanticStore(kvstore_id=self.kvstore_id, model=self.model_cls).save_obj(cache_key, result)
 
         return result
 
     def extract(
         self,
         document_id: str,
-        content: str | Path | bytes,
+        content: str | Path | bytes = "",
         is_pdf: bool = False,
+        template_vars: dict[str, Any] | None = None,
     ) -> T:
-        """Synchronous extraction for a single document."""
+        """Synchronous extraction for a single document or parameterized context."""
         try:
-            return asyncio.run(self.aextract(document_id, content, is_pdf=is_pdf))
+            return asyncio.run(self.aextract(document_id, content, is_pdf=is_pdf, template_vars=template_vars))
         except RuntimeError:
             import nest_asyncio
 
             nest_asyncio.apply()
             loop = asyncio.get_running_loop()
-            return loop.run_until_complete(self.aextract(document_id, content, is_pdf=is_pdf))
+            return loop.run_until_complete(
+                self.aextract(document_id, content, is_pdf=is_pdf, template_vars=template_vars)
+            )
 
     def analyze_document(self, document_id: str, markdown: str) -> T:
         """Compatibility method for document analysis."""
@@ -459,6 +563,7 @@ __all__ = [
     "PydanticStructuredProcessor",
     "linkml_extract",
     "structured_extract",
+    "clean_json_schema",
     "validate_model_capabilities",
     "extract_json_from_raw",
     "ModelCapabilityError",

@@ -797,23 +797,6 @@ class LlmFactory(BaseModel):
             return f"{parts[0]}{separator}{parts[1]}"
         return result
 
-    def get_smolagent_model(self):  # -> ApiModel
-        from smolagents import AzureOpenAIServerModel, LiteLLMModel
-
-        # Seems better to set these variables, nut not sure.
-
-        if self.provider == "azure":
-            name, _, api_version = self.info.model.partition("/")
-            model = AzureOpenAIServerModel(
-                model_id=name,
-                azure_endpoint=os.environ.get("AZURE_OPENAI_ENDPOINT"),
-                api_key=os.environ.get("AZURE_OPENAI_API_KEY"),
-                api_version=api_version,
-            )
-        else:
-            model = LiteLLMModel(model_id=self.get_litellm_model_name(), **self.llm_params)
-        return model
-
     def get(self) -> BaseChatModel:
         """Create an LLM model.
         'model' is our internal name for the model and its provider. If None, take the default one.

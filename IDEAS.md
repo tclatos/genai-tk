@@ -1,3 +1,6 @@
+Kuzu  -> Ladybug
+
+
 # Project Ideas & Backlog
 
 ## 1. Core Architecture & LLM Layer
@@ -89,17 +92,14 @@
 ## 6. Performance & Dependencies
 
 - **Dependencies**:
-  - Clean up / remove `smolagents` and `playwright` (`browser-use-sdk`, `helium`) from all projects.
-  - Reduce/remove dependency on `volcenginesdk-*`.
+
   - Evaluate replacing `tokenizers` with [tokie](https://github.com/chonkie-inc/tokie) (~3MB savings).
   - Evaluate [Docling Serve](https://github.com/docling-project/docling-serve) to minimize local package footprint.
   - Remove redundant local file trace logging.
 - **Performance**:
   - Parallelize hybrid search execution.
   - Simplify `cli info config-keys`.
-- **Code Quality & Typing**:
-  - Eliminate `Any` in favor of explicit domain models, generic types, type aliases, and unions.
-  - Replace remaining bare classes and dataclasses with Pydantic v2 models (`model_post_init`, field validators).
+
 - **SQL Replacement**:
   - Replace `langchain_community.utilities.sql_database` with a lightweight, modern SQL utility.
 
@@ -124,7 +124,3 @@
   - Leverage [Prefect v3 Artifacts](https://docs.prefect.io/v3/concepts/artifacts).
 
 ---
-
-## 8. Completed
-
-- [x] **LLM Multimodal & PDF Processing**: Extracted PDF processing from `LinkMLProcessor` into `LlmFactory` with cross-provider support (OpenAI, OpenRouter, EdenAI, Anthropic, Google) and modularized `llm_factory.py` (`multimodal.py`, `llm_resolution.py`, `llm_builders.py`).

@@ -115,14 +115,21 @@ All tests were executed against the new configurable `linkml_test` alias in `con
   - `cli linkml check scnf_mistral/schema/railway.yaml --root-class VueDiagrammePCD` → **0 errors, 0 warnings** (11 classes, 7 enums).
   - `cli linkml check scnf_mistral/schema/railway.yaml --root-class VueW8Pose` → **0 errors, 0 warnings** (5 classes, 3 enums).
   - Existing `scnf-mistral` LinkML & parity tests: **12 / 12 passed**.
+- **Downstream `rfq-analyst` migration & Alko validation**:
+  - Migrated `requirement_extraction` (`RequirementExtractionBatch`) and `contract_ru_extraction` (`RUExtractionBatch`, unifying overlapping country enums into `DeliveryCountry` and adding missing two-stage `OffshoreLocationAssessment` attributes) to LinkML (`0 errors, 0 warnings, 0 infos`, zero drift, **272 / 272** unit tests passing).
+  - Uncovered and fixed a critical provider rejection where Anthropic, Bedrock, Azure, and Vertex AI rejected LinkML's `json_schema_extra={"linkml_meta": ...}` inside `Optional` (`anyOf`) fields with HTTP 400 (`output_config.format.schema: For 'anyOf', 'linkml_meta' is not supported`). Fixed via `clean_json_schema()` + `_get_clean_schema_model()` in `linkml_processor.py`.
+  - Added `template_vars` (`{{ key }}` substitution + cache-key hashing + `cli linkml run --var KEY=VALUE`) to `LinkMLProcessor` for multi-parameter extraction prompts.
+  - **Live Alko comparison (LinkML vs BAML on 70 candidate sections / 19,702 chars)**:
+    - `glm5.6flash@openrouter` (`linkml_test`): **51 discrete requirements**, **125 quantitative domain facts** (vs 100 in BAML), **64/64 (100%)** exact Document Graph `[hash::seq]` section IDs and valid filenames cited, **93% Jaccard section overlap** with BAML.
+    - `claude-haiku@openrouter` (`cheap_model`, SLA focus): **65 discrete requirements**, **66/66 (100%)** exact Document Graph section IDs and valid filenames cited, **100% Jaccard section overlap** with BAML.
 
 ---
 
 ## 7. Recommendations & Points of Attention
 
 ### High Priority (Short Term)
-1. **Strip `linkml_meta` from JSON Schema sent to LLMs**: `PydanticGenerator` injects `json_schema_extra={"linkml_meta": {"domain_of": [...]}}` on every field. On large schemas like `railway.yaml`, this adds significant noise/tokens to the JSON Schema payload sent to `with_structured_output()`. Consider a small schema-sanitizing wrapper or custom `model_json_schema` post-processor before passing to providers that count schema tokens or enforce strict schema keywords.
-2. **Add `cli linkml check --strict` to CI** (both `genai-tk` and `scnf-mistral` `justfile` / GitHub Actions) alongside `cli linkml validate-drift`.
+1. *(Implemented)* **`linkml_meta` stripped from JSON Schemas sent to LLMs**: `clean_json_schema()` and `_get_clean_schema_model()` in `linkml_processor.py` now strip `linkml_meta` across native `with_structured_output()`, `json_repair` schema mode, and JSON Schema prompt fallback, preventing Anthropic/Bedrock/Azure/Vertex HTTP 400 rejections and saving schema tokens.
+2. **Add `cli linkml check --strict` to CI** (`genai-tk`, `scnf-mistral`, and `rfq-analyst` `justfile` / GitHub Actions) alongside `cli linkml validate-drift` (already wired in `rfq-analyst` `justfile`).
 3. **Standardize post-extraction referential integrity**: Because Pydantic does not validate `inlined: false` foreign-key IDs or `unique_keys`, generalize `scnf_mistral/schema/compare.py:validate_referential_integrity` into a reusable `LinkMLContract.validate_references(instance)` helper in `genai-tk` using `SchemaView` `identifier` metadata!
 4. **Update `scnf-mistral/scnf_mistral/schema/railway.yaml` prompts**: Now that `LinkMLProcessor` automatically scopes `get_enum_glossary(root_class=...)` and supports recursive OntoGPT annotations, review `scnf_mistral/schema/prompts/*.md` to remove any duplicated enum lists and keep prompts DRY.
 

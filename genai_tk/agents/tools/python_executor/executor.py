@@ -1,6 +1,6 @@
 """In-process safe Python code executor using AST interpretation.
 
-Based on smolagents local_python_executor with LangChain BaseTool support,
+Provides AST-based safe evaluation with LangChain BaseTool support,
 Pydantic v2 data models, and Python 3.12+ syntax.
 """
 

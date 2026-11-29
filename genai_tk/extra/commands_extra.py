@@ -43,31 +43,3 @@ class ExtraCommands(CliTopCommand):
                     import traceback
 
                     traceback.print_exc()
-
-    def unmaintained_commands(cli_app: typer.Typer) -> None:
-        @cli_app.command()
-        def browser_agent(
-            task: Annotated[str, typer.Argument(help="The task for the browser agent to execute")],
-            headless: Annotated[bool, typer.Option(help="Run browser in headless mode")] = False,
-            llm: Annotated[str, Option("--llm", "-m", help="LLM identifier (ID or tag from config)")] = "default",
-        ) -> None:
-            """Launch a browser agent to complete a given task.
-
-            Example:
-                uv run cli browser-agent "recent news on Atos" --headless
-            """
-            from browser_use import Agent, BrowserSession
-
-            from genai_tk.core.factories.llm_factory import get_llm
-            from genai_tk.wip.browser_use_langchain import ChatLangchain
-
-            print(f"Running browser agent with task: {task}")
-            browser_session = BrowserSession(
-                headless=headless,
-                window_size={"width": 800, "height": 600},
-            )
-
-            llm_model = ChatLangchain(chat=get_llm(llm=llm))
-            agent = Agent(task=task, llm=llm_model, browser_session=browser_session)
-            history = asyncio.run(agent.run())
-            print(history.final_result())

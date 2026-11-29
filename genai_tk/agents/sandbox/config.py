@@ -21,8 +21,6 @@ from pathlib import Path
 
 from genai_tk.agents.sandbox.models import (
     DockerAioSettings,
-    DockerSmolSettings,
-    E2bSandboxSettings,
     SandboxConfig,
 )
 from genai_tk.config_mgmt.config_mngr import global_config
@@ -135,24 +133,6 @@ def get_docker_aio_settings() -> DockerAioSettings:
         Resolved ``DockerAioSettings`` instance.
     """
     return load_sandbox_config().docker.aio
-
-
-def get_docker_smol_settings() -> DockerSmolSettings:
-    """Return the SmolAgents Docker executor settings from the shared config.
-
-    Returns:
-        Resolved ``DockerSmolSettings`` instance.
-    """
-    return load_sandbox_config().docker.smolagents
-
-
-def get_e2b_settings() -> E2bSandboxSettings:
-    """Return the E2B sandbox settings from the shared config.
-
-    Returns:
-        Resolved ``E2bSandboxSettings`` instance.
-    """
-    return load_sandbox_config().e2b
 
 
 def resolve_sandbox_name(name: str | None, framework_default: str | None = None) -> str:

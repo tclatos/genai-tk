@@ -295,3 +295,75 @@ async def test_processor_abatch_analyze_documents(monkeypatch: pytest.MonkeyPatc
     assert len(results) == 2
     assert results[0].name == "Alice"
     assert results[1].name == "Alice"
+
+
+def test_processor_template_vars_and_clean_json_schema() -> None:
+    from genai_tk.extra.structured.linkml_processor import clean_json_schema
+
+    processor = LinkMLProcessor(
+        model_cls=Resume,
+        prompt="Opportunity: {{ opportunity_id }}\nCategory: {{category}}\nRUs:\n{{ ru_list }}\n\n---\n{{ sections_content }}",
+    )
+    rendered = processor._render_prompt(
+        "",
+        template_vars={
+            "opportunity_id": "alko",
+            "category": "sla",
+            "ru_list": ["Service Desk", "SCCM"],
+            "sections_content": "Section 1: 24/7 support",
+        },
+    )
+    assert "Opportunity: alko" in rendered
+    assert "Category: sla" in rendered
+    assert "- Service Desk\n- SCCM" in rendered
+    assert "Section 1: 24/7 support" in rendered
+    assert "\n\nDocument:\n" not in rendered
+
+    # Cache keys differentiate distinct template_vars
+    k1 = processor._build_cache_key("alko", {"category": "sla"})
+    k2 = processor._build_cache_key("alko", {"category": "scope"})
+    assert k1 != k2
+    assert processor._build_cache_key("alko", None) == "alko"
+
+    # clean_json_schema strips linkml_meta recursively
+    raw_schema = Resume.model_json_schema()
+    assert "linkml_meta" in str(raw_schema)
+    cleaned = clean_json_schema(raw_schema)
+    assert "linkml_meta" not in str(cleaned)
+    assert "properties" in cleaned
+
+
+@pytest.mark.asyncio
+async def test_linkml_extract_strips_linkml_meta_from_native_structured_output_model() -> None:
+    """Ensure with_structured_output receives a model whose JSON Schema omits linkml_meta (Anthropic/Bedrock/Vertex fix)."""
+    from pydantic import BaseModel
+
+    captured_models: list[type[BaseModel]] = []
+    llm = MagicMock()
+
+    def _capture_with_structured_output(model_arg: type[BaseModel], include_raw: bool = True) -> MagicMock:
+        captured_models.append(model_arg)
+        runnable = MagicMock()
+        runnable.ainvoke = AsyncMock(
+            return_value={
+                "parsed": {
+                    "name": "Ada Lovelace",
+                    "email": "ada@example.com",
+                    "experience": ["Analytical Engine"],
+                    "skills": ["Mathematics"],
+                },
+                "raw": AIMessage(content="{}"),
+                "parsing_error": None,
+            }
+        )
+        return runnable
+
+    llm.with_structured_output.side_effect = _capture_with_structured_output
+
+    res = await linkml_extract(llm, "Extract resume", Resume)
+    assert isinstance(res, Resume)
+    assert res.name == "Ada Lovelace"
+    assert len(captured_models) == 1
+    sent_schema = captured_models[0].model_json_schema()
+    assert "linkml_meta" not in str(sent_schema)
+    assert sent_schema["title"] == "Resume"

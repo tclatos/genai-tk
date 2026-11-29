@@ -18,6 +18,7 @@ class GraphDisplayConfig(ConfigModel):
 
     top_node_type: str = "Opportunity"
     default_exclude_node_types: list[str] = Field(default_factory=lambda: ["Image", "MarkdownSection"])
+    max_hops: int = 6
     max_siblings: int = 10
     target_sibling_types: list[str] = Field(default_factory=lambda: ["MarkdownSection", "SectionChunk"])
     default_layout: Literal["dag", "force"] = "dag"

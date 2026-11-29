@@ -56,42 +56,16 @@ class DockerAioSettings(BaseModel):
         return self
 
 
-class DockerSmolSettings(BaseModel):
-    """SmolAgents native Docker executor settings.
-
-    Used only by SmolAgents (``executor_type="docker"``).
-    Maps to the ``sandbox.docker.smolagents`` block in ``sandbox.yaml``.
-    """
-
-    image: str = "python:3.12-slim"
-    mem_limit: str = "512m"
-    cpu_quota: int = 50000
-    pids_limit: int = 100
-
-
 class DockerSandboxSettings(BaseModel):
-    """Combined Docker sandbox settings grouping AioSandboxBackend and SmolAgents configs."""
+    """Combined Docker sandbox settings for AioSandboxBackend."""
 
     aio: DockerAioSettings = Field(default_factory=DockerAioSettings)
-    smolagents: DockerSmolSettings = Field(default_factory=DockerSmolSettings)
-
-
-class E2bSandboxSettings(BaseModel):
-    """E2B cloud sandbox settings (SmolAgents only).
-
-    Maps to the ``sandbox.e2b`` block in ``sandbox.yaml``.
-    """
-
-    api_key: str | None = None
-    template: str | None = None
-    timeout: int = 300
 
 
 class WasmSandboxSettings(BaseModel):
     """WebAssembly / Pyodide sandbox settings (reserved slot).
 
     Maps to the ``sandbox.wasm`` block in ``sandbox.yaml``.
-    Currently requires Deno installed on the host (SmolAgents ``executor_type="wasm"``).
     """
 
     enabled: bool = False
@@ -105,5 +79,4 @@ class SandboxConfig(BaseModel):
 
     default: str = "local"
     docker: DockerSandboxSettings = Field(default_factory=DockerSandboxSettings)
-    e2b: E2bSandboxSettings = Field(default_factory=E2bSandboxSettings)
     wasm: WasmSandboxSettings = Field(default_factory=WasmSandboxSettings)

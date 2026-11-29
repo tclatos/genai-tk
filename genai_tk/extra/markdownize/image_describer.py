@@ -9,22 +9,58 @@ import mimetypes
 import re
 import threading
 from pathlib import Path
-from typing import Any
+from typing import TypeAlias
 
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from genai_tk.utils.hashing import buffer_digest
 from genai_tk.utils.pydantic_utils.kv_store import PydanticStore
+
+CacheDict: TypeAlias = dict[str, dict[str, object]]
 
 
 class ImageDescriptionCache(BaseModel):
     """Cached description and keywords for an extracted document image."""
 
+    model_config = ConfigDict(extra="forbid")
+
     image_hash: str = Field(..., description="Unique hash of the image content")
     description: str = Field(..., description="VLM or caption description of the image")
     keywords: list[str] = Field(default_factory=list, description="Extracted keywords for search")
     model: str | None = Field(default=None, description="VLM model identifier used")
+
+    @field_validator("image_hash")
+    @classmethod
+    def _validate_image_hash(cls, v: str) -> str:
+        cleaned = v.strip().lower()
+        if not cleaned:
+            raise ValueError("image_hash cannot be empty")
+        return cleaned
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def _clean_description(cls, v: object) -> str:
+        return str(v).strip()
+
+    @field_validator("keywords", mode="before")
+    @classmethod
+    def _clean_keywords(cls, v: object) -> list[str]:
+        if isinstance(v, str):
+            return [k.strip() for k in re.split(r"[,;]", v) if k.strip()]
+        if isinstance(v, (list, tuple, set)):
+            return [str(k).strip() for k in v if str(k).strip()]
+        return []
+
+    def model_post_init(self, __context: object) -> None:
+        """Deduplicate keywords preserving order."""
+        seen: set[str] = set()
+        deduped: list[str] = []
+        for kw in self.keywords:
+            if kw and kw not in seen:
+                seen.add(kw)
+                deduped.append(kw)
+        object.__setattr__(self, "keywords", deduped)
 
 
 _image_cache_lock = threading.Lock()
@@ -68,7 +104,7 @@ def load_cached_image_description(
         with _image_cache_lock:
             try:
                 data = json.loads(cache_file.read_text(encoding="utf-8"))
-                if image_hash in data:
+                if isinstance(data, dict) and image_hash in data:
                     return ImageDescriptionCache.model_validate(data[image_hash])
             except Exception as exc:
                 logger.warning(f"Error reading local image cache {cache_file}: {exc}")
@@ -101,15 +137,17 @@ def save_cached_image_description(
         with _image_cache_lock:
             try:
                 cache_file.parent.mkdir(parents=True, exist_ok=True)
-                data: dict[str, Any] = {}
+                cache_data: CacheDict = {}
                 if cache_file.exists():
                     try:
-                        data = json.loads(cache_file.read_text(encoding="utf-8"))
+                        raw_data = json.loads(cache_file.read_text(encoding="utf-8"))
+                        if isinstance(raw_data, dict):
+                            cache_data = raw_data
                     except Exception:
-                        data = {}
-                data[desc.image_hash] = desc.model_dump()
+                        cache_data = {}
+                cache_data[desc.image_hash] = desc.model_dump()
                 tmp_file = cache_file.with_suffix(".tmp")
-                tmp_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
+                tmp_file.write_text(json.dumps(cache_data, indent=2), encoding="utf-8")
                 tmp_file.replace(cache_file)
             except Exception as exc:
                 logger.warning(f"Error writing local image cache {cache_file}: {exc}")
