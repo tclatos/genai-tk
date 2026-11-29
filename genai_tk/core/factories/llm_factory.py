@@ -42,7 +42,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -79,11 +79,16 @@ from genai_tk.core.factories.llm_resolution import (
     resolve_model,
 )
 from genai_tk.core.factories.multimodal import (
+    DEFAULT_UPSCALE_FACTOR,
+    DEFAULT_UPSCALE_MAX_DIMENSION,
     ModelCapabilityError,
+    create_image_message,
+    create_image_prompt_messages,
     create_multimodal_message,
     create_pdf_message,
     format_file_content_block,
     format_image_content_block,
+    upscale_small_image,
     validate_llm_capabilities,
 )
 from genai_tk.core.models_db import ModelEntry, get_models_db
@@ -130,10 +135,15 @@ __all__ = [
     "create_fake_llm",
     "create_specialized_llm",
     # Multimodal & PDF
+    "DEFAULT_UPSCALE_FACTOR",
+    "DEFAULT_UPSCALE_MAX_DIMENSION",
+    "create_image_message",
+    "create_image_prompt_messages",
     "create_multimodal_message",
     "create_pdf_message",
     "format_file_content_block",
     "format_image_content_block",
+    "upscale_small_image",
     "validate_llm_capabilities",
     "ModelCapabilityError",
 ]
@@ -982,6 +992,7 @@ class LlmFactory(BaseModel):
         prompt: str,
         files: list[Any] | None = None,
         images: list[Any] | None = None,
+        upscale_images: bool = True,
     ) -> HumanMessage:
         """Create a multimodal HumanMessage with text and optional files and images."""
         return create_multimodal_message(
@@ -989,6 +1000,52 @@ class LlmFactory(BaseModel):
             files=files,
             images=images,
             provider=self.provider,
+            upscale_images=upscale_images,
+        )
+
+    def create_image_message(
+        self,
+        prompt: str,
+        image: Path | bytes | str,
+        detail: str = "auto",
+        upscale: bool = True,
+    ) -> HumanMessage:
+        """Create a multimodal HumanMessage with a prompt and an image attachment."""
+        return create_image_message(
+            prompt=prompt,
+            image=image,
+            detail=detail,
+            upscale=upscale,
+        )
+
+    def create_image_prompt_messages(
+        self,
+        prompt: str,
+        image: Path | bytes | str,
+        system_prompt: str | None = None,
+        detail: str = "auto",
+        upscale: bool = True,
+    ) -> list[BaseMessage]:
+        """Create LangChain messages with an optional SystemMessage and an image HumanMessage."""
+        return create_image_prompt_messages(
+            prompt=prompt,
+            image=image,
+            system_prompt=system_prompt,
+            detail=detail,
+            upscale=upscale,
+        )
+
+    def format_image_block(
+        self,
+        image: Path | bytes | str,
+        detail: str = "auto",
+        upscale: bool = True,
+    ) -> dict[str, object]:
+        """Format an image into a model-compatible content block dictionary."""
+        return format_image_content_block(
+            image=image,
+            detail=detail,
+            upscale=upscale,
         )
 
     def format_file_block(

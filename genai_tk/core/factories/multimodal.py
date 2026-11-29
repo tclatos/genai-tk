@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TypeAlias
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -296,10 +296,143 @@ def normalize_pdf_orientation(pdf_bytes: bytes) -> bytes:
         return pdf_bytes
 
 
+# ---------------------------------------------------------------------------
+# Image Upscaling and Enhancement
+# ---------------------------------------------------------------------------
+
+DEFAULT_UPSCALE_MAX_DIMENSION: int = 2000
+DEFAULT_UPSCALE_FACTOR: int = 3
+
+
+def upscale_small_image(
+    image: ContentSource,
+    upscale_factor: int = DEFAULT_UPSCALE_FACTOR,
+    max_dimension: int = DEFAULT_UPSCALE_MAX_DIMENSION,
+    mime_type: str | None = None,
+) -> bytes:
+    """Return image bytes, Lanczos-upscaled when dimensions are below max_dimension.
+
+    Chart data labels, technical diagrams, and small crops are often illegible to VLMs
+    at native resolution; high-quality Lanczos upscaling restores label and axis readability.
+
+    Accepts a Path, raw bytes, data URL, base64 string, or ContentPayload.
+    If the image is already large (max(width, height) >= max_dimension), returns raw bytes.
+    Preserves aspect ratio, color profiles, and transparent alpha channels.
+    Falls back gracefully to raw bytes if Pillow is missing or data cannot be decoded as an image.
+    """
+    raw_bytes: bytes = b""
+    detected_mime: str | None = mime_type
+
+    if isinstance(image, Path):
+        try:
+            raw_bytes = image.read_bytes()
+            guessed, _ = mimetypes.guess_type(str(image))
+            if guessed:
+                detected_mime = guessed
+        except Exception as exc:
+            logger.debug("Failed to read image path {}: {}", image, exc)
+            return b""
+    elif isinstance(image, bytes):
+        raw_bytes = image
+    elif isinstance(image, ContentPayload):
+        if image.b64:
+            try:
+                raw_bytes = base64.b64decode(image.b64)
+            except Exception:
+                pass
+        elif image.data_url and "," in image.data_url:
+            try:
+                raw_bytes = base64.b64decode(image.data_url.split(",", 1)[1])
+            except Exception:
+                pass
+        detected_mime = image.mime_type
+    elif isinstance(image, str):
+        content_str = image.strip()
+        if content_str.startswith("data:"):
+            header, _, b64_part = content_str.partition(",")
+            extracted_mime = header.replace("data:", "").partition(";")[0]
+            if extracted_mime:
+                detected_mime = extracted_mime
+            try:
+                raw_bytes = base64.b64decode(b64_part)
+            except Exception:
+                return b""
+        else:
+            try:
+                p = Path(content_str)
+                if p.exists() and p.is_file():
+                    raw_bytes = p.read_bytes()
+                    guessed, _ = mimetypes.guess_type(str(p))
+                    if guessed:
+                        detected_mime = guessed
+                else:
+                    raw_bytes = base64.b64decode(content_str)
+            except Exception:
+                try:
+                    raw_bytes = base64.b64decode(content_str)
+                except Exception:
+                    return b""
+    else:
+        return b""
+
+    if not raw_bytes:
+        return raw_bytes
+
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            orig_w, orig_h = img.size
+            if max(orig_w, orig_h) >= max_dimension or orig_w <= 0 or orig_h <= 0:
+                return raw_bytes
+
+            # Compute target dimensions capped at max_dimension
+            target_w = orig_w * upscale_factor
+            target_h = orig_h * upscale_factor
+            if max(target_w, target_h) > max_dimension:
+                scale = max_dimension / max(target_w, target_h)
+                target_w = max(1, int(target_w * scale))
+                target_h = max(1, int(target_h * scale))
+
+            resampling = getattr(Image, "Resampling", Image).LANCZOS
+            resized = img.resize((target_w, target_h), resampling)
+
+            fmt = ""
+            if detected_mime and detected_mime.startswith("image/"):
+                sub = detected_mime.split("/")[-1].upper()
+                fmt = "JPEG" if sub in ("JPEG", "JPG") else sub
+            if not fmt:
+                fmt = (img.format or "PNG").upper()
+
+            buf = io.BytesIO()
+            if fmt in ("JPEG", "JPG"):
+                if resized.mode in ("RGBA", "LA") or (resized.mode == "P" and "transparency" in resized.info):
+                    bg = Image.new("RGB", resized.size, (255, 255, 255))
+                    alpha_mask = resized.convert("RGBA").split()[-1]
+                    bg.paste(resized.convert("RGB"), mask=alpha_mask)
+                    bg.save(buf, format="JPEG", quality=95)
+                else:
+                    resized.convert("RGB").save(buf, format="JPEG", quality=95)
+            elif fmt == "PNG":
+                resized.save(buf, format="PNG", optimize=True)
+            elif fmt == "WEBP":
+                resized.save(buf, format="WEBP", quality=95)
+            else:
+                resized.save(buf, format=fmt if fmt in ("GIF", "BMP", "TIFF") else "PNG")
+
+            return buf.getvalue()
+    except Exception as exc:
+        logger.debug("Image upscale skipped: {}", exc)
+        return raw_bytes
+
+
 def _prepare_payload(
     content: ContentSource,
     default_filename: str = "document.pdf",
     default_mime_type: str = "application/pdf",
+    upscale_images: bool = True,
 ) -> ContentPayload:
     """Normalize file or image content into payload metadata (b64, data_url, url, or file_id)."""
     if isinstance(content, ContentPayload):
@@ -316,6 +449,8 @@ def _prepare_payload(
         raw_bytes = content.read_bytes()
         if mime_type == "application/pdf":
             raw_bytes = normalize_pdf_orientation(raw_bytes)
+        elif mime_type.startswith("image/") and upscale_images:
+            raw_bytes = upscale_small_image(raw_bytes, mime_type=mime_type)
         b64 = base64.b64encode(raw_bytes).decode("ascii")
         data_url = f"data:{mime_type};base64,{b64}"
         return ContentPayload(filename=filename, mime_type=mime_type, b64=b64, data_url=data_url)
@@ -323,6 +458,8 @@ def _prepare_payload(
     if isinstance(content, bytes):
         if mime_type == "application/pdf":
             content = normalize_pdf_orientation(content)
+        elif mime_type.startswith("image/") and upscale_images:
+            content = upscale_small_image(content, mime_type=mime_type)
         b64 = base64.b64encode(content).decode("ascii")
         data_url = f"data:{mime_type};base64,{b64}"
         return ContentPayload(filename=filename, mime_type=mime_type, b64=b64, data_url=data_url)
@@ -341,6 +478,15 @@ def _prepare_payload(
             extracted_mime = header.replace("data:", "").partition(";")[0]
             if extracted_mime:
                 mime_type = extracted_mime
+            if mime_type.startswith("image/") and upscale_images:
+                try:
+                    decoded = base64.b64decode(b64_part)
+                    upscaled = upscale_small_image(decoded, mime_type=mime_type)
+                    if upscaled != decoded:
+                        b64_part = base64.b64encode(upscaled).decode("ascii")
+                        content_str = f"data:{mime_type};base64,{b64_part}"
+                except Exception:
+                    pass
             return ContentPayload(filename=filename, mime_type=mime_type, b64=b64_part, data_url=content_str)
 
         # Check if local path exists
@@ -354,6 +500,8 @@ def _prepare_payload(
                 raw_bytes = path_obj.read_bytes()
                 if mime_type == "application/pdf":
                     raw_bytes = normalize_pdf_orientation(raw_bytes)
+                elif mime_type.startswith("image/") and upscale_images:
+                    raw_bytes = upscale_small_image(raw_bytes, mime_type=mime_type)
                 b64 = base64.b64encode(raw_bytes).decode("ascii")
                 data_url = f"data:{mime_type};base64,{b64}"
                 return ContentPayload(filename=filename, mime_type=mime_type, b64=b64, data_url=data_url)
@@ -365,6 +513,14 @@ def _prepare_payload(
             return ContentPayload(filename=filename, mime_type=mime_type, file_id=content_str)
 
         # Assume raw base64 string
+        if mime_type.startswith("image/") and upscale_images:
+            try:
+                decoded = base64.b64decode(content_str)
+                upscaled = upscale_small_image(decoded, mime_type=mime_type)
+                if upscaled != decoded:
+                    content_str = base64.b64encode(upscaled).decode("ascii")
+            except Exception:
+                pass
         data_url = f"data:{mime_type};base64,{content_str}"
         return ContentPayload(filename=filename, mime_type=mime_type, b64=content_str, data_url=data_url)
 
@@ -439,15 +595,55 @@ def format_file_content_block(
 def format_image_content_block(
     image: ContentSource,
     detail: str = "auto",
+    upscale: bool = True,
 ) -> dict[str, object]:
-    """Format an image into a LangChain standard image_url content block."""
-    payload = _prepare_payload(image, default_filename="image.jpg", default_mime_type="image/jpeg")
+    """Format an image into a LangChain standard image_url content block.
+
+    Automatically upscales small images with Lanczos filtering by default.
+    """
+    payload = _prepare_payload(
+        image,
+        default_filename="image.jpg",
+        default_mime_type="image/jpeg",
+        upscale_images=upscale,
+    )
     if payload.url:
         url = payload.url
     else:
         url = payload.data_url or f"data:{payload.mime_type or 'image/jpeg'};base64,{payload.b64 or ''}"
     block = ImageContentBlock(image_url=ImageUrlRef(url=url, detail=detail))
     return block.model_dump(exclude_none=True)
+
+
+def create_image_message(
+    prompt: str,
+    image: ContentSource,
+    detail: str = "auto",
+    upscale: bool = True,
+) -> HumanMessage:
+    """Create a multimodal HumanMessage with a prompt and an image attachment."""
+    img_block = format_image_content_block(image, detail=detail, upscale=upscale)
+    return HumanMessage(
+        content=[
+            {"type": "text", "text": prompt},
+            img_block,
+        ]
+    )
+
+
+def create_image_prompt_messages(
+    prompt: str,
+    image: ContentSource,
+    system_prompt: str | None = None,
+    detail: str = "auto",
+    upscale: bool = True,
+) -> list[BaseMessage]:
+    """Create a list of messages containing an optional SystemMessage and an image HumanMessage."""
+    messages: list[BaseMessage] = []
+    if system_prompt:
+        messages.append(SystemMessage(content=system_prompt))
+    messages.append(create_image_message(prompt=prompt, image=image, detail=detail, upscale=upscale))
+    return messages
 
 
 def create_pdf_message(
@@ -479,6 +675,7 @@ def create_multimodal_message(
     images: Sequence[ContentSource] | None = None,
     provider: str | None = None,
     chat_model: BaseChatModel | object | None = None,
+    upscale_images: bool = True,
 ) -> HumanMessage:
     """Create a multimodal HumanMessage with text and optional files and images."""
     content: list[dict[str, object]] = [{"type": "text", "text": prompt}]
@@ -487,6 +684,6 @@ def create_multimodal_message(
         content.append(format_file_content_block(f, provider=provider, chat_model=chat_model))
 
     for img in images or []:
-        content.append(format_image_content_block(img))
+        content.append(format_image_content_block(img, upscale=upscale_images))
 
     return HumanMessage(content=content)
