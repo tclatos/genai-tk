@@ -18,6 +18,8 @@ Example:
 
 from __future__ import annotations
 
+from genai_tk.core.factories.multimodal import ModelCapabilityError
+
 
 class StructuredOutputError(Exception):
     """Base exception for structured output errors (BAML, etc.)."""
@@ -119,18 +121,6 @@ class LinkMLDriftError(LinkMLError):
         super().__init__(msg)
 
 
-class ModelCapabilityError(StructuredOutputError):
-    """Selected model lacks required capability (e.g. PDF/vision/structured output)."""
-
-    def __init__(self, model_id: str, required_capability: str, details: str = "") -> None:
-        self.model_id = model_id
-        self.required_capability = required_capability
-        msg = f"Model '{model_id}' lacks required capability '{required_capability}'."
-        if details:
-            msg += f" {details}"
-        super().__init__(msg)
-
-
 class LinkMLExtractionError(LinkMLError):
     """LinkML extraction failed after retries or due to invalid output."""
 
@@ -143,3 +133,18 @@ class LinkMLExtractionError(LinkMLError):
 
 # Backward-compatibility alias
 StructuredExtractionError = LinkMLExtractionError
+
+__all__ = [
+    "StructuredOutputError",
+    "BamlError",
+    "BamlVersionMismatchError",
+    "BamlClientLoadError",
+    "BamlFunctionNotFoundError",
+    "BamlInvocationError",
+    "LinkMLError",
+    "LinkMLSchemaNotFoundError",
+    "LinkMLDriftError",
+    "ModelCapabilityError",
+    "LinkMLExtractionError",
+    "StructuredExtractionError",
+]

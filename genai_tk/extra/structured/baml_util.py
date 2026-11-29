@@ -187,12 +187,36 @@ def get_baml_function(
     return baml_function_wrapper, return_type
 
 
-def create_baml_client_registry(llm_identifier: str, temperature: float = 0.0) -> ClientRegistry:
+def _discover_declared_baml_clients(config_name: str = "default") -> set[str]:
+    """Discover declared ``client<llm>`` names from the generated ``inlinedbaml`` module."""
+    clients: set[str] = {"VisionModel", "ModeleVisionFerroviaire"}
+    try:
+        configs = global_config().section_dict("structured", StructuredConfig, inject_name=False)
+        cfg = configs.get(config_name)
+        if cfg and cfg.baml_client:
+            inlined = importlib.import_module(f"{cfg.baml_client}.inlinedbaml")
+            get_files = getattr(inlined, "get_baml_files", None)
+            if callable(get_files):
+                for content in get_files().values():
+                    for match in re.finditer(r"client<llm>\s+([A-Za-z0-9_]+)", content):
+                        clients.add(match.group(1))
+    except Exception as exc:
+        logger.debug("Could not inspect inlinedbaml clients for config '{}': {}", config_name, exc)
+    return clients
+
+
+def create_baml_client_registry(
+    llm_identifier: str,
+    temperature: float = 0.0,
+    config_name: str = "default",
+) -> ClientRegistry:
     """Create a BAML client registry for a specific LLM configuration.
 
     This function takes an LLM id or tag, resolves it to get the actual LLM information
     (model name, provider, temperature, etc.), and creates a BAML client registry
-    configured for that specific LLM.
+    configured for that specific LLM, overriding all declared BAML clients so functions
+    referencing named clients (e.g. ``VisionModel``, ``ModeleVisionFerroviaire``) also
+    use the selected runtime LLM.
     """
 
     from genai_tk.core.factories.llm_factory import LlmFactory
@@ -225,7 +249,8 @@ def create_baml_client_registry(llm_identifier: str, temperature: float = 0.0) -
 
         cr = ClientRegistry()
         cr.add_llm_client(name=_BAML_RUNTIME_CLIENT_NAME, provider=provider, options=options)
-        cr.add_llm_client(name="VisionModel", provider=provider, options=options)
+        for client_name in _discover_declared_baml_clients(config_name=config_name):
+            cr.add_llm_client(name=client_name, provider=provider, options=options)
         cr.set_primary(_BAML_RUNTIME_CLIENT_NAME)
         return cr
     except Exception as e:
@@ -292,7 +317,7 @@ def create_baml_options(llm: str | None = "default", config_name: str = "default
                 llm = cfg.llm
         except Exception:
             pass
-    return {"client_registry": create_baml_client_registry(llm)}
+    return {"client_registry": create_baml_client_registry(llm, config_name=config_name)}
 
 
 def get_function_parameters(baml_async_client: Any, function_name: str) -> list[str]:

@@ -9,7 +9,6 @@ model capability checks via models.dev, and bounded retries.
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 from pathlib import Path
 from typing import Any, Generic, TypeVar
@@ -19,10 +18,11 @@ from loguru import logger
 from pydantic import BaseModel, ValidationError
 
 from genai_tk.config_mgmt.features import require_feature
-from genai_tk.core.factories.llm_factory import LlmFactory, get_llm
+from genai_tk.core.factories.llm_factory import LlmFactory, validate_llm_capabilities
 from genai_tk.extra.structured.exceptions import (
     LinkMLExtractionError,
     ModelCapabilityError,
+    StructuredExtractionError,
 )
 from genai_tk.extra.structured.linkml_contract import LinkMLContract
 
@@ -85,36 +85,7 @@ def validate_model_capabilities(
     requires_vision: bool = False,
 ) -> None:
     """Verify that the chosen model supports required modalities via models.dev."""
-    try:
-        factory = LlmFactory(llm=llm_identifier)
-        profile = factory.info.profile
-    except Exception as exc:
-        logger.debug("Could not inspect models.dev profile for '{}': {}", llm_identifier, exc)
-        return
-
-    if profile is None:
-        return
-
-    if requires_pdf and not profile.has_pdf:
-        raise ModelCapabilityError(
-            model_id=llm_identifier,
-            required_capability="pdf",
-            details=(
-                f"Model '{llm_identifier}' does not declare PDF input capability. "
-                f"Declared input modalities: {profile.modalities_input}. "
-                "Consider converting documents to Markdown first or selecting a vision/pdf model."
-            ),
-        )
-
-    if requires_vision and not profile.has_vision:
-        raise ModelCapabilityError(
-            model_id=llm_identifier,
-            required_capability="vision",
-            details=(
-                f"Model '{llm_identifier}' does not declare image/vision input capability. "
-                f"Declared input modalities: {profile.modalities_input}."
-            ),
-        )
+    validate_llm_capabilities(llm_identifier, requires_pdf=requires_pdf, requires_vision=requires_vision)
 
 
 # ---------------------------------------------------------------------------
@@ -318,14 +289,10 @@ class LinkMLProcessor(Generic[T]):
                 logger.debug("Loaded cached extraction for '{}'", document_id)
                 return cached
 
-        validate_model_capabilities(self.llm, requires_pdf=is_pdf)
+        factory = LlmFactory(llm=self.llm)
 
-        pdf_bytes: bytes | None = None
         if is_pdf:
-            if isinstance(content, Path):
-                pdf_bytes = content.read_bytes()
-            elif isinstance(content, bytes):
-                pdf_bytes = content
+            factory.validate_capabilities(requires_pdf=True)
             doc_text = f"[Attached PDF: {document_id}]"
         else:
             if isinstance(content, Path):
@@ -336,25 +303,18 @@ class LinkMLProcessor(Generic[T]):
                 doc_text = str(content)
 
         rendered_prompt = self._render_prompt(doc_text)
+        llm_instance = factory.get()
 
-        if is_pdf and pdf_bytes is not None:
-            pdf_b64 = base64.b64encode(pdf_bytes).decode("ascii")
+        if is_pdf:
             messages = [
-                HumanMessage(
-                    content=[
-                        {"type": "text", "text": rendered_prompt},
-                        {
-                            "type": "media",
-                            "mime_type": "application/pdf",
-                            "data": pdf_b64,
-                        },
-                    ]
+                factory.create_pdf_message(
+                    prompt=rendered_prompt,
+                    pdf=content,
+                    filename=document_id,
                 )
             ]
         else:
             messages = [HumanMessage(content=rendered_prompt)]
-
-        llm_instance = get_llm(llm=self.llm)
 
         try:
             import nemo_relay
@@ -438,3 +398,15 @@ class LinkMLProcessor(Generic[T]):
 
 # Backward-compatibility alias
 PydanticStructuredProcessor = LinkMLProcessor
+
+__all__ = [
+    "LinkMLProcessor",
+    "PydanticStructuredProcessor",
+    "linkml_extract",
+    "structured_extract",
+    "validate_model_capabilities",
+    "extract_json_from_raw",
+    "ModelCapabilityError",
+    "LinkMLExtractionError",
+    "StructuredExtractionError",
+]

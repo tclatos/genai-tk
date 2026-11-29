@@ -175,7 +175,10 @@ async def _process_single_file_task(
 
         import baml_py
 
-        pdf_b64 = base64.b64encode(file_info.content_bytes).decode("ascii")
+        from genai_tk.core.factories.multimodal import normalize_pdf_orientation
+
+        pdf_bytes = normalize_pdf_orientation(file_info.content_bytes)
+        pdf_b64 = base64.b64encode(pdf_bytes).decode("ascii")
         input_doc: Any = baml_py.Pdf.from_base64(pdf_b64)
     else:
         input_doc = file_info.content_text

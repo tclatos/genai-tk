@@ -309,11 +309,20 @@ class LinkMLContract:
 
         return "### Field Extraction Guidance\n" + "\n".join(guidance_lines)
 
-    def generate_pydantic_code(self, extra_fields: str = "forbid", format_with_ruff: bool = True) -> str:
+    def generate_pydantic_code(
+        self,
+        extra_fields: str = "forbid",
+        format_with_ruff: bool = True,
+        empty_list_for_multivalued_slots: bool = False,
+    ) -> str:
         """Generate Pydantic v2 code from this LinkML schema."""
         import subprocess
 
-        gen = PydanticGenerator(str(self.schema_path), extra_fields=extra_fields)
+        gen = PydanticGenerator(
+            str(self.schema_path),
+            extra_fields=extra_fields,
+            empty_list_for_multivalued_slots=empty_list_for_multivalued_slots,
+        )
         code = gen.serialize()
         if format_with_ruff:
             try:

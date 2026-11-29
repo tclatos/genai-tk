@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import mimetypes
 from pathlib import Path
 
 from loguru import logger
 from pydantic import Field
 
-from genai_tk.core.factories.llm_factory import get_llm
+from genai_tk.core.factories.llm_factory import LlmFactory, get_llm
 from genai_tk.extra.markdownize.base import DocumentConverter
 
 _LLM_SUPPORTED_EXTENSIONS = {
@@ -57,7 +55,8 @@ class LLMConverter(DocumentConverter):
         """Convert a document file to Markdown text using the configured LLM."""
         from langchain_core.messages import HumanMessage
 
-        model = self._get_model()
+        factory = LlmFactory(llm=self.llm, temperature=self.temperature, **self.extra_params)
+        model = factory.get()
         prompt = self.prompt_template or DEFAULT_SYSTEM_PROMPT
         suffix = path.suffix.lower()
 
@@ -67,20 +66,16 @@ class LLMConverter(DocumentConverter):
                 message = HumanMessage(
                     content=f"{prompt}\n\nDocument source: `{path.name}`\n\n```\n{text_content}\n```"
                 )
+            elif suffix == ".pdf":
+                message = factory.create_pdf_message(
+                    prompt=f"{prompt}\n\nDocument file: `{path.name}`",
+                    pdf=path,
+                    filename=path.name,
+                )
             else:
-                raw_bytes = path.read_bytes()
-                mime_type, _ = mimetypes.guess_type(str(path))
-                if suffix == ".pdf":
-                    mime_type = "application/pdf"
-                mime_type = mime_type or "application/octet-stream"
-
-                b64_content = base64.b64encode(raw_bytes).decode("utf-8")
-                data_url = f"data:{mime_type};base64,{b64_content}"
-                message = HumanMessage(
-                    content=[
-                        {"type": "text", "text": f"{prompt}\n\nDocument file: `{path.name}`"},
-                        {"type": "image_url", "image_url": {"url": data_url}},
-                    ]
+                message = factory.create_multimodal_message(
+                    prompt=f"{prompt}\n\nDocument file: `{path.name}`",
+                    images=[path],
                 )
 
             response = await model.ainvoke([message])

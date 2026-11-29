@@ -36,12 +36,13 @@ from __future__ import annotations
 
 # TODO
 #  implement from langchain_core.rate_limiters import InMemoryRateLimiter
-import difflib
 import importlib.util
 import os
-import re
 from functools import cached_property
-from typing import TYPE_CHECKING, Annotated, Any, cast
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Any
+
+from langchain_core.messages import HumanMessage
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -53,6 +54,38 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, compu
 
 from genai_tk.config_mgmt.config_mngr import global_config
 from genai_tk.core.cache import CacheMethod, LlmCache
+from genai_tk.core.factories.llm_builders import (
+    DEFAULT_MAX_RETRIES,
+    SEED,
+    create_fake_llm,
+    create_openai_compatible_llm,
+    create_specialized_llm,
+)
+from genai_tk.core.factories.llm_resolution import (
+    REASONING_DISABLE_VALUE,
+    REASONING_EFFORT_PATTERN,
+    REASONING_EFFORT_VALUES,
+    _edenai_fuzzy_match,
+    _extract_reasoning_settings,
+    _extract_routing_settings,
+    _fuzzy_match,
+    _is_litellm,
+    _normalize,
+    _split_inline_reasoning_effort,
+    _split_inline_routing,
+    lookup_lc_profile,
+    lookup_model_entry,
+    profile_to_capabilities,
+    resolve_model,
+)
+from genai_tk.core.factories.multimodal import (
+    ModelCapabilityError,
+    create_multimodal_message,
+    create_pdf_message,
+    format_file_content_block,
+    format_image_content_block,
+    validate_llm_capabilities,
+)
 from genai_tk.core.models_db import ModelEntry, get_models_db
 from genai_tk.core.providers import (
     PROVIDER_INFO,
@@ -63,16 +96,47 @@ from genai_tk.core.providers import (
 )
 from genai_tk.utils.singleton import once
 
-SEED = 42  # Arbitrary value....
-DEFAULT_MAX_RETRIES = 2
-REASONING_EFFORT_PATTERN = re.compile(r"^(?P<alias>.+?)\s*\((?P<effort>[A-Za-z0-9_-]+)\)\s*$")
-# Recognized reasoning-effort values. Gateway providers (e.g. OpenRouter) expose
-# additional levels beyond the OpenAI baseline; keep the set permissive but finite
-# so typos are caught upfront instead of being silently forwarded and rejected
-# by the provider later.
-REASONING_EFFORT_VALUES = {"low", "medium", "high", "minimal", "xhigh", "max", "none"}
-# Sentinel effort value that explicitly disables reasoning.
-REASONING_DISABLE_VALUE = "none"
+__all__ = [
+    # Core factory & models
+    "LlmFactory",
+    "LlmInfo",
+    "LlmModelsConfig",
+    "LlmSection",
+    "get_llm",
+    "get_llm_info",
+    "llm_config",
+    "configurable",
+    "get_print_chain",
+    "SEED",
+    "DEFAULT_MAX_RETRIES",
+    # Model resolution & matching
+    "resolve_model",
+    "lookup_model_entry",
+    "lookup_lc_profile",
+    "profile_to_capabilities",
+    "_normalize",
+    "_fuzzy_match",
+    "_edenai_fuzzy_match",
+    "_is_litellm",
+    "_split_inline_reasoning_effort",
+    "_extract_reasoning_settings",
+    "_split_inline_routing",
+    "_extract_routing_settings",
+    "REASONING_EFFORT_PATTERN",
+    "REASONING_EFFORT_VALUES",
+    "REASONING_DISABLE_VALUE",
+    # Model builders
+    "create_openai_compatible_llm",
+    "create_fake_llm",
+    "create_specialized_llm",
+    # Multimodal & PDF
+    "create_multimodal_message",
+    "create_pdf_message",
+    "format_file_content_block",
+    "format_image_content_block",
+    "validate_llm_capabilities",
+    "ModelCapabilityError",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -134,319 +198,6 @@ class LlmSection(BaseModel):
     def exception_entries(self) -> list[Any]:
         """Return the provider override list (falls back to legacy 'registry' key)."""
         return self.exceptions or self.registry or []
-
-
-def _normalize(s: str) -> str:
-    """Strip non-alphanumeric characters and lowercase for fuzzy comparison."""
-    return re.sub(r"[^a-z0-9]", "", s.lower())
-
-
-def _fuzzy_match(query: str, candidates: list[str], n: int = 5, cutoff: float = 0.35) -> list[tuple[str, float]]:
-    """Return top-n (candidate, score) pairs sorted by descending similarity score."""
-    norm_query = _normalize(query)
-    scored: list[tuple[str, float]] = []
-    for c in candidates:
-        score = difflib.SequenceMatcher(None, norm_query, _normalize(c)).ratio()
-        if score >= cutoff:
-            scored.append((c, score))
-    scored.sort(key=lambda x: -x[1])
-    return scored[:n]
-
-
-def _edenai_fuzzy_match(
-    query: str, candidates: list[str], n: int | None = None, cutoff: float = 0.35
-) -> list[tuple[str, float]]:
-    """Rank EdenAI backends for the same model before neighboring model versions."""
-    max_results = n or len(candidates)
-    query_normalized = _normalize(query)
-    backend_names = sorted({_normalize(candidate.partition("/")[0]) for candidate in candidates}, key=len, reverse=True)
-    selected_backend = next(
-        (backend for backend in backend_names if query_normalized.endswith(backend) and query_normalized != backend),
-        None,
-    )
-    model_query = query_normalized[: -len(selected_backend)] if selected_backend else query_normalized
-    # An exact full-string match (e.g. a canonical "backend/vendor/model" query) must win outright —
-    # otherwise matching only on the trailing model segment can favor a candidate whose model name
-    # happens to repeat the vendor name (e.g. "NVIDIA-Nemotron...") over the true exact match.
-    exact_match = next((candidate for candidate in candidates if _normalize(candidate) == query_normalized), None)
-    if exact_match is not None:
-        selected_model_name, best_base_score = exact_match, 1.0
-    else:
-        base_scores = [
-            (candidate, difflib.SequenceMatcher(None, model_query, _normalize(candidate.rsplit("/", 1)[-1])).ratio())
-            for candidate in candidates
-        ]
-        selected_model_name, best_base_score = max(base_scores, key=lambda match: match[1], default=("", 0.0))
-        if best_base_score < cutoff:
-            return []
-
-    selected_base = _normalize(selected_model_name.rsplit("/", 1)[-1])
-    same_model = [candidate for candidate in candidates if _normalize(candidate.rsplit("/", 1)[-1]) == selected_base]
-    same_model_scores = [
-        (candidate, difflib.SequenceMatcher(None, query_normalized, _normalize(candidate)).ratio())
-        for candidate in same_model
-    ]
-    same_model_scores.sort(key=lambda match: -match[1])
-    if selected_backend:
-        requested_backend = [
-            match for match in same_model_scores if _normalize(match[0].partition("/")[0]) == selected_backend
-        ]
-        requested_backend = [(candidate, max(score, best_base_score)) for candidate, score in requested_backend]
-        requested_backend_ids = {candidate for candidate, _score in requested_backend}
-        same_model_scores = requested_backend + [
-            match for match in same_model_scores if match[0] not in requested_backend_ids
-        ]
-    other_models = [
-        (
-            candidate,
-            max(
-                difflib.SequenceMatcher(None, query_normalized, _normalize(candidate)).ratio(),
-                difflib.SequenceMatcher(None, selected_base, _normalize(candidate.rsplit("/", 1)[-1])).ratio(),
-            ),
-        )
-        for candidate in candidates
-        if candidate not in same_model
-    ]
-    other_models = [match for match in other_models if match[1] >= cutoff]
-    other_models.sort(key=lambda match: -match[1])
-    return (same_model_scores + other_models)[:max_results]
-
-
-def resolve_model(compact_alias: str, provider_id: str) -> "tuple[str, ModelEntry | None, list[tuple[str, float]]]":
-    """Fuzzy-resolve a compact alias to a canonical model name using the models.dev database.
-
-    For direct providers (e.g. openai, anthropic) searches that provider's model list.
-    For gateway providers (e.g. openrouter, github) searches openrouter's model catalogue
-    which contains vendor-prefixed names like ``openai/gpt-4.1-mini``.
-
-    Args:
-        compact_alias: User-supplied alias (e.g. ``haiku45``, ``gpt41mini``).
-        provider_id: Provider key from PROVIDER_INFO (e.g. ``anthropic``, ``openrouter``).
-
-    Returns:
-        Tuple of (canonical_model_name, entry_or_none, top_matches_with_scores).
-
-    Example:
-        ```python
-        name, entry, alts = resolve_model("haiku45", "anthropic")
-        # name == "claude-haiku-4-5"
-        ```
-    """
-    db = get_models_db()
-    provider_info = PROVIDER_INFO.get(provider_id)
-    lookup_provider = "edenai" if provider_id == "edenai-eur" else provider_id
-    models = db.provider_models(lookup_provider)
-
-    if not models and provider_info and provider_info.gateway:
-        # Gateway without its own catalogue in models.dev (e.g. github) — fallback to openrouter
-        models = db.provider_models("openrouter")
-
-    if not models and provider_info:
-        # Provider not in models.dev — fall back to searching openrouter with vendor prefix
-        models = {k: v for k, v in db.provider_models("openrouter").items() if k.startswith(f"{lookup_provider}/")}
-
-    if not models:
-        if not provider_info:
-            raise ValueError(f"Unknown provider '{provider_id}'.")
-        raise ValueError(
-            f"Provider '{provider_id}' has no entries in the models.dev database. "
-            "Add the model explicitly to llm.yaml as an exception."
-        )
-
-    candidates = list(models.keys())
-    matcher = _edenai_fuzzy_match if lookup_provider == "edenai" else _fuzzy_match
-    matches = (
-        matcher(compact_alias, candidates, n=len(candidates))
-        if matcher is _edenai_fuzzy_match
-        else matcher(compact_alias, candidates)
-    )
-    if matches:
-        best_name, _ = matches[0]
-        return best_name, models.get(best_name), matches
-
-    top3 = [c for c, _ in matcher(compact_alias, candidates, n=3, cutoff=0)][:3]
-    raise ValueError(f"No model matching '{compact_alias}' for provider '{provider_id}'. Closest: {top3}")
-
-
-def lookup_model_entry(model_name: str, provider: str) -> ModelEntry | None:
-    """Look up a model entry from the local models.dev database.
-
-    Supports direct providers (openai, anthropic, mistralai, groq, google) and gateway
-    providers (openrouter, github, litellm) that use vendor-prefixed model names such as
-    ``openai/gpt-4.1-mini`` or ``anthropic/claude-sonnet-4-5``.
-
-    Version modifiers like ``:exacto`` or ``:free`` are stripped before lookup.
-
-    Example:
-        ```python
-        e = lookup_model_entry("gpt-4o-mini", "openai")
-        e = lookup_model_entry("openai/gpt-4.1-mini", "openrouter")
-        ```
-    """
-    return get_models_db().lookup(provider, model_name)
-
-
-# Backward-compatible alias
-lookup_lc_profile = lookup_model_entry
-
-
-def profile_to_capabilities(entry: ModelEntry) -> list[str]:
-    """Return the capabilities list for a ``ModelEntry``.
-
-    Thin wrapper around ``entry.capabilities`` kept for call-site compatibility.
-
-    Example:
-        ```python
-        caps = profile_to_capabilities(lookup_model_entry("gpt-4o", "openai"))
-        ```
-    """
-    return entry.capabilities
-
-
-def _is_litellm(text: str) -> bool:
-    """
-    Validate if a text matches the pattern with 1-2 slashes and length requirements.
-    """
-    PATTERN = r"^([a-zA-Z0-9_.-]{6,}/){1,2}[a-zA-Z0-9_.-]{11,}$"
-    return bool(re.match(PATTERN, text))
-
-
-def _split_inline_reasoning_effort(llm: str) -> tuple[str, str | None]:
-    """Extract inline reasoning effort from an LLM identifier.
-
-    Supported forms include:
-    - ``model (high)@provider``
-    - ``model(high)@provider``
-    - ``model @provider`` (no effort, passthrough)
-    """
-    if "@" not in llm:
-        return llm, None
-    model_part, _, provider_part = llm.rpartition("@")
-    if not model_part:
-        return llm, None
-    match = REASONING_EFFORT_PATTERN.match(model_part.strip())
-    if not match:
-        return llm, None
-    alias = match.group("alias").strip()
-    effort = match.group("effort").strip()
-    if not alias:
-        return llm, None
-    return f"{alias}@{provider_part}", effort
-
-
-def _extract_reasoning_settings(
-    llm: str,
-    llm_params: dict[str, Any],
-) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
-    """Normalize reasoning settings from inline llm syntax and kwargs.
-
-    Precedence rules:
-    1. Explicit ``reasoning={...}`` values override inline ``(effort)``.
-    2. Flat kwargs ``reasoning_effort`` / ``reasoning_resume`` / ``reasoning_max_tokens``
-       are accepted for backward compatibility but are normalized into ``reasoning``.
-
-    Validation:
-    - Effort is case-insensitive and matched against ``REASONING_EFFORT_VALUES``.
-    - ``none`` explicitly disables reasoning and is forwarded as ``{"effort": "none"}``
-      so providers that enable reasoning by default (e.g. OpenRouter for DeepSeek/Qwen)
-      turn reasoning off.
-    - Any other unrecognized value raises ``ValueError`` instead of being passed
-      through, so typos surface before a provider request is made.
-    """
-    resolved_llm, inline_effort = _split_inline_reasoning_effort(llm)
-    params = llm_params.copy()
-
-    reasoning_value = params.pop("reasoning", None)
-    reasoning_payload: dict[str, Any] = {}
-    if isinstance(reasoning_value, dict):
-        for key in ("effort", "resume", "max_tokens"):
-            value = reasoning_value.get(key)
-            if value is not None:
-                reasoning_payload[key] = value
-    elif reasoning_value is not None:
-        logger.warning(
-            f"Ignoring invalid 'reasoning' value for '{resolved_llm}': expected dict, got {type(reasoning_value).__name__}."
-        )
-
-    legacy_map = {
-        "reasoning_effort": "effort",
-        "reasoning_resume": "resume",
-        "reasoning_max_tokens": "max_tokens",
-    }
-    for flat_key, nested_key in legacy_map.items():
-        value = params.pop(flat_key, None)
-        if value is not None and nested_key not in reasoning_payload:
-            reasoning_payload[nested_key] = value
-
-    if inline_effort and "effort" not in reasoning_payload:
-        reasoning_payload["effort"] = inline_effort
-
-    effort = reasoning_payload.get("effort")
-    if isinstance(effort, str):
-        normalized_effort = effort.strip().lower()
-        if normalized_effort not in REASONING_EFFORT_VALUES:
-            raise ValueError(
-                f"Invalid reasoning effort '{effort}' for '{resolved_llm}'. "
-                f"Valid values: {', '.join(sorted(REASONING_EFFORT_VALUES))}. "
-                f"Use '{REASONING_DISABLE_VALUE}' to disable reasoning."
-            )
-        reasoning_payload["effort"] = normalized_effort
-
-    return resolved_llm, params, (reasoning_payload or None)
-
-
-def _split_inline_routing(llm: str) -> tuple[str, str | None]:
-    """Extract inline provider routing from an LLM identifier.
-
-    Supported forms include:
-    - ``model@provider:routing`` (e.g. ``glm5.3fast(low)@openrouter:speed``)
-    - ``model@provider`` (no routing, passthrough)
-    - ``tag:routing`` (e.g. ``fast_model:speed``)
-    """
-    if not llm:
-        return llm, None
-
-    if "@" in llm:
-        model_part, _, provider_part = llm.rpartition("@")
-        if ":" in provider_part:
-            provider_name, _, routing = provider_part.partition(":")
-            provider_name = provider_name.strip()
-            routing = routing.strip()
-            if provider_name and routing:
-                return f"{model_part}@{provider_name}", routing
-        return llm, None
-
-    if ":" in llm:
-        tag_part, _, routing = llm.partition(":")
-        tag_part = tag_part.strip()
-        routing = routing.strip()
-        if tag_part and routing:
-            return tag_part, routing
-
-    return llm, None
-
-
-def _extract_routing_settings(
-    llm: str,
-    explicit_routing: str | dict[str, Any] | None,
-    llm_params: dict[str, Any],
-) -> tuple[str, dict[str, Any], str | dict[str, Any] | None]:
-    """Normalize provider routing settings from inline syntax, explicit parameters, and kwargs.
-
-    Precedence:
-    1. Explicit parameter ``routing`` / ``provider_routing``
-    2. Kwargs ``routing`` / ``provider_routing``
-    3. Inline routing in model string (e.g. ``@openrouter:speed``)
-    """
-    resolved_llm, inline_routing = _split_inline_routing(llm)
-    params = llm_params.copy()
-
-    routing_kwarg = params.pop("routing", None)
-    provider_routing_kwarg = params.pop("provider_routing", None)
-
-    routing_value = explicit_routing or routing_kwarg or provider_routing_kwarg or inline_routing
-
-    return resolved_llm, params, routing_value
 
 
 class LlmInfo(BaseModel):
@@ -523,6 +274,13 @@ class LlmInfo(BaseModel):
     def supports_vision(self) -> bool:
         """True if the model supports image/vision inputs."""
         return "vision" in self.effective_capabilities
+
+    @property
+    def supports_pdf(self) -> bool:
+        """True if the model supports PDF inputs."""
+        if self.provider == "openrouter":
+            return True
+        return "pdf" in self.effective_capabilities
 
     @field_validator("id")
     @classmethod
@@ -1169,258 +927,99 @@ class LlmFactory(BaseModel):
         llm_params: dict[str, Any],
         api_key: SecretStr | None,
         chat_cls: type | None = None,
-    ) -> "BaseChatModel":
+    ) -> BaseChatModel:
         """Create an LLM using OpenAI-compatible API."""
-        from langchain_openai import ChatOpenAI
+        return create_openai_compatible_llm(
+            provider=self.provider,
+            provider_info=provider_info,
+            model_name=self.info.model,
+            llm_params=llm_params,
+            api_key=api_key,
+            reasoning_payload=self.reasoning_payload,
+            routing_strategy=self.routing_strategy,
+            max_tokens=self.info.max_tokens,
+            chat_cls=chat_cls,
+        )
 
-        target_cls = chat_cls or ChatOpenAI
-
-        # Handle seed parameter placement
-        if provider_info.seed_param_location == "model_kwargs":
-            # Groq and similar: seed goes in model_kwargs
-            llm_params = llm_params.copy()
-            seed = llm_params.pop("seed", SEED)
-            llm_params.setdefault("model_kwargs", {})["seed"] = seed
-        elif provider_info.seed_param_location is None or provider_info.seed_param_location == "omit":
-            # Provider doesn't support seed
-            llm_params = llm_params.copy()
-            llm_params.pop("seed", None)
-
-        # Handle special case: openrouter - add quantization preferences for non-major vendors
-        extra_body = None
-        if provider_info.extra_body:
-            extra_body = provider_info.extra_body.copy()
-            if self.provider == "openrouter":
-                openrouter_vendor = self.info.model.partition("/")[0]
-                if openrouter_vendor not in ["openai", "anthropic", "mistralai"]:
-                    default_quantization = extra_body.pop("default_quantization", [])
-                    if default_quantization:
-                        extra_body = {"provider": {"quantizations": default_quantization}}
-                    else:
-                        extra_body = None
-
-        # Get custom headers if configured
-        custom_headers = provider_info.custom_headers.copy() if provider_info.custom_headers else {}
-
-        # Create the LLM instance with resolved parameters
-        create_params = {
-            "model": self.info.model,
-            "api_key": api_key,
-            **llm_params,
-        }
-        if "max_tokens" not in create_params and self.info.max_tokens is not None:
-            create_params["max_tokens"] = self.info.max_tokens
-        if provider_info.api_base:
-            create_params["base_url"] = provider_info.api_base
-        if extra_body:
-            create_params["extra_body"] = extra_body
-        if custom_headers:
-            create_params["default_headers"] = custom_headers
-
-        if self.reasoning_payload:
-            effort = self.reasoning_payload.get("effort")
-            if self.provider in ("edenai", "edenai-eur"):
-                if effort:
-                    create_params["reasoning_effort"] = effort
-                if self.info.model.startswith("qwen/"):
-                    extra_body_payload = create_params.get("extra_body", {}).copy()
-                    extra_backend = extra_body_payload.get("extra_body", {})
-                    if not isinstance(extra_backend, dict):
-                        extra_backend = {}
-                    if effort == "none":
-                        extra_backend.update({"enable_thinking": False, "thinking": {"type": "disabled"}})
-                    else:
-                        extra_backend.update({"enable_thinking": True})
-                    extra_body_payload["extra_body"] = extra_backend
-                    create_params["extra_body"] = extra_body_payload
-            else:
-                extra_body_payload = create_params.get("extra_body", {}).copy()
-                existing_reasoning = extra_body_payload.get("reasoning", {})
-                if not isinstance(existing_reasoning, dict):
-                    existing_reasoning = {}
-                existing_reasoning.update(self.reasoning_payload)
-                extra_body_payload["reasoning"] = existing_reasoning
-                create_params["extra_body"] = extra_body_payload
-
-        if self.routing_strategy:
-            if self.provider == "openrouter":
-                extra_body_payload = create_params.get("extra_body", {}).copy() if "extra_body" in create_params else {}
-                provider_payload = extra_body_payload.get("provider", {})
-                if not isinstance(provider_payload, dict):
-                    provider_payload = {}
-                else:
-                    provider_payload = provider_payload.copy()
-
-                if isinstance(self.routing_strategy, dict):
-                    provider_payload.update(self.routing_strategy)
-                else:
-                    strat = str(self.routing_strategy).strip().lower()
-                    if strat in ("speed", "throughput", "fastest", "nitro"):
-                        provider_payload["sort"] = "throughput"
-                    elif strat in ("price", "cost", "cheapest", "floor"):
-                        provider_payload["sort"] = "price"
-                    elif strat in ("latency", "fast", "lowest_latency"):
-                        provider_payload["sort"] = "latency"
-                    elif strat in ("exact", "exacto", "precision", "quality"):
-                        provider_payload["require_parameters"] = True
-                    else:
-                        provider_payload["sort"] = strat
-
-                extra_body_payload["provider"] = provider_payload
-                create_params["extra_body"] = extra_body_payload
-
-            elif self.provider in ("edenai", "edenai-eur"):
-                extra_body_payload = create_params.get("extra_body", {}).copy() if "extra_body" in create_params else {}
-                routing_payload = extra_body_payload.get("routing", {})
-                if not isinstance(routing_payload, dict):
-                    routing_payload = {}
-                else:
-                    routing_payload = routing_payload.copy()
-
-                if isinstance(self.routing_strategy, dict):
-                    routing_payload.update(self.routing_strategy)
-                else:
-                    strat = str(self.routing_strategy).strip().lower()
-                    if strat in ("cost", "price", "cheapest", "floor"):
-                        routing_payload["sort"] = "cost"
-                    elif strat in ("speed", "throughput", "fastest", "nitro"):
-                        routing_payload["sort"] = "speed"
-                    elif strat in ("latency", "lowest_latency"):
-                        routing_payload["sort"] = "latency"
-                    elif strat in ("exact", "precision", "exacto", "quality"):
-                        routing_payload["sort"] = "exact"
-                    else:
-                        routing_payload["sort"] = strat
-
-                extra_body_payload["routing"] = routing_payload
-                create_params["extra_body"] = extra_body_payload
-
-            else:
-                logger.warning(
-                    f"Provider routing '{self.routing_strategy}' is not supported by provider '{self.provider}'. "
-                    f"Ignoring routing."
-                )
-
-        llm = target_cls(**create_params)
-        return llm
-
-    def _create_fake_llm(self) -> "BaseChatModel":
+    def _create_fake_llm(self) -> BaseChatModel:
         """Create a fake LLM for testing."""
-        from langchain_core.language_models.fake_chat_models import ParrotFakeChatModel
-
-        if self.routing_strategy:
-            logger.warning(
-                f"Provider routing '{self.routing_strategy}' is not supported by provider '{self.provider}'. "
-                f"Ignoring routing."
-            )
-
-        if self.info.model == "parrot":
-            return ParrotFakeChatModel()
-        raise ValueError(f"unsupported fake model {self.info.model}")
+        return create_fake_llm(
+            model_name=self.info.model,
+            routing_strategy=self.routing_strategy,
+            provider=self.provider,
+        )
 
     def _create_specialized_llm(
         self, provider_info: ProviderInfo, llm_params: dict[str, Any], api_key: SecretStr | None
-    ) -> "BaseChatModel":
-        """Create an LLM using provider-specific LangChain classes.
-
-        Handles providers with non-OpenAI-compatible APIs: anthropic, google, azure, ollama,
-        litellm, mistral, huggingface, together, deepseek, and others via init_chat_model.
-        """
-        if self.routing_strategy:
-            logger.warning(
-                f"Provider routing '{self.routing_strategy}' is not supported by provider '{self.provider}'. "
-                f"Ignoring routing."
-            )
-
-        provider = self.provider
-
-        # --- Mistral: ChatMistralAI ---
-        if provider == "mistral":
-            from langchain_mistralai import ChatMistralAI
-
-            llm_params = llm_params.copy()
-            llm_params.pop("seed", None)  # MistralAI does not accept seed
-            return ChatMistralAI(model_name=self.info.model, api_key=api_key, **llm_params)
-
-        # --- Azure: Special handling for model name parsing ---
-        if provider == "azure":
-            from langchain_openai import AzureChatOpenAI
-
-            llm_params = llm_params.copy()
-            name, _, api_version = self.info.model.partition("/")
-            # Fall back to environment variables if no api_version in model string
-            if not api_version:
-                special_env = provider_info.get_special_env_vars()
-                api_version = special_env.get("api_version") or os.environ.get("OPENAI_API_VERSION") or ""
-
-            llm = AzureChatOpenAI(
-                name=name,
-                azure_deployment=name,
-                model=name,
-                api_version=api_version,
-                api_key=api_key,
-                **llm_params,
-            )
-            if self.json_mode:
-                from langchain_core.language_models.base import BaseLanguageModel
-
-                llm = cast(BaseLanguageModel, llm.bind(response_format={"type": "json_object"}))
-            return llm  # type: ignore
-
-        # --- Ollama: Special proxy handling for localhost ---
-        if provider == "ollama":
-            from langchain_ollama import ChatOllama
-
-            # Temporarily disable proxy environment variables for localhost
-            original_proxy_env = {}
-            proxy_vars = ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]
-            for var in proxy_vars:
-                if var in os.environ:
-                    original_proxy_env[var] = os.environ[var]
-                    del os.environ[var]
-
-            try:
-                reasoning_enabled = self.reasoning if self.reasoning is not None else False
-                llm_params = llm_params.copy()
-                llm_params.pop("seed", None)  # Ollama doesn't accept seed in all versions
-                return ChatOllama(
-                    model=self.info.model,
-                    base_url="http://localhost:11434",
-                    reasoning=reasoning_enabled,
-                    **llm_params,
-                )
-            finally:
-                # Restore original proxy settings
-                for var, value in original_proxy_env.items():
-                    os.environ[var] = value
-
-        # --- LiteLLM: Router to multiple providers ---
-        if provider == "litellm":
-            from langchain_litellm import ChatLiteLLM
-
-            return ChatLiteLLM(model=self.info.model, **llm_params)
-
-        # --- HuggingFace: Uses ChatHuggingFace wrapper ---
-        if provider == "huggingface":
-            from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint  # type: ignore
-
-            llm = HuggingFaceEndpoint(
-                repo_id=self.info.model,
-                task="text-generation",
-                do_sample=False,
-                provider="auto",  # set your provider here hf.co/settings/inference-providers
-            )  # type: ignore
-            return ChatHuggingFace(llm=llm)
-
-        # --- All others: Use LangChain's init_chat_model() factory ---
-        # This covers: anthropic, google, together, deepseek, and other standard providers
-        from langchain.chat_models import init_chat_model
-
-        return init_chat_model(
-            model=self.info.model,
-            model_provider=provider,
+    ) -> BaseChatModel:
+        """Create an LLM using provider-specific LangChain classes."""
+        return create_specialized_llm(
+            provider=self.provider,
+            provider_info=provider_info,
+            model_name=self.info.model,
+            llm_params=llm_params,
             api_key=api_key,
-            **llm_params,
+            routing_strategy=self.routing_strategy,
+            reasoning=self.reasoning,
+            json_mode=self.json_mode,
+        )
+
+    # ── Multimodal / PDF Helpers ──────────────────────────────────────────
+
+    @property
+    def supports_pdf(self) -> bool:
+        """True if the model supports PDF inputs."""
+        return self.info.supports_pdf
+
+    @property
+    def supports_vision(self) -> bool:
+        """True if the model supports image/vision inputs."""
+        return self.info.supports_vision
+
+    def validate_capabilities(self, requires_pdf: bool = False, requires_vision: bool = False) -> None:
+        """Verify that the model supports required modalities via models.dev."""
+        validate_llm_capabilities(self, requires_pdf=requires_pdf, requires_vision=requires_vision)
+
+    def create_pdf_message(
+        self,
+        prompt: str,
+        pdf: Path | bytes | str,
+        filename: str | None = None,
+    ) -> HumanMessage:
+        """Create a multimodal HumanMessage with a prompt and PDF document attachment."""
+        return create_pdf_message(
+            prompt=prompt,
+            pdf=pdf,
+            filename=filename,
+            provider=self.provider,
+        )
+
+    def create_multimodal_message(
+        self,
+        prompt: str,
+        files: list[Any] | None = None,
+        images: list[Any] | None = None,
+    ) -> HumanMessage:
+        """Create a multimodal HumanMessage with text and optional files and images."""
+        return create_multimodal_message(
+            prompt=prompt,
+            files=files,
+            images=images,
+            provider=self.provider,
+        )
+
+    def format_file_block(
+        self,
+        file: Path | bytes | str,
+        filename: str | None = None,
+        mime_type: str = "application/pdf",
+    ) -> dict[str, Any]:
+        """Format a file attachment into a provider-compatible content block dictionary."""
+        return format_file_content_block(
+            file=file,
+            filename=filename,
+            mime_type=mime_type,
+            provider=self.provider,
         )
 
 
