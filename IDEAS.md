@@ -1,4 +1,4 @@
-Kuzu  -> Ladybug
+Kuzu  -> LadybugDb
 
 
 # Project Ideas & Backlog
@@ -23,8 +23,7 @@ Kuzu  -> Ladybug
   - `perplexity/pplx-decider-v1.2`
   - `perplexity/pplx-decider-flash-v1.2`
   - `microsoft/microsoft-decision-1`
-- **BAML**:
-  - Review LLM selection in `genai_tk/extra/structured/baml_util.py`.
+
 - **Documentation**:
   - Update `docs/design/03_core_llm_and_factories.md` with new LLM string formats, modular factory layout, and cache specs.
 
@@ -33,11 +32,6 @@ Kuzu  -> Ladybug
 ## 2. Middleware & Routing
 
 ### Sensitivity & Anonymization Routing
-- Refactor `SensitivityRouterMiddleware` to leverage Decision Models (evaluate Laya locally on CPU; benchmark classification latency vs message length).
-- Make `SensitivityScorer` an ABC:
-  - Implement `DecisionModelSensitivityScorer`.
-  - Implement `FilePathSensitivityScorer` using pathspec matching instead of glob syntax.
-  - Make scorers chainable (short-circuit on high sensitivity).
 - **Interactive Demo**:
   - Create a Streamlit demo showcasing prompt selection across sensitivity levels, anonymization vs safe LLM routing, decision explanations, and configuration inspection (ref: `examples/notebooks/anonymize_rag_pipeline_demo.ipynb`, `examples/notebooks/middleware_anonymization_demo.ipynb`).
 
