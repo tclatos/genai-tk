@@ -290,12 +290,79 @@ class LinkMLCommands(CliTopCommand):
                 str,
                 typer.Argument(help="Path to the LinkML YAML schema file"),
             ],
+            root_class: Annotated[
+                str | None,
+                typer.Option("--root-class", help="Scope glossary to enums reachable from this class"),
+            ] = None,
         ) -> None:
             """Display the formatted enum glossary generated for extraction prompts."""
             console = Console()
-            contract = LinkMLContract(schema_path)
-            glossary = contract.get_enum_glossary()
+            contract = LinkMLContract(schema_path, root_class=root_class)
+            glossary = contract.get_enum_glossary(root_class=root_class)
             if glossary:
                 console.print(glossary)
             else:
                 console.print("[dim]No enums defined in this schema.[/dim]")
+
+        @cli_app.command("show-prompt")
+        def show_prompt(
+            schema_path: Annotated[
+                str,
+                typer.Argument(help="Path to the LinkML YAML schema file"),
+            ],
+            root_class: Annotated[
+                str | None,
+                typer.Option("--root-class", help="Target root class (defaults to tree_root)"),
+            ] = None,
+        ) -> None:
+            """Display the OntoGPT prompt guidance and scoped enum glossary injected into extraction prompts."""
+            console = Console()
+            contract = LinkMLContract(schema_path, root_class=root_class)
+            parts: list[str] = []
+            guidance = contract.get_slot_prompt_guidance(root_class)
+            if guidance:
+                parts.append(guidance)
+            glossary = contract.get_enum_glossary(root_class=root_class or contract._effective_root_class_name())
+            if glossary:
+                parts.append(glossary)
+            if parts:
+                console.print("\n\n".join(parts))
+            else:
+                console.print("[dim]No prompt guidance or enums defined for this root class.[/dim]")
+
+        @cli_app.command("check")
+        def check(
+            schema_path: Annotated[
+                str,
+                typer.Argument(help="Path to the LinkML YAML schema file"),
+            ],
+            root_class: Annotated[
+                str | None,
+                typer.Option("--root-class", help="Target root class (defaults to tree_root)"),
+            ] = None,
+            strict: Annotated[
+                bool,
+                typer.Option("--strict", help="Fail on warnings as well as errors"),
+            ] = False,
+            no_pydantic: Annotated[
+                bool,
+                typer.Option("--no-pydantic", help="Skip in-memory Pydantic compilation and JSON Schema check"),
+            ] = False,
+            max_enum_values: Annotated[
+                int,
+                typer.Option("--max-enum-values", help="Warn when a static enum exceeds this many values"),
+            ] = 50,
+        ) -> None:
+            """Preflight-check a LinkML schema for Pydantic v2 and LLM structured-output compatibility."""
+            console = Console()
+            contract = LinkMLContract(schema_path, root_class=root_class)
+            report = contract.validate_schema(
+                root_class=root_class,
+                check_pydantic_generation=not no_pydantic,
+                max_enum_values_warning=max_enum_values,
+            )
+            console.print(report.format_text())
+
+            failed = (not report.is_strict_valid) if strict else (not report.is_valid)
+            if failed:
+                raise typer.Exit(1)

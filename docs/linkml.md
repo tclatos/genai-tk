@@ -17,10 +17,12 @@ CI drift detection, and workflow execution.
 |---|---|---|
 | `cli linkml run` | `linkml_run` | Extract structured data from a single text input or file |
 | `cli linkml extract` | `linkml_extract` | Batch-process a directory of Markdown/PDF files |
+| `cli linkml check` | — | Preflight-check a LinkML schema for Pydantic v2 + LLM structured-output pitfalls |
 | `cli linkml generate` | — | Generate Pydantic v2 models at build time |
 | `cli linkml validate-drift` | — | CI drift check between LinkML schema and generated Python |
 | `cli linkml show-docs` | — | Display neutral schema documentation (classes, fields, enums) |
-| `cli linkml show-glossary` | — | Display formatted Markdown glossary of enum permissible values |
+| `cli linkml show-glossary` | — | Display formatted Markdown glossary of enum permissible values (optional `--root-class`) |
+| `cli linkml show-prompt` | — | Preview OntoGPT prompt guidance + root-scoped enum glossary injected into extraction prompts |
 
 ---
 
@@ -159,3 +161,45 @@ processor = LinkMLProcessor(
 resume = processor.extract("doc_1", "John Smith; SW engineer; john@example.com")
 print(resume.name, resume.skills)
 ```
+
+---
+
+## OntoGPT-Style Prompt Guidance & Scoped Enum Glossaries
+
+`LinkMLContract` enriches extraction prompts automatically from the LinkML schema without duplicating instructions in external Markdown files:
+
+### OntoGPT Prompt Annotations
+
+Both **classes** and **slots** (traversed recursively across all nested classes reachable from the root class) support OntoGPT-compatible annotations:
+
+| Key | Scope | Effect |
+|---|---|---|
+| `prompt` | Class / Slot | Extraction or normalization instruction injected under `### Field Extraction Guidance` |
+| `prompt.examples` | Slot | Concrete formatted examples (falls back to native LinkML `examples:` if omitted) |
+| `prompt.note` | Class / Slot | Disambiguation or exclusion note |
+| `prompt.skip` | Class / Slot | Set `true` to omit an internal class or slot from prompt guidance |
+
+Preview the exact injected text with:
+
+```bash
+uv run cli linkml show-prompt schema/my_schema.yaml --root-class MyRoot
+```
+
+### Enumerations & Hierarchical Taxonomies
+
+Standard JSON Schema `enum: [...]` strips permissible-value descriptions, aliases, ontology `meaning` CURIEs, and `is_a` taxonomy hierarchy. `LinkMLProcessor` automatically appends `contract.get_enum_glossary(root_class=model_cls.__name__)`, which:
+
+- Scopes the glossary to **only the enums reachable** from the target root class (avoiding prompt bloat in multi-view schemas).
+- Preserves **all** permissible values, including undescribed ones.
+- Renders permissible values linked via `is_a` as an **indented taxonomy tree**, annotated with `(aliases: ...; meaning: ...)`.
+
+### Schema Preflight Validation
+
+Run `cli linkml check` (or `contract.validate_schema()`) before generating models to catch known LinkML `PydanticGenerator` and LLM structured-output pitfalls (such as `inlined: true` dict-inlining, enum-level `is_a`/`inherits` silent value drops, dynamic enums degrading to unconstrained `str`, missing permissible-value descriptions, and recursive `$ref` schemas):
+
+```bash
+uv run cli linkml check schema/my_schema.yaml --strict
+```
+
+For a full technical audit, generator compatibility matrix, and recommendations, see [docs/linkml_extraction_report.md](linkml_extraction_report.md) and the authoring skill [skills/development/linkml-schema-authoring/SKILL.md](../skills/development/linkml-schema-authoring/SKILL.md).
+

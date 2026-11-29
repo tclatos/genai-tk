@@ -8,7 +8,10 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
 ## Read First
 
 - `docs/linkml.md`
+- `docs/linkml_extraction_report.md` (critical audit, dashboard matrix, enum/taxonomy findings)
+- `skills/development/linkml-schema-authoring/SKILL.md` (how to write LLM-safe LinkML schemas)
 - `genai_tk/extra/structured/linkml_contract.py`
+- `genai_tk/extra/structured/linkml_validator.py`
 - `genai_tk/extra/structured/linkml_processor.py`
 - `genai_tk/extra/structured/commands_linkml.py`
 - `genai_tk/workflow/prefect/flows/linkml_flow.py`

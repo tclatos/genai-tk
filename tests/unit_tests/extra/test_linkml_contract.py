@@ -111,3 +111,175 @@ def test_contract_drift_check_detects_modification(tmp_path: Path) -> None:
 
     with pytest.raises(LinkMLDriftError):
         contract.validate_drift(modified_target)
+
+
+def test_closure_hash_tracks_transitive_local_imports(tmp_path: Path) -> None:
+    c_file = tmp_path / "base_c.yaml"
+    b_file = tmp_path / "mid_b.yaml"
+    a_file = tmp_path / "top_a.yaml"
+
+    c_file.write_text(
+        """
+id: https://example.org/base_c
+name: base_c
+imports:
+  - linkml:types
+enums:
+  Color:
+    permissible_values:
+      RED:
+        description: Red color
+""",
+        encoding="utf-8",
+    )
+    b_file.write_text(
+        """
+id: https://example.org/mid_b
+name: mid_b
+imports:
+  - base_c
+classes:
+  BaseItem:
+    attributes:
+      color:
+        range: Color
+""",
+        encoding="utf-8",
+    )
+    a_file.write_text(
+        """
+id: https://example.org/top_a
+name: top_a
+imports:
+  - mid_b
+classes:
+  TopItem:
+    tree_root: true
+    is_a: BaseItem
+""",
+        encoding="utf-8",
+    )
+
+    h_before = LinkMLContract(a_file).closure_hash
+    # Modify 2nd-level transitive import C
+    c_file.write_text(
+        c_file.read_text(encoding="utf-8") + "      BLUE:\n        description: Blue color\n", encoding="utf-8"
+    )
+    h_after = LinkMLContract(a_file).closure_hash
+    assert h_before != h_after
+
+
+def test_enum_glossary_taxonomy_aliases_meaning_and_undescribed_pvs(tmp_path: Path) -> None:
+    schema = tmp_path / "taxonomy.yaml"
+    schema.write_text(
+        """
+id: https://example.org/taxonomy
+name: taxonomy
+imports:
+  - linkml:types
+prefixes:
+  ex: https://example.org/ex/
+default_range: string
+
+enums:
+  IssueTaxonomy:
+    description: Hierarchical issue taxonomy
+    permissible_values:
+      HARDWARE:
+        description: Physical equipment fault
+        meaning: ex:HW
+      NETWORK:
+        is_a: HARDWARE
+        description: Network interface or cabling fault
+        aliases:
+          - net_issue
+          - connectivity
+      OTHER: {}
+  UnrelatedEnum:
+    description: Should not appear when scoped to Ticket
+    permissible_values:
+      FOO:
+        description: Foo value
+
+classes:
+  Ticket:
+    tree_root: true
+    attributes:
+      category:
+        range: IssueTaxonomy
+        required: true
+""",
+        encoding="utf-8",
+    )
+    contract = LinkMLContract(schema, root_class="Ticket")
+    docs = contract.get_schema_documentation()
+    tax = docs.enums["IssueTaxonomy"]
+    assert "OTHER" in tax.values  # undescribed PV preserved
+    assert tax.hierarchy == {"NETWORK": "HARDWARE"}
+    assert tax.aliases == {"NETWORK": ["net_issue", "connectivity"]}
+    assert tax.meanings == {"HARDWARE": "ex:HW"}
+
+    scoped_glossary = contract.get_enum_glossary(root_class="Ticket")
+    assert "IssueTaxonomy" in scoped_glossary
+    assert "UnrelatedEnum" not in scoped_glossary
+    assert "- `HARDWARE`: Physical equipment fault (meaning: ex:HW)" in scoped_glossary
+    assert "  - `NETWORK`: Network interface or cabling fault (aliases: net_issue, connectivity)" in scoped_glossary
+    assert "- `OTHER`" in scoped_glossary
+
+
+def test_recursive_ontogpt_prompt_guidance_across_nested_classes(tmp_path: Path) -> None:
+    schema = tmp_path / "ontogpt_nested.yaml"
+    schema.write_text(
+        """
+id: https://example.org/ontogpt_nested
+name: ontogpt_nested
+imports:
+  - linkml:types
+default_range: string
+
+classes:
+  LineItem:
+    annotations:
+      prompt: "Extract one entry per physical line item, ignoring subtotals."
+    attributes:
+      sku:
+        required: true
+        annotations:
+          prompt: "Uppercase product code."
+          prompt.examples: "ART-001, SKU-99"
+      internal_seq:
+        annotations:
+          prompt: "Should be skipped"
+          prompt.skip: true
+      unit:
+        examples:
+          - value: "kg"
+            description: "kilograms"
+  Order:
+    tree_root: true
+    annotations:
+      prompt: "Extract order header and all line items."
+    attributes:
+      order_id:
+        required: true
+        annotations:
+          prompt: "Order identifier from top-right box."
+          prompt.note: "Strip leading # sign."
+      lines:
+        range: LineItem
+        multivalued: true
+        inlined_as_list: true
+        required: true
+""",
+        encoding="utf-8",
+    )
+    contract = LinkMLContract(schema, root_class="Order")
+    guidance = contract.get_slot_prompt_guidance("Order")
+    assert "#### Order" in guidance
+    assert "Class guidance: Extract order header and all line items." in guidance
+    assert "Note: Strip leading # sign." in guidance
+    assert "#### LineItem" in guidance
+    assert "Class guidance: Extract one entry per physical line item, ignoring subtotals." in guidance
+    assert "Examples: ART-001, SKU-99" in guidance
+    assert "Examples: kg (kilograms)" in guidance
+    assert "internal_seq" not in guidance

@@ -58,6 +58,7 @@ linkml:
         # Vision model for image analysis (image descriptions, query_image)
         default_vlm: gemini-2.5-flash@openrouter
         multimedia: gemini35flash@openrouter
+        linkml_test: glm5.6flash@openrouter
       cache: sqlite
       cache_path: data/llm_cache/langchain.db
     embeddings:
@@ -129,6 +130,7 @@ linkml:
         fast_model: claude-haiku@openrouter
         default_vlm: parrot_local@fake
         multimedia: gemini35flash@openrouter
+        linkml_test: glm5.6flash@openrouter
     embeddings:
       models:
         # Tests must not require provider API keys: the pytest profile's

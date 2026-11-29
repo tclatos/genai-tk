@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
@@ -38,13 +39,21 @@ T = TypeVar("T", bound=BaseModel)
 # ---------------------------------------------------------------------------
 
 
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def _strip_think_blocks(text: str) -> str:
+    """Remove reasoning <think>...</think> blocks emitted by reasoning models."""
+    return _THINK_BLOCK_RE.sub("", text).strip()
+
+
 def extract_json_from_raw(raw: Any) -> str:
     """Extract raw JSON text from an AIMessage, tool call, or raw response object."""
     if raw is None:
         return ""
 
     if isinstance(raw, str):
-        return raw.strip()
+        return _strip_think_blocks(raw)
 
     if isinstance(raw, dict):
         if "tool_calls" in raw and raw["tool_calls"]:
@@ -52,7 +61,7 @@ def extract_json_from_raw(raw: Any) -> str:
             if isinstance(args, dict):
                 return json.dumps(args)
             if isinstance(args, str):
-                return args.strip()
+                return _strip_think_blocks(args)
         if "content" in raw:
             return extract_json_from_raw(raw["content"])
         return json.dumps(raw)
@@ -62,16 +71,51 @@ def extract_json_from_raw(raw: Any) -> str:
         if isinstance(args, dict):
             return json.dumps(args)
         if isinstance(args, str):
-            return args.strip()
+            return _strip_think_blocks(args)
 
     if hasattr(raw, "content"):
         content = raw.content
         if isinstance(content, list):
             text_parts = [part.get("text", "") if isinstance(part, dict) else str(part) for part in content]
-            return "".join(text_parts).strip()
-        return str(content).strip()
+            return _strip_think_blocks("".join(text_parts))
+        return _strip_think_blocks(str(content))
 
-    return str(raw).strip()
+    return _strip_think_blocks(str(raw))
+
+
+def _append_instruction_to_messages(prompt_messages: Any, instruction: str) -> Any:
+    """Return a copy of prompt_messages with instruction appended, supporting str and multimodal lists."""
+    if isinstance(prompt_messages, list):
+        augmented = list(prompt_messages)
+        if augmented and hasattr(augmented[-1], "content"):
+            last_content = augmented[-1].content
+            if isinstance(last_content, str):
+                augmented[-1] = HumanMessage(content=last_content + instruction)
+            elif isinstance(last_content, list):
+                augmented[-1] = HumanMessage(content=[*last_content, {"type": "text", "text": instruction}])
+            else:
+                augmented.append(HumanMessage(content=instruction))
+        else:
+            augmented.append(HumanMessage(content=instruction))
+        return augmented
+    return str(prompt_messages) + instruction
+
+
+def _is_structured_output_unsupported_error(exc: Exception) -> bool:
+    """Heuristic to detect provider runtime rejection of native structured output."""
+    msg = str(exc).lower()
+    return any(
+        token in msg
+        for token in (
+            "response_format",
+            "json_schema",
+            "structured output",
+            "structured_output",
+            "additionalproperties",
+            "not supported",
+            "unsupported schema",
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -120,9 +164,17 @@ async def linkml_extract(
     last_error: Exception | None = None
 
     for attempt in range(max_retries + 1):
+        effective_messages = prompt_messages
+        if attempt > 0 and last_error is not None:
+            feedback = (
+                f"\n\n[Validation feedback from previous attempt: {str(last_error)[:600]}]\n"
+                "Please correct the invalid field(s) and adhere strictly to the schema and allowed enum values."
+            )
+            effective_messages = _append_instruction_to_messages(prompt_messages, feedback)
+
         try:
             if use_native and runnable is not None:
-                result = await runnable.ainvoke(prompt_messages)
+                result = await runnable.ainvoke(effective_messages)
 
                 # Fast path: check if parsed successfully
                 if isinstance(result, dict) and result.get("parsed") is not None:
@@ -131,6 +183,9 @@ async def linkml_extract(
                     except ValidationError as val_err:
                         last_error = val_err
                         logger.warning("Native parsed output failed local revalidation: {}", val_err)
+                elif isinstance(result, dict) and result.get("parsing_error") is not None:
+                    last_error = result["parsing_error"]
+                    logger.debug("Native structured output parsing_error: {}", last_error)
 
                 # Recovery path: parse/repair raw output using json_repair with schema mode
                 raw = result.get("raw") if isinstance(result, dict) else result
@@ -148,15 +203,7 @@ async def linkml_extract(
                 # Fallback path for models without with_structured_output
                 schema_json = json.dumps(model.model_json_schema(), indent=2)
                 schema_instruction = f"\n\nRespond ONLY with a valid JSON object matching this schema:\n{schema_json}"
-
-                if isinstance(prompt_messages, list):
-                    augmented_messages = list(prompt_messages)
-                    if augmented_messages and hasattr(augmented_messages[-1], "content"):
-                        last_content = augmented_messages[-1].content
-                        if isinstance(last_content, str):
-                            augmented_messages[-1] = HumanMessage(content=last_content + schema_instruction)
-                else:
-                    augmented_messages = str(prompt_messages) + schema_instruction
+                augmented_messages = _append_instruction_to_messages(effective_messages, schema_instruction)
 
                 resp = await llm.ainvoke(augmented_messages)
                 raw_json = extract_json_from_raw(resp)
@@ -172,13 +219,21 @@ async def linkml_extract(
 
         except Exception as exc:
             last_error = exc
-            logger.warning(
-                "LinkML extraction attempt {}/{} failed for {}: {}",
-                attempt + 1,
-                max_retries + 1,
-                model.__name__,
-                exc,
-            )
+            if use_native and _is_structured_output_unsupported_error(exc):
+                logger.warning(
+                    "Native structured output rejected at runtime for {} ({}); falling back to JSON schema prompt.",
+                    model.__name__,
+                    exc,
+                )
+                use_native = False
+            else:
+                logger.warning(
+                    "LinkML extraction attempt {}/{} failed for {}: {}",
+                    attempt + 1,
+                    max_retries + 1,
+                    model.__name__,
+                    exc,
+                )
 
         if attempt < max_retries:
             await asyncio.sleep(0.5 * (attempt + 1))
@@ -268,7 +323,7 @@ class LinkMLProcessor(Generic[T]):
             if guidance:
                 rendered += f"\n\n{guidance}"
 
-            glossary = self.contract.get_enum_glossary()
+            glossary = self.contract.get_enum_glossary(root_class=self.model_cls.__name__)
             if glossary:
                 rendered += f"\n\n{glossary}"
 

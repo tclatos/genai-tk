@@ -86,6 +86,45 @@ class TestLinkMLCommands:
         code = out_file.read_text(encoding="utf-8")
         assert "class Resume" in code
 
+    def test_linkml_check_valid_schema(self, cli_app: typer.Typer, runner: CliRunner) -> None:
+        result = runner.invoke(cli_app, ["linkml", "check", str(ENUMS_SCHEMA)])
+        assert result.exit_code == 0
+        assert "LinkML Preflight Check" in result.stdout
+        assert "0 error(s)" in result.stdout
+
+    def test_linkml_check_detects_error(self, cli_app: typer.Typer, runner: CliRunner, tmp_path: Path) -> None:
+        bad = tmp_path / "bad_enum.yaml"
+        bad.write_text(
+            """
+id: https://example.org/bad
+name: bad
+imports:
+  - linkml:types
+enums:
+  Dyn:
+    reachable_from:
+      source_ontology: obo:hp
+      source_nodes:
+        - HP:0000118
+classes:
+  Root:
+    tree_root: true
+    attributes:
+      v:
+        range: Dyn
+""",
+            encoding="utf-8",
+        )
+        result = runner.invoke(cli_app, ["linkml", "check", str(bad)])
+        assert result.exit_code != 0
+        assert "DYNAMIC_ENUM_UNCONSTRAINED" in result.stdout
+
+    def test_linkml_show_prompt(self, cli_app: typer.Typer, runner: CliRunner) -> None:
+        result = runner.invoke(cli_app, ["linkml", "show-prompt", str(RESUME_SCHEMA)])
+        assert result.exit_code == 0
+        assert "Field Extraction Guidance" in result.stdout
+        assert "Full name of the candidate" in result.stdout
+
 
 class TestLinkMLExtractionCommands:
     def test_linkml_run_and_extract_in_help(self, cli_app: typer.Typer, runner: CliRunner) -> None:

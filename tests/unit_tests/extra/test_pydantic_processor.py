@@ -66,6 +66,82 @@ def test_extract_json_from_raw_multipart_content() -> None:
     assert extract_json_from_raw(msg) == '{"skills": ["Rust"]}'
 
 
+def test_extract_json_from_raw_strips_think_blocks() -> None:
+    msg = AIMessage(content='<think>Let me analyze this carefully...</think>\n{"name": "Alice"}')
+    assert extract_json_from_raw(msg) == '{"name": "Alice"}'
+
+
+@pytest.mark.asyncio
+async def test_structured_extract_runtime_fallback_on_provider_rejection() -> None:
+    llm = MagicMock()
+    runnable = MagicMock()
+    # Native structured output fails at runtime with a response_format rejection
+    runnable.ainvoke = AsyncMock(side_effect=RuntimeError("400 response_format json_schema not supported"))
+    llm.with_structured_output.return_value = runnable
+
+    json_response = (
+        '{"name": "Grace Hopper", "email": "grace@navy.mil", "experience": ["Admiral"], "skills": ["COBOL"]}'
+    )
+    llm.ainvoke = AsyncMock(return_value=AIMessage(content=json_response))
+
+    res = await linkml_extract(llm, "Extract resume", Resume, max_retries=1)
+    assert isinstance(res, Resume)
+    assert res.name == "Grace Hopper"
+    assert llm.ainvoke.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_structured_extract_retry_includes_validation_feedback() -> None:
+    llm = MagicMock()
+    runnable = MagicMock()
+    # First attempt returns invalid payload (missing required email); second attempt succeeds
+    runnable.ainvoke = AsyncMock(
+        side_effect=[
+            {
+                "parsed": None,
+                "raw": AIMessage(content='{"name": "Alan"}'),
+                "parsing_error": ValueError("email required"),
+            },
+            {
+                "parsed": {
+                    "name": "Alan Turing",
+                    "email": "alan@bletchley.uk",
+                    "experience": ["Cryptanalyst"],
+                    "skills": ["Math"],
+                },
+                "raw": AIMessage(content="ok"),
+            },
+        ]
+    )
+    llm.with_structured_output.return_value = runnable
+
+    res = await linkml_extract(llm, "Extract resume", Resume, max_retries=2)
+    assert res.name == "Alan Turing"
+    assert runnable.ainvoke.await_count == 2
+    second_call_prompt = runnable.ainvoke.call_args_list[1].args[0]
+    assert "Validation feedback from previous attempt" in str(second_call_prompt)
+
+
+@pytest.mark.asyncio
+async def test_structured_extract_fallback_preserves_multimodal_blocks() -> None:
+    from langchain_core.messages import HumanMessage
+
+    llm = MagicMock()
+    llm.with_structured_output.side_effect = NotImplementedError("No native structured output")
+    json_response = '{"name": "Ada", "email": "ada@example.com", "experience": [], "skills": ["Engines"]}'
+    llm.ainvoke = AsyncMock(return_value=AIMessage(content=json_response))
+
+    multimodal_msgs = [
+        HumanMessage(content=[{"type": "text", "text": "Extract"}, {"type": "file", "file": {"filename": "a.pdf"}}])
+    ]
+    res = await linkml_extract(llm, multimodal_msgs, Resume, max_retries=0)
+    assert res.name == "Ada"
+    sent_msgs = llm.ainvoke.call_args.args[0]
+    assert isinstance(sent_msgs[0].content, list)
+    assert len(sent_msgs[0].content) == 3
+    assert "Respond ONLY with a valid JSON object" in sent_msgs[0].content[-1]["text"]
+
+
 # ---------------------------------------------------------------------------
 # structured_extract tests
 # ---------------------------------------------------------------------------

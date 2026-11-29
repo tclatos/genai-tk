@@ -100,6 +100,17 @@ def test_compute_code_version() -> None:
     assert cv1 != cv_diff_prompt
 
 
+def test_compute_code_version_hashes_prompt_file_content(tmp_path: Path) -> None:
+    contract = LinkMLContract(RESUME_SCHEMA)
+    prompt_file = tmp_path / "prompt.md"
+    prompt_file.write_text("Version 1 prompt", encoding="utf-8")
+    cv1 = compute_code_version(contract, prompt=str(prompt_file), llm="default")
+
+    prompt_file.write_text("Version 2 prompt", encoding="utf-8")
+    cv2 = compute_code_version(contract, prompt=str(prompt_file), llm="default")
+    assert cv1 != cv2
+
+
 # ---------------------------------------------------------------------------
 # Flow execution tests (with processor stubbed)
 # ---------------------------------------------------------------------------

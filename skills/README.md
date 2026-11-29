@@ -50,6 +50,7 @@ Use `skills/governance/repo-map` first when you need orientation.
 | `webapp` | Streamlit multi-page webapp configuration | `docs/webapp.md` | `genai_tk/webapp/`, `config/webapp.yaml` |
 | `streamlit-workflow-runner` | Visual workflow execution in Streamlit | `docs/webapp.md` | `genai_tk/webapp/components/` |
 | `baml-structured-extraction` | BAML structured schema extraction | `docs/baml.md` | `genai_tk/extra/structured/` |
+| `linkml-schema-authoring` | Authoring LinkML YAML schemas for Pydantic + LLM extraction | `docs/linkml.md` | `genai_tk/extra/structured/linkml_validator.py` |
 | `linkml-structured-extraction` | LinkML structured extraction, Pydantic generation & CLI | `docs/linkml.md` | `genai_tk/extra/structured/` |
 | `decision-models` | System 1 fast decision models (Clef, Laya, Jev, OpenAI) | `docs/design/04_decision_models_system1.md` | `genai_tk/core/decision_models/` |
 | `observability-and-trajectories` | NeMo Relay OTLP telemetry, Langfuse, ATOF TrajectoryStore & TUI | `docs/design/09_observability_and_trajectories.md`, `docs/trajectory.md` | `genai_tk/extra/monitoring/`, `genai_tk/cli/` |

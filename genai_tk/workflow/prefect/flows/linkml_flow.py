@@ -182,9 +182,13 @@ resolve_structured_contract = resolve_linkml_contract
 
 
 def compute_code_version(contract: LinkMLContract, prompt: str | None, llm: str) -> str:
-    """Compute combined code_version covering schema closure, prompt, and model."""
+    """Compute combined code_version covering schema closure, prompt content, and model."""
     schema_hash = contract.closure_hash
-    prompt_bytes = prompt.encode("utf-8") if prompt else b""
+    if prompt:
+        prompt_file = _safe_resolve_file(prompt)
+        prompt_bytes = prompt_file.read_bytes() if prompt_file else prompt.encode("utf-8")
+    else:
+        prompt_bytes = b""
     prompt_hash = buffer_digest(prompt_bytes)
     return f"{schema_hash}:{prompt_hash}:{llm}:{PIPELINE_VERSION}"
 
