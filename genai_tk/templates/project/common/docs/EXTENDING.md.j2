@@ -166,49 +166,49 @@ Reference in an agent profile:
 mcp_servers: [my-server]
 ```
 
-## Workflows (`prefect-yaml`)
+## Workflows (Prefect + `WorkflowConfig`)
 
-Workflows are declarative pipelines defined in YAML and compiled to Prefect DAGs by
-[prefect-yaml](https://github.com/tclatos/prefect-yaml).
-
-Define a workflow in your project workflow YAML (e.g. `config/workflows/pipeline.yaml`):
-
-```yaml
-workflows:
-  my_pipeline:
-    description: "Custom processing pipeline"
-    inputs:
-      input_dir:
-        type: path
-        required: true
-    defaults:
-      input_dir: "${paths.data_root}/raw"
-    pipeline:
-      - id: step1
-        run: {{ package_name }}.workflows.steps.my_step
-        with:
-          input_dir: "${values.input_dir}"
-```
-
-Create a step in Python using the `@workflow` decorator:
+Workflows are normal Python Prefect `@flow` functions paired with a Pydantic
+`WorkflowConfig` model and profiled YAML configuration (`default` + named profiles):
 
 ```python
-from prefect_yaml import workflow
+from typing import ClassVar
+from prefect import flow
+from genai_tk.workflow.config import WorkflowConfig
 
-@workflow(name="my_step", description="Custom step")
-def my_step(*, input_dir: str) -> dict:
-    return {"status": "ok", "processed": input_dir}
+
+class MyWorkflowConfig(WorkflowConfig):
+    config_section: ClassVar[str] = "my_pipeline"
+    flow: ClassVar[str] = "{{ package_name }}.workflows.my_flow.my_pipeline_flow"
+
+    input_dir: str = "${paths.data_root}/raw"
+    batch_size: int = 5
+
+
+@flow(name="my_pipeline")
+def my_pipeline_flow(input_dir: str, batch_size: int = 5) -> dict:
+    return {"status": "ok", "input_dir": input_dir, "batch_size": batch_size}
+```
+
+Configure in `config/workflows.yaml`:
+
+```yaml
+my_pipeline:
+  _model: {{ package_name }}.workflows.my_flow.MyWorkflowConfig
+  default:
+    input_dir: "${paths.data_root}/raw"
+    batch_size: 5
+  fast:
+    batch_size: 20
 ```
 
 Run and inspect workflows:
 
 ```bash
 uv run cli workflow list
-uv run cli workflow run my_pipeline
-uv run prefect-yaml show my_pipeline
+uv run cli workflow validate
+uv run cli workflow run my_pipeline/fast
 ```
-
-See `skills/development/prefect-yaml/SKILL.md` for full syntax and capabilities.
 
 ## Copilot Skills for Common Tasks
 
@@ -221,5 +221,4 @@ When using GitHub Copilot, Cursor, or Claude Code, read the relevant skill:
 | Add agent profile | `skills/development/agent-profiles/SKILL.md` |
 | Add MCP server | `skills/development/add-mcp-server/SKILL.md` |
 | Create a skill | `skills/development/add-skill/SKILL.md` |
-| Workflows (prefect-yaml) | `skills/development/prefect-yaml/SKILL.md` |
 | Workflow engine | `skills/development/workflow-engine/SKILL.md` |

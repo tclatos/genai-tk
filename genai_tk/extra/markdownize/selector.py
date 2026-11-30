@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from genai_tk.config_mgmt.config_model import ConfigModel
 
 MD_EXTENSIONS = {".md", ".markdown"}
 
@@ -39,8 +42,12 @@ class ConverterRule(BaseModel):
         return bool(spec.match_file(str(path)) or spec.match_file(path.name))
 
 
-class MarkdownizeProfile(BaseModel):
+class MarkdownizeProfile(ConfigModel):
     """Conversion profile containing ordered routing rules for document conversion."""
+
+    config_section: ClassVar[str] = "markdownize_profiles"
+    config_file: ClassVar[str] = "markdownize.yaml"
+    config_mode: ClassVar[Literal["single", "profiles", "dict"]] = "dict"
 
     name: str = Field(default="custom", description="Profile name")
     rules: list[ConverterRule] = Field(default_factory=list, description="Ordered list of converter routing rules")

@@ -473,6 +473,8 @@ class OmegaConfig(BaseModel):
         Returns:
             Validated Pydantic model instance.
         """
+        from genai_tk.config_mgmt.config_model import strip_model_meta
+
         raw = self.get(key, default=None)
         if raw is None:
             if default is not None:
@@ -480,6 +482,8 @@ class OmegaConfig(BaseModel):
             return model.model_validate({})
         if isinstance(raw, (DictConfig, ListConfig)):
             raw = OmegaConf.to_container(raw, resolve=True)
+        if isinstance(raw, dict):
+            raw = strip_model_meta(raw)
         return model.model_validate(raw)
 
     def section_dict(self, key: str, model: type[M] | Any, *, inject_name: bool = True) -> dict[str, M]:
@@ -501,6 +505,8 @@ class OmegaConfig(BaseModel):
         Returns:
             Dict of validated Pydantic model instances keyed by config name.
         """
+        from genai_tk.config_mgmt.config_model import MODEL_META_KEYS, strip_model_meta
+
         raw = self.get(key, default=None)
         if raw is None:
             return {}
@@ -515,13 +521,24 @@ class OmegaConfig(BaseModel):
 
         result: dict[str, M] = {}
         for k, v in raw.items():
-            if isinstance(v, dict) and inject_name and "name" not in v:
-                v = {**v, "name": k}
+            if k in MODEL_META_KEYS:
+                continue
+            if isinstance(v, dict):
+                v = strip_model_meta(v)
+                if inject_name and "name" not in v:
+                    v = {**v, "name": k}
             if adapter is not None:
                 result[k] = adapter.validate_python(v)
             else:
                 result[k] = model.model_validate(v)
         return result
+
+    def validate_models(self) -> dict[str, Any]:
+        """Validate all top-level sections that declare a ``_model`` Pydantic class."""
+        from genai_tk.config_mgmt.config_model import validate_config_models
+
+        merged = OmegaConf.merge(self.root, self.selected) if self.selected else self.root
+        return validate_config_models(merged)
 
     def get_dir_path(self, key: str, create_if_not_exists: bool = False) -> Path:
         """Get a directory path.

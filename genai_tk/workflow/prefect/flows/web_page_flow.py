@@ -24,7 +24,6 @@ from genai_tk.extra.markdownize.web_fetcher import get_web_page_fetcher
 from genai_tk.utils.hashing import buffer_digest
 from genai_tk.workflow.flow_cache.manifest import ManifestCache
 from genai_tk.workflow.force import ForceStage, stage_active
-from genai_tk.workflow.registry import workflow
 
 
 class _FetchResult(BaseModel):
@@ -147,7 +146,6 @@ def _front_matter(url: str) -> str:
     return f"---\nsource_url: {url}\nfetched_at: {_now()}\n---\n\n"
 
 
-@workflow(name="web_page", description="Fetch web pages (URLs) to Markdown via the configured fetcher")
 def web_page_step(
     *,
     sources: list[str],
@@ -155,5 +153,5 @@ def web_page_step(
     fetcher: str = "bs",
     force_stage: str | None = None,
 ) -> dict[str, Any]:
-    """Workflow-engine wrapper around :func:`web_page_flow`."""
+    """Direct wrapper around :func:`web_page_flow`."""
     return web_page_flow(sources=sources, md_output_dir=md_output_dir, fetcher=fetcher, force_stage=force_stage)

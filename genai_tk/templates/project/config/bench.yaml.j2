@@ -1,16 +1,14 @@
-default_profile: default
-dataset_adapter: {{ package_name }}.adapter.DefaultBenchmarkAdapter
+bench:
+  _model: genai_graph.bench.config.BenchConfig
 
-paths:
-  runs: ${paths.data_root}/{{ package_name }}/{profile}/runs.jsonl
-  scores: ${paths.data_root}/{{ package_name }}/{profile}/scores.jsonl
-  scores_summary: ${paths.data_root}/{{ package_name }}/{profile}/scores_summary.json
-
-bench_profiles:
   default:
+    dataset_adapter: {{ package_name }}.adapter.DefaultBenchmarkAdapter
     description: "Default benchmark profile for {{ package_name }}"
     docgraph_profile: default
     agent_profile: default
+    runs: ${paths.data_root}/{{ package_name }}/{profile}/runs.jsonl
+    scores: ${paths.data_root}/{{ package_name }}/{profile}/scores.jsonl
+    scores_summary: ${paths.data_root}/{{ package_name }}/{profile}/scores_summary.json
 
     files:
       pathspecs: ["*"]

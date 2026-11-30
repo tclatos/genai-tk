@@ -503,3 +503,40 @@ def linkml_single_input_flow(
 
 # Backward-compatibility alias
 structured_single_input_flow = linkml_single_input_flow
+
+
+@flow(name="linkml_to_table")
+def linkml_to_table_flow(
+    sources: str,
+    structured_dir: str,
+    output_file: str,
+    *,
+    config_name: str = "default",
+    llm: str = "default",
+    pathspecs: list[str] | None = None,
+    batch_size: int = 5,
+    model: str | None = None,
+    keys: list[str] | None = None,
+    sheet_name: str = "Sheet1",
+    force: bool = False,
+) -> dict[str, object]:
+    """Extract structured JSON with LinkML and export results to CSV/Excel."""
+    from genai_tk.workflow.prefect.flows.json_to_table_flow import json_to_table_flow
+
+    manifest = linkml_extraction_flow(
+        base_dir=sources,
+        output_dir=structured_dir,
+        config_name=config_name,
+        llm=llm,
+        pathspecs=pathspecs or ["**/*.md"],
+        batch_size=batch_size,
+        force=force,
+    )
+    table_res = json_to_table_flow(
+        input_dir=structured_dir,
+        output_file=output_file,
+        model=model,
+        keys=keys,
+        sheet_name=sheet_name,
+    )
+    return {"extract": manifest, "tabularize": table_res}

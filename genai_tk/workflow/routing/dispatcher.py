@@ -29,10 +29,8 @@ from loguru import logger
 from prefect import flow, task
 from prefect.task_runners import ThreadPoolTaskRunner
 
+from genai_tk.workflow.config import WorkflowResolutionError, resolve_workflow
 from genai_tk.workflow.force import ForceStage
-from genai_tk.workflow.prefect.flow_factory import PrefectFlowFactory
-from genai_tk.workflow.registry import workflow
-from genai_tk.workflow.resolver import WorkflowResolutionError
 from genai_tk.workflow.routing.loader import get_ingest_routes
 from genai_tk.workflow.routing.models import IngestRouteTable, is_url
 from genai_tk.workflow.sources import resolve_sources
@@ -42,24 +40,16 @@ _DEFAULT_MAX_WORKERS = 8
 
 @task
 def _run_workflow_task(bucket_workflow: str, bucket_values: dict[str, Any]) -> dict[str, Any]:
-    """Run one routed workflow with the bucket's items as a subflow."""
-    # Server lifecycle is owned by the outer execution (execute_workflow /
-    # PrefectFlowFactory.run) — same convention as every other flow.
-    try:
-        # Full DSL semantics: YAML workflow names, presets, ${values.*} defaults.
-        factory = PrefectFlowFactory.from_profile(bucket_workflow, values=bucket_values)
-        result = factory.get()()
-    except WorkflowResolutionError:
-        # Plain dotted path — import and call directly.
+    """Run one routed Prefect flow with the bucket's items."""
+    if "." in bucket_workflow and "/" not in bucket_workflow:
         result = _import_target(bucket_workflow)(**bucket_values)
-    if not isinstance(result, dict):
-        return {"result": result}
-    # Single-step DSL workflows return {step_id: result} — unwrap for a uniform
-    # per-workflow summary contract.
-    if set(result) == {"run"}:
-        unwrapped = result["run"]
-        return unwrapped if isinstance(unwrapped, dict) else {"result": unwrapped}
-    return result
+    else:
+        try:
+            cfg = resolve_workflow(bucket_workflow, cli_overrides=bucket_values)
+            result = cfg.execute(ensure_server=False)
+        except WorkflowResolutionError:
+            result = _import_target(bucket_workflow)(**bucket_values)
+    return result if isinstance(result, dict) else {"result": result}
 
 
 def _import_target(dotted_path: str) -> Callable[..., Any]:
@@ -162,7 +152,6 @@ def _resolve_items(sources: list[str], md_output_dir: str) -> list[str]:
     return items
 
 
-@workflow(name="ingest_dispatch", description="Route sources through ingest-route rules to workflows (parallel)")
 def ingest_dispatch_step(
     *,
     sources: list[str],
@@ -170,5 +159,5 @@ def ingest_dispatch_step(
     routes: str = "default",
     force_stage: str | None = None,
 ) -> dict[str, Any]:
-    """Workflow-engine wrapper around :func:`ingest_dispatch_flow`."""
+    """Direct wrapper around :func:`ingest_dispatch_flow`."""
     return ingest_dispatch_flow(sources=sources, md_output_dir=md_output_dir, routes=routes, force_stage=force_stage)

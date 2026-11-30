@@ -16,6 +16,7 @@
 #   md_output_dir: str   # common Markdown staging directory
 #
 ingest_routes:
+  _model: genai_tk.workflow.routing.models.IngestRouteTable
 
   default:
     description: >

@@ -8,6 +8,7 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
 ## Read First
 
 - `docs/linkml.md`
+- `notebooks/linkml_structured_extraction_demo.ipynb` (interactive programmatic walkthrough)
 - `docs/linkml_extraction_report.md` (critical audit, dashboard matrix, enum/taxonomy findings)
 - `skills/development/linkml-schema-authoring/SKILL.md` (how to write LLM-safe LinkML schemas)
 - `genai_tk/extra/structured/linkml_contract.py`

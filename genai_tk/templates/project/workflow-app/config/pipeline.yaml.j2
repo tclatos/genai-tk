@@ -1,16 +1,6 @@
-workflows:
-  example:
-    description: "Example 2-step pipeline: process → summarize"
-    pipeline:
-      - id: process
-        run: {{ package_name }}.workflows.steps.example_step.example_step
-        with:
-          input_dir: "${paths.data_root}/raw"
-          output_dir: "${paths.data_root}/processed"
-
-      - id: summarize
-        run: genai_tk.workflow.prefect.flows.linkml_flow.linkml_flow
-        after: [process]
-        with:
-          source_dir: "${paths.data_root}/processed"
-          output_dir: "${paths.data_root}/summaries"
+example_pipeline:
+  _model: {{ package_name }}.workflows.example_flow.ExampleWorkflowConfig
+  default:
+    description: "Example Prefect pipeline configuration"
+    input_dir: "${paths.data_root}/raw"
+    output_dir: "${paths.data_root}/processed"

@@ -31,12 +31,12 @@ def _builtin_tables() -> dict[str, IngestRouteTable]:
         config_path = Path(__file__).parent.parent.parent / "default_config" / "ingest_routes.yaml"
         yaml_text = config_path.read_text(encoding="utf-8")
 
-    data = yaml.safe_load(yaml_text) or {}
-    tables: dict[str, IngestRouteTable] = {}
-    for table_name, raw in data.get("ingest_routes", {}).items():
-        raw = {**raw, "name": table_name} if isinstance(raw, dict) else raw
-        tables[table_name] = IngestRouteTable.model_validate(raw)
-    return tables
+    return IngestRouteTable.from_yaml_dict(
+        yaml_text,
+        top_key="ingest_routes",
+        inject_name=True,
+        resolve=False,
+    )
 
 
 def get_ingest_routes(name: str = DEFAULT_ROUTES) -> IngestRouteTable:

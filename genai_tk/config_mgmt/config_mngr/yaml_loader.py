@@ -191,9 +191,11 @@ def load_yaml_configs(
         raise ConfigKeyNotFoundError(top_level_key)
 
     if model is not None:
+        from genai_tk.config_mgmt.config_model import strip_model_meta
+
         with yaml_config_validation(file_path=str(config_path), context=top_level_key):
             if isinstance(accumulated, dict):
-                return model.model_validate(accumulated)
+                return model.model_validate(strip_model_meta(accumulated))
             return [model.model_validate(item) for item in accumulated]  # type: ignore[union-attr]
 
     return accumulated
@@ -222,11 +224,13 @@ def load_named_yaml_config(
         config = load_named_yaml_config(Path("config/web_scrapers"), "web_scrapers", "my_scraper", WebScraperConfig)
         ```
     """
+    from genai_tk.config_mgmt.config_model import MODEL_META_KEYS, strip_model_meta
+
     entries: dict[str, Any] = load_yaml_configs(config_path, top_level_key)  # type: ignore[assignment]
-    if not isinstance(entries, dict) or name not in entries:
-        available = list(entries.keys()) if isinstance(entries, dict) else []
+    available = [k for k in entries if k not in MODEL_META_KEYS] if isinstance(entries, dict) else []
+    if not isinstance(entries, dict) or name in MODEL_META_KEYS or name not in entries:
         raise KeyError(f"'{name}' not found under '{top_level_key}' in '{config_path}'. Available: {available}")
-    raw: dict = entries[name]
+    raw: dict = strip_model_meta(dict(entries[name]))
     raw.setdefault("name", name)
     with yaml_config_validation(file_path=str(config_path), context=f"'{name}'"):
         return model.model_validate(raw)

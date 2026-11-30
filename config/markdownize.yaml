@@ -50,6 +50,8 @@ markdownize_converters:
 # Projects may add or override profiles under a top-level `markdownize_profiles` config key;
 # those entries take precedence over the built-ins of the same name.
 markdownize_profiles:
+  _model: genai_tk.extra.markdownize.selector.MarkdownizeProfile
+
   fast:
     rules:
       - pathspec: "**/*.{xlsx,xls,ods,xlsb,xlsm}"

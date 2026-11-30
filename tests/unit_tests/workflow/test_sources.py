@@ -15,10 +15,10 @@ from genai_tk.workflow.sources import (
 
 
 def test_is_git_url() -> None:
-    assert is_git_url("https://github.com/tclatos/prefect-yaml")
-    assert is_git_url("https://github.com/tclatos/prefect-yaml.git")
-    assert is_git_url("https://github.com/tclatos/prefect-yaml/")
-    assert is_git_url("git@github.com:tclatos/prefect-yaml.git")
+    assert is_git_url("https://github.com/tclatos/genai-tk")
+    assert is_git_url("https://github.com/tclatos/genai-tk.git")
+    assert is_git_url("https://github.com/tclatos/genai-tk/")
+    assert is_git_url("git@github.com:tclatos/genai-tk.git")
     assert is_git_url("https://gitlab.com/group/repo")
     assert is_git_url("https://bitbucket.org/group/repo")
     assert is_git_url("https://example.com/repo.git")

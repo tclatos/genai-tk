@@ -367,3 +367,33 @@ async def test_linkml_extract_strips_linkml_meta_from_native_structured_output_m
     sent_schema = captured_models[0].model_json_schema()
     assert "linkml_meta" not in str(sent_schema)
     assert sent_schema["title"] == "Resume"
+
+
+@pytest.mark.asyncio
+async def test_abatch_analyze_documents_concurrent_relay_scopes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Concurrent aextract calls via abatch_analyze_documents must not fail when NeMo Relay scopes close out of LIFO order."""
+    import asyncio
+    from unittest.mock import patch
+
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+    payload_1 = '{"name": "Ada", "email": "ada@example.com", "experience": ["Math"], "skills": ["Engines"]}'
+    payload_2 = '{"name": "Grace", "email": "grace@example.com", "experience": ["Navy"], "skills": ["Compilers"]}'
+    responses = [payload_1, payload_2]
+
+    class _DelayedFakeChat(FakeListChatModel):
+        async def ainvoke(self, input, config=None, **kwargs):  # type: ignore[override]
+            await asyncio.sleep(0.01)
+            return await super().ainvoke(input, config=config, **kwargs)
+
+    def _fake_get(self):  # type: ignore[no-untyped-def]
+        return _DelayedFakeChat(responses=[responses.pop(0)])
+
+    processor = LinkMLProcessor(model_cls=Resume, llm="parrot_local@fake")
+    with patch("genai_tk.extra.structured.linkml_processor.LlmFactory.get", _fake_get):
+        results = await processor.abatch_analyze_documents(
+            document_ids=["doc_1", "doc_2"],
+            contents=["Ada resume", "Grace resume"],
+        )
+
+    assert [r.name for r in results] == ["Ada", "Grace"]

@@ -145,28 +145,28 @@ class TestPersistence:
 
 class TestComputeStepFingerprint:
     def test_deterministic(self) -> None:
-        from genai_tk.workflow.prefect.flow_factory import compute_step_fingerprint
+        from genai_tk.workflow.flow_cache.manifest import compute_step_fingerprint
 
         fp1 = compute_step_fingerprint("build", {"kg_name": "rainbow", "delete_first": False})
         fp2 = compute_step_fingerprint("build", {"kg_name": "rainbow", "delete_first": False})
         assert fp1 == fp2
 
     def test_different_inputs_produce_different_fingerprint(self) -> None:
-        from genai_tk.workflow.prefect.flow_factory import compute_step_fingerprint
+        from genai_tk.workflow.flow_cache.manifest import compute_step_fingerprint
 
         fp1 = compute_step_fingerprint("build", {"kg_name": "rainbow"})
         fp2 = compute_step_fingerprint("build", {"kg_name": "different"})
         assert fp1 != fp2
 
     def test_different_step_ids_produce_different_fingerprint(self) -> None:
-        from genai_tk.workflow.prefect.flow_factory import compute_step_fingerprint
+        from genai_tk.workflow.flow_cache.manifest import compute_step_fingerprint
 
         fp1 = compute_step_fingerprint("step_a", {"x": 1})
         fp2 = compute_step_fingerprint("step_b", {"x": 1})
         assert fp1 != fp2
 
     def test_returns_16_char_hex(self) -> None:
-        from genai_tk.workflow.prefect.flow_factory import compute_step_fingerprint
+        from genai_tk.workflow.flow_cache.manifest import compute_step_fingerprint
 
         fp = compute_step_fingerprint("s", {})
         assert len(fp) == 16

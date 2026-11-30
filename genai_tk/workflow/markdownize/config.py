@@ -25,8 +25,12 @@ def _builtin_profiles() -> dict[str, MarkdownizeProfile]:
         config_path = Path(__file__).parent.parent.parent / "default_config" / "markdownize.yaml"
         yaml_text = config_path.read_text(encoding="utf-8")
 
-    data = yaml.safe_load(yaml_text)
-    return {name: MarkdownizeProfile.model_validate(raw) for name, raw in data.get("markdownize_profiles", {}).items()}
+    return MarkdownizeProfile.from_yaml_dict(
+        yaml_text,
+        top_key="markdownize_profiles",
+        inject_name=False,
+        resolve=False,
+    )
 
 
 def get_markdownize_profile(name: str = "default") -> MarkdownizeProfile:

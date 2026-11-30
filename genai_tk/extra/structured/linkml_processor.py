@@ -472,33 +472,37 @@ class LinkMLProcessor(Generic[T]):
         else:
             messages = [HumanMessage(content=rendered_prompt)]
 
+        scope_cm: Any = None
         try:
             import nemo_relay
 
-            has_relay = True
-        except ImportError:
-            has_relay = False
-
-        if has_relay:
-            with nemo_relay.scope.scope(
+            scope_cm = nemo_relay.scope.scope(
                 name=f"linkml.{self.model_cls.__name__}",
                 scope_type=nemo_relay.ScopeType.Function,
                 input={"document_id": document_id, "model": self.model_cls.__name__},
                 metadata={"llm": self.llm},
-            ):
-                result = await linkml_extract(
-                    llm=llm_instance,
-                    prompt_messages=messages,
-                    model=self.model_cls,
-                    max_retries=self.max_retries,
-                )
-        else:
+            )
+            scope_cm.__enter__()
+        except Exception as exc:  # noqa: BLE001 - tracing must never fail extraction
+            logger.debug("LinkML tracing scope unavailable: {}: {}", type(exc).__name__, exc)
+            scope_cm = None
+
+        try:
             result = await linkml_extract(
                 llm=llm_instance,
                 prompt_messages=messages,
                 model=self.model_cls,
                 max_retries=self.max_retries,
             )
+        finally:
+            if scope_cm is not None:
+                import sys
+
+                exc_info = sys.exc_info()
+                try:
+                    scope_cm.__exit__(*exc_info) if exc_info[0] is not None else scope_cm.__exit__(None, None, None)
+                except Exception as close_exc:  # noqa: BLE001 - concurrent async scopes may close out of LIFO order
+                    logger.debug("LinkML tracing scope close skipped: {}: {}", type(close_exc).__name__, close_exc)
 
         if self.kvstore_id:
             await PydanticStore(kvstore_id=self.kvstore_id, model=self.model_cls).save_obj(cache_key, result)

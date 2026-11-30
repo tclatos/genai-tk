@@ -22,7 +22,6 @@ from genai_tk.config_mgmt.file_patterns import resolve_config_path
 from genai_tk.workflow.force import ForceStage, stage_active
 from genai_tk.workflow.markdownize.flow import markdownize_flow
 from genai_tk.workflow.markdownize.routing import ALL_DOCUMENT_EXTS
-from genai_tk.workflow.registry import workflow
 from genai_tk.workflow.sources import clone_git_repo, git_repo_slug, is_git_url, parse_git_url
 
 
@@ -174,7 +173,6 @@ def git_repo_flow(
     }
 
 
-@workflow(name="git_repo", description="Clone and ingest git repository to Markdown")
 def git_repo_step(
     *,
     sources: list[str],
@@ -185,7 +183,7 @@ def git_repo_step(
     profile: str = "default",
     force_stage: str | None = None,
 ) -> dict[str, Any]:
-    """Workflow-engine wrapper around :func:`git_repo_flow`."""
+    """Direct wrapper around :func:`git_repo_flow`."""
     return git_repo_flow(
         sources=sources,
         md_output_dir=md_output_dir,

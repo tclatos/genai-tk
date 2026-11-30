@@ -30,10 +30,28 @@ re-routes sources (route-table fingerprints invalidate caches when that happens)
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, ClassVar, Literal
 
-from prefect_yaml.routing import matches_pattern
+import pathspec
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+
+from genai_tk.config_mgmt.config_model import ConfigModel
+from genai_tk.extra.markdownize.selector import expand_brace_pattern
+
+
+def matches_pattern(pattern: str, item: str) -> bool:
+    """Match a gitwildmatch/brace pattern against a file path or URL string."""
+    norm_item = item.replace("://", "__SCHEME__/").lstrip("/")
+    for expanded in expand_brace_pattern(pattern):
+        pat = expanded.replace("://", "__SCHEME__/").lstrip("/")
+        if pat.endswith("**") and not pat.endswith("/**"):
+            if norm_item.startswith(pat[:-2]):
+                return True
+            continue
+        spec = pathspec.PathSpec.from_lines("gitignore", [pat])
+        if spec.match_file(norm_item):
+            return True
+    return False
 
 
 class IngestRoutingError(ValueError):
@@ -50,11 +68,11 @@ class IngestRule(BaseModel):
             "Supports brace alternatives: '**/*.{pptx,ppt}'."
         )
     )
-    workflow: str = Field(description="Target workflow name, optionally 'workflow/preset'")
+    workflow: str = Field(description="Target Prefect flow dotted path or workflow name")
     params: dict[str, Any] = Field(
         default_factory=dict,
         validation_alias=AliasChoices("with", "params"),
-        description="Extra parameters forwarded to the workflow (YAML key: 'with:')",
+        description="Extra parameters forwarded to the flow (YAML key: 'with:')",
     )
 
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
@@ -64,11 +82,15 @@ class IngestRule(BaseModel):
         return matches_pattern(self.pathspec, item)
 
 
-class IngestRouteTable(BaseModel):
+class IngestRouteTable(ConfigModel):
     """Ordered workflow-routing rules with an optional default fallback.
 
     !! Rules are evaluated top-down and the first match wins — order IS priority.
     """
+
+    config_section: ClassVar[str] = "ingest_routes"
+    config_file: ClassVar[str] = "ingest_routes.yaml"
+    config_mode: ClassVar[Literal["single", "profiles", "dict"]] = "dict"
 
     name: str = Field(default="custom", description="Route table name")
     description: str | None = Field(default=None, description="Human-readable purpose of the table")

@@ -164,3 +164,58 @@ class TestFromConfig:
         mock_gc.section.assert_called_once_with("my_key", SampleConfig)
         assert cfg.host == "mocked"
         assert cfg.port == 42
+
+
+class ProfiledSampleConfig(SampleConfig):
+    config_section = "sample_profiles"
+    config_mode = "profiles"
+    profile_name: str = "default"
+    nested: dict[str, int] = {}
+
+
+class TestProfiledConfigAndModelValidation:
+    def test_profile_inherits_from_default(self, tmp_path: Path):
+        yaml_file = tmp_path / "profiles.yaml"
+        yaml_file.write_text(
+            textwrap.dedent("""\
+            sample_profiles:
+              _model: tests.unit_tests.utils.test_config_model.ProfiledSampleConfig
+              default:
+                host: base.example.com
+                port: 8000
+                nested:
+                  a: 1
+                  b: 2
+              fast:
+                port: 9000
+                nested:
+                  b: 20
+        """)
+        )
+        default_cfg = ProfiledSampleConfig.from_profile("default", config_path=yaml_file)
+        assert default_cfg.host == "base.example.com"
+        assert default_cfg.port == 8000
+        assert default_cfg.nested == {"a": 1, "b": 2}
+        assert default_cfg.profile_name == "default"
+
+        fast_cfg = ProfiledSampleConfig.from_profile("fast", config_path=yaml_file)
+        assert fast_cfg.host == "base.example.com"  # inherited from default
+        assert fast_cfg.port == 9000
+        assert fast_cfg.nested == {"a": 1, "b": 20}  # deep-merged
+        assert fast_cfg.profile_name == "fast"
+        assert ProfiledSampleConfig.list_profiles(config_path=yaml_file) == ["default", "fast"]
+
+    def test_validate_config_models_validates_declared_models(self):
+        from genai_tk.config_mgmt.config_model import validate_config_models
+
+        raw = {
+            "sample_profiles": {
+                "_model": "tests.unit_tests.utils.test_config_model.ProfiledSampleConfig",
+                "default": {"host": "a.local", "port": 8080},
+                "prod": {"port": 443},
+            }
+        }
+        validated = validate_config_models(raw)
+        assert "sample_profiles" in validated
+        assert validated["sample_profiles"]["prod"].host == "a.local"
+        assert validated["sample_profiles"]["prod"].port == 443

@@ -350,36 +350,20 @@ class WorkflowRunner:
 
         All state updates go to ``_thread_store`` — never to ``st.session_state``.
         """
+        del max_workers
         store = _thread_store.setdefault(self._key, {})
         try:
-            from genai_tk.utils.prefect_server import prefect_server
-            from genai_tk.workflow.prefect.flow_factory import PrefectFlowFactory
+            from genai_tk.workflow.config import resolve_workflow
 
-            server = prefect_server()
-            server.ensure_running()
-            server.configure_api_url()
-
-            factory = PrefectFlowFactory.from_profile(workflow_or_profile, values=values, max_workers=max_workers)
-
-            # Capture the flow run ID via Prefect's on_running hook.
-            # This hook fires INSIDE the flow context so flow_run.id is available.
-            def _on_running(flow: Any, flow_run: Any, state: Any) -> None:  # noqa: ANN401
-                try:
-                    store["flow_run_id"] = str(flow_run.id)
-                    logger.debug("WorkflowRunner[{}] captured flow_run_id={}", self._key, flow_run.id)
-                except Exception as exc:
-                    logger.debug("WorkflowRunner[{}] on_running hook error: {}", self._key, exc)
-
-            flow_fn = factory.get().with_options(on_running=[_on_running])
-            results = flow_fn()
-
-            store["status"] = _COMPLETED
-            store["results"] = results
-
+            cfg = resolve_workflow(workflow_or_profile, cli_overrides=values)
+            flow_fn = cfg.resolve_flow_callable()
         except Exception as exc:
-            logger.exception("WorkflowRunner[{}] failed: {}", self._key, exc)
+            logger.exception("WorkflowRunner[{}] resolution failed: {}", self._key, exc)
             store["status"] = _FAILED
             store["error"] = str(exc)
+            return
+
+        self._run_flow_in_thread(flow_fn, flow_kwargs=cfg.flow_kwargs())
 
     def _run_flow_in_thread(self, flow_fn: "Any", *, flow_kwargs: "dict[str, Any] | None" = None) -> None:
         """Target for start_flow() — runs a bare Prefect @flow function.

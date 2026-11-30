@@ -222,3 +222,41 @@ def anonymize_files_flow(
         skipped,
     )
     return cache
+
+
+@flow(name="anonymize_and_ingest")
+def anonymize_and_ingest_flow(
+    base_dir: str,
+    anon_dir: str,
+    retriever_name: str,
+    *,
+    pathspecs: list[str] | None = None,
+    batch_size: int = 10,
+    save_mapping: bool = False,
+    faker_seed: int = 42,
+    chunk_size: int = 512,
+    chunker: str = "auto",
+    force: bool = False,
+) -> dict[str, object]:
+    """Anonymize text files and ingest the anonymized outputs into a RAG retriever."""
+    from genai_tk.workflow.prefect.flows.rag_flow import rag_file_ingestion_flow
+
+    anon_cache = anonymize_files_flow(
+        base_dir=base_dir,
+        output_dir=anon_dir,
+        pathspecs=pathspecs,
+        batch_size=batch_size,
+        save_mapping=save_mapping,
+        faker_seed=faker_seed,
+        force=force,
+    )
+    ingest_res = rag_file_ingestion_flow(
+        base_dir=anon_dir,
+        retriever_name=retriever_name,
+        pathspecs=pathspecs,
+        batch_size=batch_size,
+        chunk_size=chunk_size,
+        chunker=chunker,
+        force=force,
+    )
+    return {"anonymize": anon_cache, "ingest": ingest_res}

@@ -137,6 +137,8 @@ against the local `models.dev` database (`models_dev.json`):
 
 ## Python API
 
+> **Interactive Notebook**: For a self-contained, runnable walkthrough of every programmatic LinkML API — schema authoring, preflight validation, `LinkMLContract` introspection and drift checks, OntoGPT prompt guidance, hierarchical `is_a` enum glossaries, 3-tier `linkml_extract` recovery, `LinkMLProcessor` KV caching, and Prefect manifest flows — open [notebooks/linkml_structured_extraction_demo.ipynb](../notebooks/linkml_structured_extraction_demo.ipynb).
+
 ```python
 from genai_tk.extra.structured.linkml_contract import LinkMLContract
 from genai_tk.extra.structured.linkml_processor import LinkMLProcessor
@@ -201,5 +203,5 @@ Run `cli linkml check` (or `contract.validate_schema()`) before generating model
 uv run cli linkml check schema/my_schema.yaml --strict
 ```
 
-For a full technical audit, generator compatibility matrix, and recommendations, see [docs/linkml_extraction_report.md](linkml_extraction_report.md) and the authoring skill [skills/development/linkml-schema-authoring/SKILL.md](../skills/development/linkml-schema-authoring/SKILL.md).
+For a full technical audit, generator compatibility matrix, and recommendations, see [docs/linkml_extraction_report.md](linkml_extraction_report.md), the interactive demo [notebooks/linkml_structured_extraction_demo.ipynb](../notebooks/linkml_structured_extraction_demo.ipynb), and the authoring skill [skills/development/linkml-schema-authoring/SKILL.md](../skills/development/linkml-schema-authoring/SKILL.md).
 

@@ -88,9 +88,9 @@ def test_git_url_routing() -> None:
         default="files_flow",
     )
 
-    assert table.select("https://github.com/tclatos/prefect-yaml") == ("git_repo_flow", {})
+    assert table.select("https://github.com/tclatos/genai-tk") == ("git_repo_flow", {})
     assert table.select("https://gitlab.com/group/repo") == ("git_repo_flow", {})
     assert table.select("https://example.com/repo.git") == ("git_repo_flow", {})
-    assert table.select("git@github.com:tclatos/prefect-yaml.git") == ("git_repo_flow", {})
+    assert table.select("git@github.com:tclatos/genai-tk.git") == ("git_repo_flow", {})
     assert table.select("https://example.com/blog/article") == ("web_page_flow", {})
     assert table.select("/data/docs/file.pdf") == ("files_flow", {})

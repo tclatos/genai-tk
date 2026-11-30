@@ -24,7 +24,7 @@ flowchart TD
     subgraph Pipelines["3. Orchestration & Pipelines"]
         WF["YAML Workflow Engine (workflows.md)"]
         PREFECT["Prefect Flows (prefect.md)"]
-        DOCS_PROC["Document Processing (markdownize.md, baml.md, nlp.md)"]
+        DOCS_PROC["Document Processing (markdownize.md, linkml.md, nlp.md)"]
     end
 
     subgraph Observability["4. Observability & Evaluation"]
@@ -74,7 +74,8 @@ flowchart TD
 | [workflows.md](workflows.md) | **Workflow Engine** | YAML-driven task orchestration, step dependencies (`needs:`), CLI integration |
 | [prefect.md](prefect.md) | **Prefect Integration** | Writing Prefect flows, ephemeral vs server modes, background workers |
 | [markdownize.md](markdownize.md) | **Document Conversion** | PDF/Office conversion ladder: Mistral OCR → Docling → MarkItDown |
-| [baml.md](baml.md) | **Structured Extraction** | BAML schema-based LLM extraction, type safety, low latency |
+| [linkml.md](linkml.md) | **LinkML Structured Extraction** | LinkML schemas, Pydantic v2 codegen & drift checks, OntoGPT prompts, hierarchical enum glossaries, 3-tier recovery |
+| [baml.md](baml.md) | **Structured Extraction (Legacy BAML)** | BAML schema-based LLM extraction, type safety, low latency |
 | [nlp.md](nlp.md) | **NLP Subsystem** | spaCy integration, entity recognition, French language pipelines |
 
 ---
@@ -119,4 +120,5 @@ Check out the interactive Jupyter demos in `notebooks/`:
 - [harness_quickstart.ipynb](../notebooks/harness_quickstart.ipynb) — Building LangChain & DeerFlow agents with BaseHarness.
 - [harness_middleware_demo.ipynb](../notebooks/harness_middleware_demo.ipynb) — PII anonymization and dynamic model routing middleware.
 - [sandbox_and_python_executor_demo.ipynb](../notebooks/sandbox_and_python_executor_demo.ipynb) — Stateful Python execution and Docker sandboxing.
+- [linkml_structured_extraction_demo.ipynb](../notebooks/linkml_structured_extraction_demo.ipynb) — Programmatic LinkML schema validation, Pydantic v2 codegen, OntoGPT prompt enrichment, 3-tier extraction recovery, and Prefect manifest flows.
 - See: [notebooks/README.md](../notebooks/README.md) for setup and execution instructions.
