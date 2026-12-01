@@ -226,10 +226,96 @@ Both **classes** and **slots** (traversed recursively across all nested classes 
 | `prompt.note` | Class / Slot | Disambiguation or exclusion note |
 | `prompt.skip` | Class / Slot | Set `true` to omit an internal class or slot from prompt guidance |
 
+#### Annotated Schema Example
+
+```yaml
+# schema/purchase_order.yaml
+id: https://example.org/purchase_order
+name: purchase_order
+imports:
+  - linkml:types
+default_range: string
+
+classes:
+  PurchaseOrder:
+    tree_root: true
+    annotations:
+      prompt: "Extract customer purchase order header and all line items."
+      prompt.note: "Exclude preliminary quotes or canceled orders."
+    attributes:
+      order_id:
+        required: true
+        annotations:
+          prompt: "Alphanumeric order identifier from header."
+          prompt.note: "Strip leading # or PO: prefixes."
+          prompt.examples: "PO-2024-001, ORD-9812"
+      order_date:
+        range: date
+        annotations:
+          prompt: "ISO-8601 order date (YYYY-MM-DD)."
+      internal_routing_id:
+        annotations:
+          prompt.skip: true
+      items:
+        range: OrderItem
+        multivalued: true
+        inlined_as_list: true
+        required: true
+
+  OrderItem:
+    annotations:
+      prompt: "Extract one entry per distinct physical line item, ignoring subtotals."
+    attributes:
+      sku:
+        required: true
+        annotations:
+          prompt: "Stock keeping unit or product part number."
+          prompt.examples: "WIDGET-A, BOLT-M8-30"
+      quantity:
+        range: integer
+        required: true
+        annotations:
+          prompt: "Quantity ordered as a positive integer."
+      unit:
+        examples:
+          - value: "ea"
+            description: "each"
+          - value: "box"
+            description: "box of 10"
+```
+
 Preview the exact injected text with:
 
 ```bash
-uv run cli linkml show-prompt schema/my_schema.yaml --root-class MyRoot
+uv run cli linkml show-prompt schema/purchase_order.yaml --root-class PurchaseOrder
+```
+
+#### Generated Injected Prompt Guidance
+
+`LinkMLContract.get_slot_prompt_guidance()` recursively inspects reachable classes from the root class and renders:
+
+```markdown
+### Field Extraction Guidance
+
+#### PurchaseOrder
+Class guidance: Extract customer purchase order header and all line items.
+Note: Exclude preliminary quotes or canceled orders.
+- **order_id**:
+  Guidance: Alphanumeric order identifier from header.
+  Note: Strip leading # or PO: prefixes.
+  Examples: PO-2024-001, ORD-9812
+- **order_date**:
+  Guidance: ISO-8601 order date (YYYY-MM-DD).
+
+#### OrderItem
+Class guidance: Extract one entry per distinct physical line item, ignoring subtotals.
+- **sku**:
+  Guidance: Stock keeping unit or product part number.
+  Examples: WIDGET-A, BOLT-M8-30
+- **quantity**:
+  Guidance: Quantity ordered as a positive integer.
+- **unit**:
+  Examples: ea (each), box (box of 10)
 ```
 
 ### Enumerations & Hierarchical Taxonomies
