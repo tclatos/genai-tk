@@ -6,6 +6,7 @@ Usage:
     uv run cli linkml extract ./docs ./output --config delivery_note --pathspec '**/*.md'
     uv run cli linkml generate schema.yaml --out generated.py
     uv run cli linkml validate-drift schema.yaml generated.py
+    uv run cli linkml validate schema.yaml --external-node Opportunity --external-node MarkdownSection
     uv run cli linkml show-docs schema.yaml
     uv run cli linkml show-glossary schema.yaml
 """
@@ -355,6 +356,10 @@ class LinkMLCommands(CliTopCommand):
                 str | None,
                 typer.Option("--root-class", help="Target root class (defaults to tree_root)"),
             ] = None,
+            external_node: Annotated[
+                list[str] | None,
+                typer.Option("--external-node", "-e", help="External KG node table/class label (repeatable)"),
+            ] = None,
             strict: Annotated[
                 bool,
                 typer.Option("--strict", help="Fail on warnings as well as errors"),
@@ -368,16 +373,98 @@ class LinkMLCommands(CliTopCommand):
                 typer.Option("--max-enum-values", help="Warn when a static enum exceeds this many values"),
             ] = 50,
         ) -> None:
-            """Preflight-check a LinkML schema for Pydantic v2 and LLM structured-output compatibility."""
+            """Preflight-check a LinkML schema for Pydantic v2, LLM structured output, and kg_* annotations."""
             console = Console()
-            contract = LinkMLContract(schema_path, root_class=root_class)
-            report = contract.validate_schema(
-                root_class=root_class,
-                check_pydantic_generation=not no_pydantic,
-                max_enum_values_warning=max_enum_values,
-            )
-            console.print(report.format_text())
+            kg_failed = False
 
-            failed = (not report.is_strict_valid) if strict else (not report.is_valid)
+            try:
+                from genai_graph.kg.schema.kg_annotations_lint import (
+                    schema_has_kg_annotations,
+                    validate_kg_annotations,
+                )
+
+                if schema_has_kg_annotations(schema_path) or external_node:
+                    kg_report = validate_kg_annotations(
+                        schema_path,
+                        external_nodes=list(external_node or []),
+                        verify_targets=external_node is not None,
+                    )
+                    if not kg_report.is_valid or external_node:
+                        console.print(kg_report.format_text())
+                    if not kg_report.is_valid:
+                        kg_failed = True
+            except ImportError:
+                pass
+
+            try:
+                contract = LinkMLContract(schema_path, root_class=root_class)
+                report = contract.validate_schema(
+                    root_class=root_class,
+                    check_pydantic_generation=not no_pydantic,
+                    max_enum_values_warning=max_enum_values,
+                )
+                console.print(report.format_text())
+                failed = ((not report.is_strict_valid) if strict else (not report.is_valid)) or kg_failed
+            except Exception as exc:
+                if not kg_failed:
+                    console.print(f"[red]Failed to load LinkML contract: {exc}[/red]")
+                failed = True
+
             if failed:
+                raise typer.Exit(1)
+
+        @cli_app.command("validate")
+        def validate(
+            schema_paths: Annotated[
+                list[str],
+                typer.Argument(help="One or more LinkML YAML schema files to validate"),
+            ],
+            external_node: Annotated[
+                list[str] | None,
+                typer.Option("--external-node", "-e", help="External KG node table/class label (repeatable)"),
+            ] = None,
+            root_class: Annotated[
+                str | None,
+                typer.Option("--root-class", help="Optional target root class for single-schema preflight check"),
+            ] = None,
+            strict: Annotated[
+                bool,
+                typer.Option("--strict", help="Fail on warnings as well as errors"),
+            ] = False,
+            no_pydantic: Annotated[
+                bool,
+                typer.Option("--no-pydantic", help="Skip in-memory Pydantic compilation and JSON Schema check"),
+            ] = False,
+        ) -> None:
+            """Validate LinkML schema(s) and static `kg_*` Knowledge Graph annotations (`kg_annotations_lint`)."""
+            console = Console()
+            any_failed = False
+
+            try:
+                from genai_graph.kg.schema.kg_annotations_lint import validate_kg_annotations
+
+                kg_report = validate_kg_annotations(schema_paths, external_nodes=list(external_node or []))
+                console.print(kg_report.format_text())
+                if (strict and not kg_report.is_strict_valid) or (not kg_report.is_valid):
+                    any_failed = True
+            except ImportError:
+                console.print("[yellow]Warning: genai_graph not installed; skipping kg_* annotations lint.[/yellow]")
+
+            for sp in schema_paths:
+                try:
+                    eff_root = root_class if len(schema_paths) == 1 else None
+                    contract = LinkMLContract(sp, root_class=eff_root)
+                    report = contract.validate_schema(
+                        root_class=eff_root,
+                        check_pydantic_generation=not no_pydantic,
+                    )
+                    console.print(report.format_text())
+                    if (strict and not report.is_strict_valid) or (not report.is_valid):
+                        any_failed = True
+                except Exception as exc:
+                    if not any_failed:
+                        console.print(f"[red]LinkML validation failed for {sp}: {exc}[/red]")
+                    any_failed = True
+
+            if any_failed:
                 raise typer.Exit(1)
