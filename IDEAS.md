@@ -1,5 +1,10 @@
 Kuzu  -> LadybugDb
 
+Review config_file  in ConfigModel 
+
+error : 
+cli workflow list 
+
 
 # Project Ideas & Backlog
 

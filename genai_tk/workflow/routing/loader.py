@@ -9,7 +9,6 @@ Route tables resolve by name from two sources, project config taking precedence:
 
 from __future__ import annotations
 
-import yaml
 from loguru import logger
 
 from genai_tk.config_mgmt.config_mngr import global_config

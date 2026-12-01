@@ -96,7 +96,9 @@ class WorkflowConfig(ProfiledConfig, ABC):
                 res = asyncio.run(res)
             return res
         except Exception as exc:
-            raise WorkflowExecutionError(f"Workflow '{self.config_section or type(self).__name__}' failed: {exc}") from exc
+            raise WorkflowExecutionError(
+                f"Workflow '{self.config_section or type(self).__name__}' failed: {exc}"
+            ) from exc
 
     @classmethod
     def run_profile(
@@ -183,7 +185,9 @@ class Office2PdfWorkflowConfig(_BuiltinWorkflowConfig):
     config_section: ClassVar[str] = "office2pdf"
     flow: ClassVar[str] = "genai_tk.workflow.prefect.flows.office2pdf_flow.office2pdf_flow"
 
-    description: str = Field(default="Convert Office documents (PowerPoint, Excel) to PDF via LibreOffice", exclude=True)
+    description: str = Field(
+        default="Convert Office documents (PowerPoint, Excel) to PDF via LibreOffice", exclude=True
+    )
     sources: str | list[str] = "${paths.data_root}/presentations"
     pdf_output_dir: str = "${paths.data_root}/pdfs"
     pathspecs: list[str] | None = None
@@ -265,7 +269,9 @@ class LinkMLRunWorkflowConfig(_BuiltinWorkflowConfig):
     config_section: ClassVar[str] = "linkml_run"
     flow: ClassVar[str] = "genai_tk.workflow.prefect.flows.linkml_flow.linkml_single_input_flow"
 
-    description: str = Field(default="Extract structured data from a single text or file input using LinkML", exclude=True)
+    description: str = Field(
+        default="Extract structured data from a single text or file input using LinkML", exclude=True
+    )
     input_text: str = ""
     config_name: str = "default"
     llm: str = "default"

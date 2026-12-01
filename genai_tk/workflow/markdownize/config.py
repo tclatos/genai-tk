@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import yaml
-
 from genai_tk.config_mgmt.config_mngr import global_config
 from genai_tk.extra.markdownize.selector import MarkdownizeProfile
 from genai_tk.utils.singleton import once

@@ -279,9 +279,7 @@ class ConfigModel(BaseModel, ABC):
                 merged: dict[str, Any] = dict(profiles.get("default", {}))
             else:
                 available = list(profiles.keys())
-                raise KeyError(
-                    f"Profile '{active}' not found in '{section_label}'. Available profiles: {available}"
-                )
+                raise KeyError(f"Profile '{active}' not found in '{section_label}'. Available profiles: {available}")
         else:
             base = profiles.get("default", {})
             merged = deep_merge_dicts(base, profiles[active]) if active != "default" else dict(base)
@@ -357,9 +355,7 @@ def validate_config_models(
             raise TypeError(f"Section '{key_str}' _model '{model_ref}' is not a Pydantic BaseModel subclass")
 
         sec_dict = (
-            OmegaConf.to_container(sec_node, resolve=True)
-            if isinstance(sec_node, DictConfig)
-            else dict(sec_node)
+            OmegaConf.to_container(sec_node, resolve=True) if isinstance(sec_node, DictConfig) else dict(sec_node)
         )
         if not isinstance(sec_dict, dict):
             continue
@@ -371,8 +367,7 @@ def validate_config_models(
         if mode == "profiles" and issubclass(cls_obj, ConfigModel):
             prof_names = [k for k, v in sec_dict.items() if k not in MODEL_META_KEYS and isinstance(v, dict)]
             validated[key_str] = {
-                p: cls_obj._validate_profile_from_raw(sec_dict, profile=p, section_label=key_str)
-                for p in prof_names
+                p: cls_obj._validate_profile_from_raw(sec_dict, profile=p, section_label=key_str) for p in prof_names
             }
         elif mode == "dict":
             items: dict[str, Any] = {}
@@ -466,4 +461,3 @@ def _parse_source(source: str | Path | dict[str, Any], *, resolve: bool = True) 
         return parsed if isinstance(parsed, dict) else {}
 
     raise TypeError(f"source must be str, Path, or dict — got {type(source).__name__}")
-
