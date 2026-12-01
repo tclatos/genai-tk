@@ -111,7 +111,9 @@ def create_sql_querying_graph(
         response = llm.invoke(prompt)
         return {"answer": response.content}  # type: ignore
 
-    graph_builder = StateGraph(State).add_sequence([write_query, execute_query, generate_answer])
+    # langgraph's node typing can't infer _Node from local closures returning a
+    # TypedDict state; the runtime accepts these documented node signatures.
+    graph_builder = StateGraph(State).add_sequence([write_query, execute_query, generate_answer])  # type: ignore[arg-type]
     graph_builder.add_edge(START, "write_query")
     graph = graph_builder.compile()
     return graph

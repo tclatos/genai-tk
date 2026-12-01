@@ -102,7 +102,9 @@ def load_cached_image_description(
     # 1. Try KV store if available
     if kvstore_id:
         try:
-            store = PydanticStore(kvstore_id=kvstore_id, model=ImageDescriptionCache)
+            store: PydanticStore[ImageDescriptionCache] = PydanticStore(
+                kvstore_id=kvstore_id, model=ImageDescriptionCache
+            )
             try:
                 loop = asyncio.get_running_loop()
             except RuntimeError:
@@ -142,7 +144,9 @@ async def aload_cached_image_description(
     """Asynchronously load cached image description from KV store or fallback file cache."""
     if kvstore_id:
         try:
-            store = PydanticStore(kvstore_id=kvstore_id, model=ImageDescriptionCache)
+            store: PydanticStore[ImageDescriptionCache] = PydanticStore(
+                kvstore_id=kvstore_id, model=ImageDescriptionCache
+            )
             result = await store.load_object(image_hash)
             if result:
                 return result
@@ -176,7 +180,9 @@ def save_cached_image_description(
     # 1. Try KV store
     if kvstore_id:
         try:
-            store = PydanticStore(kvstore_id=kvstore_id, model=ImageDescriptionCache)
+            store: PydanticStore[ImageDescriptionCache] = PydanticStore(
+                kvstore_id=kvstore_id, model=ImageDescriptionCache
+            )
             try:
                 loop = asyncio.get_running_loop()
             except RuntimeError:
@@ -219,7 +225,9 @@ async def asave_cached_image_description(
     """Asynchronously save image description to KV store and local sidecar cache."""
     if kvstore_id:
         try:
-            store = PydanticStore(kvstore_id=kvstore_id, model=ImageDescriptionCache)
+            store: PydanticStore[ImageDescriptionCache] = PydanticStore(
+                kvstore_id=kvstore_id, model=ImageDescriptionCache
+            )
             await store.save_obj(desc.image_hash, desc)
         except Exception as exc:
             logger.debug(f"KV store save skipped for {desc.image_hash}: {exc}")

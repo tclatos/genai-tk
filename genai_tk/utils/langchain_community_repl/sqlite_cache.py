@@ -20,6 +20,7 @@ from __future__ import annotations
 import pickle
 import sqlite3
 import threading
+from collections.abc import Sequence
 from typing import Optional
 
 from langchain_core.caches import BaseCache
@@ -75,7 +76,7 @@ class SQLiteCache(BaseCache):
         # ``.db`` file you control — see the module docstring's security note.
         return [pickle.loads(row[0]) for row in rows]  # noqa: S301
 
-    def update(self, prompt: str, llm_string: str, return_val: list[Generation]) -> None:
+    def update(self, prompt: str, llm_string: str, return_val: Sequence[Generation]) -> None:
         with self._lock, self._conn:
             self._conn.execute(
                 "DELETE FROM full_llm_cache WHERE prompt=? AND llm=?",

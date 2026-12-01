@@ -34,7 +34,9 @@ def _builtin_profiles() -> dict[str, MarkdownizeProfile]:
 def get_markdownize_profile(name: str = "default") -> MarkdownizeProfile:
     """Resolve a profile by name from configuration or built-in defaults."""
     builtin = _builtin_profiles()
-    configured = global_config().section_dict("markdownize_profiles", MarkdownizeProfile, inject_name=False)
+    configured: dict[str, MarkdownizeProfile] = global_config().section_dict(
+        "markdownize_profiles", MarkdownizeProfile, inject_name=False
+    )
     if name in configured:
         return configured[name]
     if name in builtin:

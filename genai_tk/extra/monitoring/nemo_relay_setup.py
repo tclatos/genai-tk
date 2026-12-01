@@ -388,7 +388,7 @@ class _RelayState:
         self.otel_subscriber: Any | None = None
         self.otel_subscriber_name: str | None = None
         self.otel_endpoint: str | None = None
-        self.listeners: list[Callable[[dict[str, Any]], None]] = []
+        self.listeners: list[Callable[[dict[str, Any]], object]] = []
 
     def on_event(self, event: Any) -> None:
         try:
@@ -417,14 +417,14 @@ _state = _RelayState()
 _setup_lock = threading.Lock()
 
 
-def add_relay_event_listener(listener: Callable[[dict[str, Any]], None]) -> None:
+def add_relay_event_listener(listener: Callable[[dict[str, Any]], object]) -> None:
     """Register a listener for live NeMo Relay lifecycle events."""
     with _setup_lock:
         if listener not in _state.listeners:
             _state.listeners.append(listener)
 
 
-def remove_relay_event_listener(listener: Callable[[dict[str, Any]], None]) -> None:
+def remove_relay_event_listener(listener: Callable[[dict[str, Any]], object]) -> None:
     """Remove a previously registered live NeMo Relay event listener."""
     with _setup_lock:
         if listener in _state.listeners:

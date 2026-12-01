@@ -27,7 +27,7 @@ Example:
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
@@ -93,7 +93,7 @@ def default_bypass_hosts() -> list[str]:
     return hosts
 
 
-def ensure_no_proxy_hosts(hosts: Iterable[str], env: dict[str, str] | None = None) -> None:
+def ensure_no_proxy_hosts(hosts: Iterable[str], env: MutableMapping[str, str] | None = None) -> None:
     """Add *hosts* to ``NO_PROXY``/``no_proxy`` so they bypass any HTTP proxy.
 
     Idempotent: entries already present are kept, order is preserved, and new

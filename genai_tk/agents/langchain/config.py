@@ -12,7 +12,7 @@ and the runtime factories.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
@@ -95,7 +95,9 @@ _MIDDLEWARE_REGISTRY: dict[str, dict[str, Any]] = {
 # ============================================================================
 
 
-class BackendConfig(BaseModel):
+# NOTE: the ``kwargs`` field collides with the pydantic-mypy plugin's synthesized
+# ``**kwargs`` init parameter; harmless at runtime.
+class BackendConfig(BaseModel):  # type: ignore[no-redef]
     """Configuration for a deepagents ``BackendProtocol`` implementation.
 
     Four backend types are supported:
@@ -158,7 +160,7 @@ class BackendConfig(BaseModel):
 # ============================================================================
 
 
-class CheckpointerConfig(BaseModel):
+class CheckpointerConfig(BaseModel):  # type: ignore[no-redef]
     """Configuration for a LangGraph checkpointer.
 
     ```yaml
@@ -200,7 +202,8 @@ class FsPermissionConfig(BaseModel):
     """
 
     operations: list[Literal["read", "write"]] = Field(
-        default_factory=lambda: ["read"], description="Filesystem operations the rule applies to"
+        default_factory=lambda: cast("list[Literal['read', 'write']]", ["read"]),
+        description="Filesystem operations the rule applies to",
     )
     paths: list[str] = Field(..., description="Glob patterns (backend-virtual paths), e.g. '/officeqa/data/**'")
     mode: Literal["allow", "deny", "interrupt"] = Field(
@@ -410,7 +413,8 @@ def _resolve_interpolation(value: str) -> str:
 
     cfg = OmegaConf.create({"_v": value})
     merged = OmegaConf.merge(get_raw_config(), cfg)
-    return str(OmegaConf.to_container(merged, resolve=True)["_v"])  # type: ignore[index]
+    container = cast("dict[str, Any]", OmegaConf.to_container(merged, resolve=True))
+    return str(container["_v"])
 
 
 async def instantiate_backend(config: BackendConfig | None) -> BackendProtocol | None:

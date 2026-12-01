@@ -135,7 +135,9 @@ def load_yaml_configs(
         # from polluting the explicitly loaded file content.
         if base_cfg is not None:
             try:
-                context_cfg = OmegaConf.masked_copy(base_cfg, [k for k in base_cfg.keys() if k != top_level_key])
+                context_cfg = OmegaConf.masked_copy(
+                    base_cfg, [str(k) for k in base_cfg.keys() if k != top_level_key]
+                )
                 merged_node = OmegaConf.merge(context_cfg, file_node)
             except Exception:
                 merged_node = file_node
@@ -147,7 +149,7 @@ def load_yaml_configs(
             # This avoids spurious InterpolationKeyError from ${profile.*} placeholders
             # in other sections (e.g. workflows step inputs) that are only valid at
             # workflow execution time, not at config-load time.
-            if top_level_key in merged_node:
+            if isinstance(merged_node, DictConfig) and top_level_key in merged_node:
                 section = merged_node[top_level_key]
                 resolved_value = OmegaConf.to_container(section, resolve=True)
                 resolved: dict[str, Any] = {top_level_key: resolved_value}  # type: ignore[assignment]

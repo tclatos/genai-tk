@@ -240,7 +240,7 @@ class AzureChat(BaseChatModel):
             **params,
         )
         if json_mode:
-            llm = cast(BaseChatModel, llm.bind(response_format={"type": "json_object"}))
+            return cast("BaseChatModel", llm.bind(response_format={"type": "json_object"}))
         return llm
 
 
@@ -312,12 +312,14 @@ class HuggingFaceChat(BaseChatModel):
     ) -> BaseChatModel:
         from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
 
+        # HuggingFaceEndpoint derives its required `model` field from `repo_id`
+        # via a model validator; passing both raises a ValidationError.
         endpoint = HuggingFaceEndpoint(
             repo_id=model,
             task="text-generation",
             do_sample=False,
             provider="auto",
-        )
+        )  # type: ignore[call-arg]
         return ChatHuggingFace(llm=endpoint)
 
 

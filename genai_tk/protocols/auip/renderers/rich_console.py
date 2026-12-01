@@ -6,6 +6,7 @@ from typing import Any
 
 from rich.console import Console
 from rich.panel import Panel
+from rich.status import Status
 
 from genai_tk.agents.rich_display import summarize_tool_result
 from genai_tk.protocols.auip.models import (
@@ -36,7 +37,7 @@ class RichAuipRenderer:
         self.console = console or Console()
         self.show_trace = show_trace
         self.raw = raw
-        self.status = None
+        self.status: Status | None = None
         self.parts: list[str] = []
         self._planning_shown = False
 

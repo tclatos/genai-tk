@@ -71,7 +71,7 @@ class LocalTraceLog(BaseCallbackHandler):
         super().__init__()
         self._config = config
         self._start_times: dict[str, float] = {}
-        self._prompts: dict[str, str] = {}
+        self._prompts: dict[str, str | None] = {}
         self._path = Path(config.path)
         self._path.parent.mkdir(parents=True, exist_ok=True)
 

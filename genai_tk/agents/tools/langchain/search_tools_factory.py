@@ -68,7 +68,7 @@ def create_search_function(verbose: bool = False):
         try:
             import requests
 
-            def internet_search(
+            def internet_search(  # type: ignore[no-redef]
                 query: str,
                 max_results: int = 5,
                 topic: str = "general",
@@ -116,7 +116,7 @@ def create_search_function(verbose: bool = False):
     try:
         from ddgs import DDGS
 
-        def internet_search(
+        def internet_search(  # type: ignore[no-redef]
             query: str,
             max_results: int = 5,
             topic: str = "general",
@@ -155,7 +155,7 @@ def create_search_function(verbose: bool = False):
         pass
 
     # Fallback to mock search
-    def internet_search(
+    def internet_search(  # type: ignore[no-redef]
         query: str,
         max_results: int = 5,
         topic: str = "general",
@@ -314,7 +314,9 @@ def create_search_tool(verbose: bool = False):
         from duckduckgo_search import DDGS
 
         @tool
-        def web_search(query: str, search_type: str = "general") -> str:
+        def web_search(  # type: ignore[no-redef]
+            query: str, search_type: str = "general"
+        ) -> str:
             """
             Search the web using DuckDuckGo (no API key required).
 
@@ -357,8 +359,10 @@ def create_search_tool(verbose: bool = False):
         pass
 
     # Fallback to mock search
-    @tool
-    def web_search(query: str, search_type: str = "general") -> str:
+    @tool  # type: ignore[no-redef]
+    def web_search(
+        query: str, search_type: str = "general"
+    ) -> str:
         """
         Mock web search (no real search API available).
 

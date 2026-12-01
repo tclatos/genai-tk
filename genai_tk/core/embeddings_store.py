@@ -156,13 +156,13 @@ class EmbeddingsStore(BaseModel):
     # Computed properties
     # ------------------------------------------------------------------
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def table_name(self) -> str:
         """Unique collection/table name derived from prefix and embeddings ID."""
         return f"{self.table_name_prefix}_{self.embeddings_factory.short_name()}"
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def description(self) -> str:
         """Human-readable description of the store configuration."""
@@ -187,7 +187,9 @@ class EmbeddingsStore(BaseModel):
             Configured EmbeddingsStore instance.
         """
         try:
-            stores = global_config().section_dict("embeddings_store", EmbeddingsStoreConfig, inject_name=False)
+            stores: dict[str, EmbeddingsStoreConfig] = global_config().section_dict(
+                "embeddings_store", EmbeddingsStoreConfig, inject_name=False
+            )
             if config_tag not in stores:
                 raise KeyError(config_tag)
             cfg = stores[config_tag]
@@ -286,7 +288,9 @@ class EmbeddingsStore(BaseModel):
     def list_available_configs(cls) -> list[str]:
         """List all config tags available in the ``embeddings_store`` YAML section."""
         try:
-            stores = global_config().section_dict("embeddings_store", EmbeddingsStoreConfig, inject_name=False)
+            stores: dict[str, EmbeddingsStoreConfig] = global_config().section_dict(
+                "embeddings_store", EmbeddingsStoreConfig, inject_name=False
+            )
             return list(stores.keys())
         except Exception:
             return []

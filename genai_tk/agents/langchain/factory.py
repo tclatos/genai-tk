@@ -16,7 +16,7 @@ result = await agent.ainvoke({"messages": [{"role": "user", "content": "Research
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from langchain_core.tools import BaseTool
 from loguru import logger
@@ -490,7 +490,8 @@ def _resolve_skill_dirs(skill_directories: list[str]) -> list[str]:
     try:
         cfg = OmegaConf.create({"dirs": skill_directories})
         merged = OmegaConf.merge(get_raw_config(), cfg)
-        dirs = OmegaConf.to_container(merged, resolve=True)["dirs"]  # type: ignore[index]
+        container = cast("dict[str, Any]", OmegaConf.to_container(merged, resolve=True))
+        dirs = container["dirs"]
         resolved = [str(d) for d in dirs]
     except Exception:
         # Fall back to unresolved paths so the agent still starts

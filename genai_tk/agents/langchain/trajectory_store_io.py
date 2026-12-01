@@ -77,8 +77,11 @@ def compare_trajectory_to_golden(
     Returns:
         A verdict dict ``{"pass": bool, "checks": {...}}``.
     """
+    golden_data: dict[str, Any]
     if isinstance(golden, (str, Path)):
-        golden = json.loads(Path(golden).read_text(encoding="utf-8"))
+        golden_data = json.loads(Path(golden).read_text(encoding="utf-8"))
+    else:
+        golden_data = golden
     s = store if store is not None else TrajectoryStore()
     traj = s.get(run_id)
     if traj is None:
@@ -89,14 +92,14 @@ def compare_trajectory_to_golden(
     msgs = s.messages(run_id)
     n_steps = len(msgs)
 
-    exp_tools = set(golden.get("tools") or [])
-    exp_skills = set(golden.get("skills") or [])
-    min_steps = golden.get("min_steps")
-    max_steps = golden.get("max_steps")
+    exp_tools = set(golden_data.get("tools") or [])
+    exp_skills = set(golden_data.get("skills") or [])
+    min_steps = golden_data.get("min_steps")
+    max_steps = golden_data.get("max_steps")
 
     checks: dict[str, Any] = {
         "found": True,
-        "profile_ok": (golden.get("profile") is None or traj.profile == golden["profile"]),
+        "profile_ok": (golden_data.get("profile") is None or traj.profile == golden_data["profile"]),
         "tools_superset": exp_tools.issubset(actual_tools),
         "skills_superset": exp_skills.issubset(actual_skills),
         "actual_tools": sorted(actual_tools),
@@ -150,7 +153,7 @@ def judge_trajectory(
 
             evaluator = create_llm_as_judge(prompt=CORRECTNESS_PROMPT, judge=j["judge"])
             try:
-                res = evaluator(
+                res: Any = evaluator(
                     inputs=j.get("inputs", ""),
                     outputs=_final_answer(msgs),
                     reference_outputs=j.get("reference_outputs"),

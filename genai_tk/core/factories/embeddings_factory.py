@@ -219,7 +219,7 @@ def _read_embeddings_list_file() -> list[EmbeddingsInfo]:
             if isinstance(provider_info, (dict, DictConfig)):
                 for provider, model_name in provider_info.items():
                     embedding_info = {
-                        "id": f"{model_id}@{provider}",
+                        "id": f"{model_id}@{str(provider)}",
                         "provider": provider,
                         "model": str(model_name),
                         "dimension": dimension,
@@ -262,7 +262,7 @@ class EmbeddingsFactory(BaseModel):
         assert self.embeddings_id is not None
         return self.embeddings_id.split("@")[1]
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @cached_property
     def info(self) -> EmbeddingsInfo:
         """Retrieve embeddings model information.
@@ -517,15 +517,15 @@ class EmbeddingsFactory(BaseModel):
         if self.info.provider == "openai":
             from langchain_openai import OpenAIEmbeddings
 
-            emb = OpenAIEmbeddings(api_key=api_key)
+            emb: Embeddings = OpenAIEmbeddings(openai_api_key=api_key)
         elif self.info.provider == "google_genai":
-            from langchain_google_genai import GoogleGenerativeAIEmbeddings  # type: ignore  # noqa: I001
+            from langchain_google_genai import GoogleGenerativeAIEmbeddings  # noqa: I001
 
-            emb = GoogleGenerativeAIEmbeddings(model=self.info.model, google_api_key=api_key)  # type: ignore
+            emb = GoogleGenerativeAIEmbeddings(model=self.info.model, google_api_key=api_key)
         elif self.info.provider == "huggingface":
-            from langchain_huggingface import HuggingFaceEmbeddings  # type: ignore
+            from langchain_huggingface import HuggingFaceEmbeddings
 
-            cache = embeddings_config().cache or ""
+            cache: str | None = embeddings_config().cache or ""
             emb = HuggingFaceEmbeddings(
                 model_name=self.info.model,
                 model_kwargs={"device": "cpu", "trust_remote_code": True},
@@ -545,8 +545,8 @@ class EmbeddingsFactory(BaseModel):
 
             emb = OpenAIEmbeddings(
                 model=self.info.model,
-                api_key=api_key,
-                base_url=self.info.get_api_base()
+                openai_api_key=api_key,
+                openai_api_base=self.info.get_api_base()
                 if self.info.provider != "deepinfra"
                 else "https://api.deepinfra.com/v1/openai",
             )
@@ -555,10 +555,10 @@ class EmbeddingsFactory(BaseModel):
 
             name, _, api_version = self.info.model.partition("/")
             emb = AzureOpenAIEmbeddings(
-                azure_deployment=name,
+                deployment=name,
                 model=name,
-                api_version=api_version,
-                api_key=api_key or None,
+                openai_api_version=api_version,
+                openai_api_key=api_key or None,
             )
         elif self.info.provider == "ollama":
             from langchain_ollama import OllamaEmbeddings

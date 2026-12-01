@@ -726,16 +726,16 @@ class TrajectoryStore:
         if keep_last is not None:
             for s in runs[:keep_last]:
                 to_keep.add(s.run_id)
-        cutoff: datetime | None = None
+        cutoff_ts: float | None = None
         if older_than_days is not None:
-            cutoff = datetime.now(tz=timezone.utc).timestamp() - older_than_days * 86400
+            cutoff_ts = datetime.now(tz=timezone.utc).timestamp() - older_than_days * 86400
         removed = 0
         for s in runs:
             if s.run_id in to_keep:
                 continue
-            if cutoff is not None:
+            if cutoff_ts is not None:
                 started = _parse_iso(s.started_at)
-                if started is not None and started.timestamp() > cutoff:
+                if started is not None and started.timestamp() > cutoff_ts:
                     continue
             run_dir = self.root / s.run_id
             if run_dir.exists():
@@ -743,7 +743,7 @@ class TrajectoryStore:
                 removed += 1
         # Rebuild index.jsonl without removed runs.
         self._rebuild_index(
-            {s.run_id for s in runs} - {s.run_id for s in runs if s.run_id in to_keep or (cutoff is not None)}
+            {s.run_id for s in runs} - {s.run_id for s in runs if s.run_id in to_keep or (cutoff_ts is not None)}
         )
         return removed
 

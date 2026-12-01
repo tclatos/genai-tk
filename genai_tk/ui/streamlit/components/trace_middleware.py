@@ -382,7 +382,7 @@ def display_tool_traces(
     # Display each tool call in an expandable section
     for i, call in enumerate(middleware.tool_calls):
         _render_tool_call_expander(
-            ctx,  # pyright: ignore[reportArgumentType]
+            ctx,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
             call,
             index=i,
             total=count,
@@ -577,17 +577,17 @@ def display_interleaved_traces(
     unique_prefix = f"{key_prefix}_{call_id}"
 
     # Collect all events
-    events = []
+    events: list[dict[str, Any]] = []
 
     # Add LLM calls
     if hasattr(middleware, "llm_calls") and middleware.llm_calls:
-        for call in middleware.llm_calls:
-            events.append({"type": "llm", "timestamp": call.timestamp, "data": call})
+        for llm_call in middleware.llm_calls:
+            events.append({"type": "llm", "timestamp": llm_call.timestamp, "data": llm_call})
 
     # Add tool calls
     if middleware.tool_calls:
-        for call in middleware.tool_calls:
-            events.append({"type": "tool", "timestamp": call.start_time, "data": call})
+        for tool_call in middleware.tool_calls:
+            events.append({"type": "tool", "timestamp": tool_call.start_time, "data": tool_call})
 
     if not events:
         ctx.info("No activity yet. Send a message to see LLM and tool interactions!")

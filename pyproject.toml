@@ -205,6 +205,7 @@ dev = [
     "faker>=25.0.0",          # Generate fake data for testing
     "ipykernel>=6.29.4",      # Jupyter kernel for notebooks
     "ipywidgets>=8.1.2",      # Interactive widgets for Jupyter
+    "ty>=1.0.0",
 ]
 
 # ============================================
@@ -334,6 +335,11 @@ ignore-overlong-task-comments = true
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+[tool.ty]
+# Type checker: run with `just ty` (or `uv run ty check`).
+[tool.ty.environment]
+python-version = "3.12"
+
 [tool.pyright]
 pythonVersion = "3.12"
 pythonPlatform = "Linux"
@@ -406,3 +412,6 @@ cli = "genai_tk.main.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["browser_control*"]
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]

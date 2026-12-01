@@ -114,7 +114,7 @@ def _to_atif(store: TrajectoryStore, traj: Trajectory) -> dict[str, Any]:
             continue
 
         requested_ids = [str(req.get("id")) for req in lc.tool_calls if isinstance(req, dict) and req.get("id")]
-        tool_calls = [
+        tool_calls: list[dict[str, Any]] = [
             {
                 "tool_call_id": str(req.get("id") or f"call-{i + 1}"),
                 "function_name": str(req.get("name") or "unknown"),

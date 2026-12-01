@@ -255,8 +255,8 @@ def anonymize_and_ingest_flow(
         retriever_name=retriever_name,
         pathspecs=pathspecs,
         batch_size=batch_size,
-        chunk_size=chunk_size,
-        chunker=chunker,
+        max_chunk_tokens=chunk_size,
+        chunker_name=chunker,
         force=force,
     )
     return {"anonymize": anon_cache, "ingest": ingest_res}

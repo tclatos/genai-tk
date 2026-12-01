@@ -52,7 +52,7 @@ class DocumentConverter(BaseModel, ABC):
         outcomes = await asyncio.gather(*tasks, return_exceptions=True)
 
         for path, outcome in zip(paths, outcomes, strict=False):
-            if isinstance(outcome, Exception):
+            if isinstance(outcome, BaseException):
                 logger.error(f"Failed to convert {path.name} with {self.__class__.__name__}: {outcome}")
                 raise outcome
             results[str(path)] = outcome

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import functools
 from collections import Counter
-from typing import Sequence
+from typing import Any, Sequence
 
 from loguru import logger
 
@@ -324,7 +324,7 @@ def get_ladybug_stemmer(language_code: str = "en", default: str = "english") -> 
 
 
 @functools.lru_cache(maxsize=32)
-def _get_stemmer(stemmer_name: str) -> object | None:
+def _get_stemmer(stemmer_name: str) -> Any:
     """Return a cached Snowball stemmer for a Ladybug stemmer name.
 
     Args:

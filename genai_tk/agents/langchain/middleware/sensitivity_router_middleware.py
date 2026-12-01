@@ -299,8 +299,8 @@ class SensitivityRouterMiddleware(AgentMiddleware):
         except Exception:
             pass
         try:
-            cfg = getattr(request, "config", {}) or {}
-            return cfg.get("configurable", {}).get("thread_id", _DEFAULT_THREAD)
+            req_cfg = getattr(request, "config", {}) or {}
+            return req_cfg.get("configurable", {}).get("thread_id", _DEFAULT_THREAD)
         except Exception:
             return _DEFAULT_THREAD
 

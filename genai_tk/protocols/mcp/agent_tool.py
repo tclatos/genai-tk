@@ -31,11 +31,7 @@ import uuid
 from typing import Any
 
 from loguru import logger
-
-try:
-    from mcp.server.mcpserver import MCPServer
-except (ImportError, ModuleNotFoundError):
-    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]
+from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel
 
 from genai_tk.agents.harness.base import BaseHarness

@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Callable
+from typing import Callable, cast
 
 from loguru import logger
 from omegaconf import DictConfig, OmegaConf
@@ -124,7 +124,7 @@ def apply_profile_block(
         profile_dict.pop(":merge", None)
 
     if profile_dict:
-        profile_overlay = OmegaConf.create(profile_dict)
+        profile_overlay = cast("DictConfig", OmegaConf.create(profile_dict))
         process_env_variables(profile_overlay, parent_config=config)
         profile_source = Path(f":profiles:{profile}")
         for key in profile_overlay.keys():
@@ -156,9 +156,9 @@ def merge_file(
     process_env_variables(new_conf, parent_config=config)
 
     # Remove pseudo-keys (merged files cannot carry :merge/:profiles)
-    for key in [":merge", ":profile", ":env"]:
-        if key in new_conf:
-            del new_conf[key]
+    for pseudo_key in [":merge", ":profile", ":env"]:
+        if pseudo_key in new_conf:
+            del new_conf[pseudo_key]
 
     # Warn on overlapping sub-keys
     check_provenance_conflicts(new_conf, config, provenance, yaml_path)
@@ -196,7 +196,7 @@ def check_provenance_conflicts(
             if isinstance(existing_val, DictConfig) and isinstance(new_val, DictConfig):
                 # Recurse one level: only report leaf-level conflicts
                 leaf_conflicts = [
-                    sub_key
+                    str(sub_key)
                     for sub_key in set(existing_val.keys()) & set(new_val.keys())
                     if not isinstance(existing_val.get(sub_key), DictConfig)
                     or not isinstance(new_val.get(sub_key), DictConfig)
@@ -266,7 +266,7 @@ def process_env_at_level(config: DictConfig, parent_config: DictConfig | None = 
 
     for var_name, var_value in env_dict.items():
         if not isinstance(var_name, str):
-            logger.warning(f"Environment variable name must be a string, got {type(var_name)}: {var_name}")
+            logger.warning(f"Environment variable name must be a string, got {type(var_name)}: {str(var_name)}")
             continue
 
         try:

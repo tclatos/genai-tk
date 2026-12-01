@@ -43,7 +43,7 @@ Example YAML config::
 from __future__ import annotations
 
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
@@ -54,7 +54,7 @@ from loguru import logger
 from genai_tk.core.messages import extract_ai_message_parts
 
 
-def _count_tool_calls(messages: list[BaseMessage]) -> int:
+def _count_tool_calls(messages: Sequence[BaseMessage]) -> int:
     """Count the total number of tool calls recorded in the conversation so far."""
     total = 0
     for msg in messages:
@@ -63,7 +63,7 @@ def _count_tool_calls(messages: list[BaseMessage]) -> int:
     return total
 
 
-def _distinct_evidence_keys(messages: list[BaseMessage]) -> tuple[set[str], set[str]]:
+def _distinct_evidence_keys(messages: Sequence[BaseMessage]) -> tuple[set[str], set[str]]:
     """Extract distinct section ids and document ids touched via tool calls.
 
     Returns:
@@ -230,7 +230,7 @@ class WrapUpMiddleware(AgentMiddleware):
         # every bench question, so this flag is per-question).
         self._recovery_used = False
 
-    def _effective_limits(self, messages: list[BaseMessage]) -> tuple[int, int]:
+    def _effective_limits(self, messages: Sequence[BaseMessage]) -> tuple[int, int]:
         """Resolve soft/hard limits, extending them for cross-page conversations."""
         sections, documents = _distinct_evidence_keys(messages)
         is_cross_page = len(sections) >= self._cross_page_section_reads or len(documents) >= 2

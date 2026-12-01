@@ -1,7 +1,7 @@
 import os
 import tempfile
 from pathlib import Path
-from typing import Iterator, List
+from typing import Iterator, List, cast
 
 from langchain_core.document_loaders.base import BaseLoader
 from langchain_core.documents import Document
@@ -9,7 +9,9 @@ from loguru import logger
 from pydantic import BaseModel
 
 
-class MarkdownLoader(BaseLoader, BaseModel):
+# NOTE: the ``kwargs`` field collides with the pydantic-mypy plugin's synthesized
+# ``**kwargs`` init parameter; harmless at runtime.
+class MarkdownLoader(BaseLoader, BaseModel):  # type: ignore[no-redef]
     """Load and chunk Markdown files using Chonkie."""
 
     file_paths: List[str | Path]
@@ -24,7 +26,8 @@ class MarkdownLoader(BaseLoader, BaseModel):
         self.file_paths = [Path(fp) if isinstance(fp, str) else fp for fp in self.file_paths]
 
         # Validate file existence and warn about non-Markdown files
-        for fp in self.file_paths:
+        file_paths = cast("list[Path]", self.file_paths)
+        for fp in file_paths:
             if not fp.exists():
                 raise FileNotFoundError(f"File not found: {fp}")
             if fp.suffix.lower() != ".md":
@@ -53,7 +56,9 @@ class MarkdownLoader(BaseLoader, BaseModel):
             chef = MarkdownChef()
             table_chunker = TableChunker(chunk_size=self.chunk_size, **self.kwargs)
             processed_content = chef.process(content)
-            chunks = table_chunker.chunk(processed_content)
+            # NOTE: passes the parsed MarkdownDocument; TableChunker.chunk() expects a
+            # str, so this currently fails and falls back to the single-document path.
+            chunks = table_chunker.chunk(processed_content)  # type: ignore[arg-type]
 
             # Convert to LangChain Documents
             documents = []

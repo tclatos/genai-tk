@@ -115,7 +115,7 @@ def _read_decision_models_list() -> list[DecisionModelInfo]:
                 for provider, model_name in prov_item.items():
                     models.append(
                         DecisionModelInfo(
-                            id=f"{model_id}@{provider}",
+                            id=f"{model_id}@{str(provider)}",
                             provider=provider,
                             model=str(model_name),
                             context_length=ctx,

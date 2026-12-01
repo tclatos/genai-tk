@@ -63,7 +63,7 @@ class ChunkerFactory:
         if not chunker_config:
             raise KeyError(
                 f"Chunker '{config_tag}' not found in config.chunkers. "
-                f"Available: {list(config.get_dict('chunkers', {}).keys())}"
+                f"Available: {list(config.get_dict('chunkers', []).keys())}"
             )
 
         class_path = chunker_config.get("class")
@@ -111,7 +111,7 @@ class ChunkerFactory:
 
         if chunker_name == "auto":
             config = global_config()
-            auto_map = config.get_dict("chunkers.auto_map", {})
+            auto_map = config.get_dict("chunkers.auto_map", [])
 
             # Try file extension first
             ext = path.suffix.lower()

@@ -51,8 +51,8 @@ class FakeDecisionModel(BaseDecisionModel):
                 elif isinstance(q, Score):
                     n_levels = len(q.criteria)
                     score_val = self.fixed_score if self.fixed_score is not None else 1.0
-                    probs = {i: (1.0 if i == int(score_val) else 0.0) for i in range(n_levels)}
-                    legend = {i: q.criteria[i] for i in range(n_levels)}
+                    probs = {str(i): (1.0 if i == int(score_val) else 0.0) for i in range(n_levels)}
+                    legend = {str(i): q.criteria[i] for i in range(n_levels)}
                     answers[q_id] = ScoreAnswer(
                         score=score_val,
                         confidence=0.9,

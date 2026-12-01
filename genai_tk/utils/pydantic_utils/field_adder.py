@@ -23,7 +23,7 @@ def add_field_to_class(base_class: type[T], field_name: str, field_type: type, r
 
     return create_model(
         new_class_name,
-        **{field_name: field_definition},  # type: ignore
+        **{field_name: field_definition},
         __base__=base_class,
     )  # type: ignore
 

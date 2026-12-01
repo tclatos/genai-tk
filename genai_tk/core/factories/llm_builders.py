@@ -221,9 +221,7 @@ def create_specialized_llm(
             **params,
         )
         if json_mode:
-            from langchain_core.language_models.base import BaseLanguageModel
-
-            llm = cast(BaseLanguageModel, llm.bind(response_format={"type": "json_object"}))
+            return cast("BaseChatModel", llm.bind(response_format={"type": "json_object"}))
         return llm
 
     # --- Ollama: Special proxy handling for localhost ---
@@ -259,7 +257,7 @@ def create_specialized_llm(
 
     # --- HuggingFace: Uses ChatHuggingFace wrapper ---
     if provider == "huggingface":
-        from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint  # type: ignore
+        from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
 
         llm = HuggingFaceEndpoint(
             repo_id=model_name,

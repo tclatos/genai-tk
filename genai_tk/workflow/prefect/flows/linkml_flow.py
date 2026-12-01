@@ -19,6 +19,7 @@ import os
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import cast
 
 from loguru import logger
 from prefect import flow, task
@@ -154,7 +155,9 @@ def resolve_linkml_contract(
 
     Checks 'linkml' config section first, falling back to legacy 'structured'.
     """
-    configs = global_config().section_dict("linkml", LinkMLConfig, inject_name=False)
+    configs: dict[str, LinkMLConfig] = global_config().section_dict(
+        "linkml", LinkMLConfig, inject_name=False
+    )
     if not configs:
         configs = global_config().section_dict("structured", LinkMLConfig, inject_name=False)
     cfg = configs.get(config_name)
@@ -213,7 +216,7 @@ async def _process_single_file_task(
         contract=contract,
     )
 
-    content: str | bytes = file_info.content_bytes if file_info.is_pdf else file_info.content_text
+    content = cast("str | bytes", file_info.content_bytes if file_info.is_pdf else file_info.content_text)
     result = await processor.aextract(
         document_id=upath.stem,
         content=content,
@@ -387,7 +390,7 @@ async def _process_single_input_task(
         if cache.is_fresh(input_key, fingerprint=input_hash, code_version=code_version, force=force):
             record = cache.records.get(input_key)
             out_rel = record.outputs.get("output_path") if record else output_file
-            out_full = Path(output_dir) / out_rel
+            out_full = Path(output_dir) / cast("str", out_rel)
             if out_full.exists():
                 logger.info("Skipping - result already fresh: {}", out_full)
                 data = json.loads(out_full.read_text(encoding="utf-8"))

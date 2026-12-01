@@ -210,7 +210,8 @@ def load_and_register_commands(cli_app: typer.Typer, target_command: str | None 
     except ConfigTypeError as e:
         logger.error(
             f"Invalid CLI commands configuration type: {e.message}\n"
-            f"Expected: {e.expected_type.__name__}, Got: {e.actual_type.__name__}\n"
+            f"Expected: {getattr(e.expected_type, '__name__', e.expected_type)}, "
+            f"Got: {getattr(e.actual_type, '__name__', e.actual_type)}\n"
             f"Suggestion: {e.suggestion}"
         )
         raise typer.Exit(1) from e

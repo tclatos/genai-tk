@@ -124,7 +124,7 @@ class PrefectServer:
         try:
             from genai_tk.config_mgmt.config_mngr import global_config
 
-            data_root = Path(str(global_config().paths.data_root))
+            data_root = Path(global_config().get_str("paths.data_root"))
         except Exception:
             data_root = Path.home() / ".cache" / "genai_tk"
         pid_dir = data_root / ".prefect"

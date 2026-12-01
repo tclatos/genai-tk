@@ -385,9 +385,7 @@ class MonitoringCommands(CliTopCommand):
                 if trace_id:
                     url = f"{host}/trace/{trace_id}"
                 elif trace:
-                    url = _get_latest_langfuse_trace_url(cfg, host, console)
-                    if url is None:
-                        url = f"{host}/traces"
+                    url = _get_latest_langfuse_trace_url(cfg, host, console) or f"{host}/traces"
                 else:
                     url = host
 
@@ -396,9 +394,9 @@ class MonitoringCommands(CliTopCommand):
                 if trace_id:
                     url = f"https://smith.langchain.com/public/{trace_id}/r"
                 elif trace:
-                    url = _get_latest_langsmith_trace_url(project, console)
-                    if url is None:
-                        url = f"https://smith.langchain.com/projects/p/{project}"
+                    url = _get_latest_langsmith_trace_url(project, console) or (
+                        f"https://smith.langchain.com/projects/p/{project}"
+                    )
                 else:
                     url = "https://smith.langchain.com"
 

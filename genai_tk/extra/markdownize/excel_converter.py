@@ -71,8 +71,8 @@ def _build_grid(worksheet: Any) -> list[list[str]]:
     for row in worksheet.iter_rows():
         cells: list[str] = []
         for cell in row:
-            anchor = merged_anchor.get((cell.row, cell.column))
-            source = worksheet.cell(row=anchor[0], column=anchor[1]) if anchor else cell
+            cell_anchor = merged_anchor.get((cell.row, cell.column))
+            source = worksheet.cell(row=cell_anchor[0], column=cell_anchor[1]) if cell_anchor else cell
             cells.append(_format_cell(source))
         grid.append(cells)
     return grid

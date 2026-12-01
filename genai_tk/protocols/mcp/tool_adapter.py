@@ -25,15 +25,11 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from langchain_core.tools import BaseTool
 from loguru import logger
-
-try:
-    from mcp.server.mcpserver import MCPServer
-except (ImportError, ModuleNotFoundError):
-    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]
+from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, TypeAdapter
 from pydantic_core import PydanticUndefined
 
@@ -143,7 +139,7 @@ def _make_mcp_wrapper(lc_tool: BaseTool) -> Callable[..., Any]:
     Returns:
         Async callable with ``__name__``, ``__doc__``, and ``__signature__`` set.
     """
-    schema: type[BaseModel] | None = lc_tool.args_schema
+    schema = cast("type[BaseModel] | None", lc_tool.args_schema)
     tool_ref = lc_tool  # prevent closure mutation in loops
 
     if schema is not None and issubclass(schema, BaseModel):

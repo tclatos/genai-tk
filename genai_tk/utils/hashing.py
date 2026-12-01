@@ -104,7 +104,8 @@ if __name__ == "__main__":
     print("-" * 60)
 
     # Test all algorithms
-    for algo in ["xxh3_64", "xxh3_128", "sha256", "md5"]:
+    algorithms: list[HashAlgorithm] = ["xxh3_64", "xxh3_128", "sha256", "md5"]
+    for algo in algorithms:
         digest = file_digest(test_file, algorithm=algo)
         print(f"{algo:12s}: {digest}")
 

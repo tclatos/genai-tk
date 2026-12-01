@@ -36,6 +36,7 @@ from deepagents.backends.protocol import (  # noqa: E402
     EditResult,
     ExecuteResponse,
     FileDownloadResponse,
+    FileInfo,
     FileUploadResponse,
     GrepMatch,
     GrepResult,
@@ -80,7 +81,7 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
     config: DockerAioSettings = Field(default_factory=DockerAioSettings)
 
     _sandbox: Sandbox | None = None
-    _server_proc: object | None = None
+    _server_proc: asyncio.subprocess.Process | None = None
     _instance_id: str = PrivateAttr(default_factory=lambda: uuid.uuid4().hex[:12])
     _extra_volumes: list = PrivateAttr(default_factory=list)  # runtime-added VolumeMountConfig items
 
@@ -226,11 +227,11 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
             logger.info("AioSandbox stopped")
         if self._server_proc is not None:
             proc, self._server_proc = self._server_proc, None
-            proc.terminate()  # type: ignore[attr-defined]
+            proc.terminate()
             try:
-                await asyncio.wait_for(proc.wait(), timeout=5.0)  # type: ignore[arg-type]
+                await asyncio.wait_for(proc.wait(), timeout=5.0)
             except asyncio.TimeoutError:
-                proc.kill()  # type: ignore[attr-defined]
+                proc.kill()
             # Clean up the PID file we wrote during _ensure_server
             pid_file = Path.home() / ".cache" / "genai-tk" / "opensandbox-server.pid"
             pid_file.unlink(missing_ok=True)
@@ -255,7 +256,7 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
         self._sandbox = None
         logger.info("AioSandbox detached — server and container left running")
 
-    async def _ensure_server(self, server_url: str) -> object | None:
+    async def _ensure_server(self, server_url: str) -> asyncio.subprocess.Process | None:
         """Return ``None`` if the server is already up, otherwise start it and return the process.
 
         The server is started in a new session (``start_new_session=True``) so it
@@ -506,14 +507,14 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
         result = await self._run_bash({"command": f"ls -1pA {shlex.quote(path)} 2>/dev/null"})
         if result.exit_code != 0 and not result.output:
             return LsResult(error=result.error or f"ls failed: {path}")
-        infos: list[dict[str, Any]] = []
+        infos: list[FileInfo] = []
         for line in result.output.splitlines():
             name = line.strip()
             if not name:
                 continue
             is_dir = name.endswith("/")
             name = name.rstrip("/")
-            info: dict[str, Any] = {"path": str(Path(path) / name)}
+            info: FileInfo = {"path": str(Path(path) / name)}
             if is_dir:
                 info["is_dir"] = True
             infos.append(info)
@@ -609,6 +610,8 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
         pattern: str,
         path: str | None = None,
         glob: str | None = None,
+        *,
+        max_count: int | None = None,
     ) -> GrepResult:
         """Search for a literal text pattern in files using ``grep``.
 
@@ -624,6 +627,8 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
         cmd = f"grep -rna {shlex.quote(pattern)} {shlex.quote(search_path)} 2>/dev/null"
         if glob:
             cmd += f" --include={shlex.quote(glob)}"
+        if max_count is not None:
+            cmd += f" --max-count={max_count}"
         result = await self._run_bash({"command": cmd})
         if result.error:
             return GrepResult(error=result.error)
@@ -639,7 +644,7 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
             return GrepResult(error=f"grep error: {result.output.strip()}")
         return GrepResult(matches=matches)
 
-    async def als_info(self, path: str = "/") -> list[dict[str, Any]]:
+    async def als_info(self, path: str = "/") -> list[FileInfo]:
         """Deprecated alias for ``als()`` returning directory entries."""
         result = await self.als(path)
         return result.entries or []
@@ -676,9 +681,9 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
 
         assert self._sandbox is not None
         entries = await self._sandbox.files.search(SearchEntry(path=path, pattern=pattern))
-        infos: list[dict[str, Any]] = []
+        infos: list[FileInfo] = []
         for e in entries:
-            info: dict[str, Any] = {"path": e.path}
+            info: FileInfo = {"path": e.path}
             if e.size is not None:
                 info["size"] = e.size
             infos.append(info)

@@ -162,7 +162,7 @@ class TrajectoryTuiApp(App[None]):
         Binding("d", "toggle_dark", "Dark Mode", show=False),
     ]
 
-    def action_quit(self) -> None:
+    def action_quit(self) -> None:  # type: ignore[override]
         """Quit one level at a time: dismiss modal if open, otherwise exit to shell."""
         if len(self.screen_stack) > 1:
             self.pop_screen()
@@ -190,7 +190,7 @@ class TrajectoryTuiApp(App[None]):
             label = f"{short_id} · {r.profile} ({r.started_at[:16]})"
             select_options.append((label, r.run_id))
 
-        default_val = Select.BLANK
+        default_val: Any = Select.BLANK
         if self.initial_run_id and any(r.run_id == self.initial_run_id for r in self.runs):
             default_val = self.initial_run_id
         elif self.runs:
@@ -401,8 +401,8 @@ class TrajectoryTuiApp(App[None]):
         elif dtype == "final_response":
             md_content = f"# 🏁 Final Agent Response\n\n{data.get('message', '')}"
         else:
-            traj = data.get("traj") or self.current_trajectory
-            md_content = self._format_overview(traj) if traj else ""
+            fallback_traj = data.get("traj") or self.current_trajectory
+            md_content = self._format_overview(fallback_traj) if fallback_traj else ""
 
         await md_widget.update(md_content)
 

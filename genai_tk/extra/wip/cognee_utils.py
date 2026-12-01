@@ -114,7 +114,7 @@ if __name__ == "__main__":
 
     # Configure LLM
 
-    LLM_ID = "gpt_4omini_openai"
+    LLM_ID: str | None = "gpt_4omini_openai"
     EMBEDDINGS_ID = "ada_002_openai"
 
     LLM_ID = None

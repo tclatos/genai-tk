@@ -178,7 +178,7 @@ def _resolve_builder_class(type_str: str) -> Any:
     """
     import importlib
 
-    from genai_tk.core.retrievers import ALIASES
+    from genai_tk.core.retrievers import ALIASES  # type: ignore[attr-defined]
 
     if not type_str:
         raise ValueError("Retriever config is missing the required 'type' field.")
@@ -347,7 +347,9 @@ class BM25DocumentStore:
 class CompositeDocumentStore:
     """Fans out ingestion to multiple document stores concurrently."""
 
-    def __init__(self, stores: list[VectorDocumentStore | BM25DocumentStore]) -> None:
+    def __init__(
+        self, stores: list[VectorDocumentStore | BM25DocumentStore | CompositeDocumentStore]
+    ) -> None:
         self.stores = stores
 
     async def aadd_documents(self, docs: list[Document]) -> Any:
@@ -763,8 +765,10 @@ class RetrieverFactory:
             k=cfg.k,
             retrieval_type=cfg.retrieval_type,
         )
+        # ZeroEntropyRetriever's custom __init__ forwards unknown kwargs (including
+        # the `config` pydantic field) to BaseModel via super().__init__(**kwargs).
         return ManagedRetriever(
-            retriever=ZeroEntropyRetriever(config=ze_cfg),
+            retriever=ZeroEntropyRetriever(config=ze_cfg),  # type: ignore[call-arg]
             store=None,
             default_k=cfg.k,
             config_tag=config_tag,

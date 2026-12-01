@@ -107,7 +107,7 @@ def create_python_executor_tool(
     if use_docker:
         try:
             logger.info("Instantiating DockerPythonExecutor in Docker sandbox...")
-            executor = DockerPythonExecutor(
+            executor: Any = DockerPythonExecutor(
                 backend=backend,
                 additional_authorized_imports=effective_imports,
                 tools=tools,

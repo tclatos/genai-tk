@@ -28,7 +28,7 @@ from genai_tk.utils.singleton import once
 
 if TYPE_CHECKING:
     from presidio_analyzer import AnalyzerEngine
-    from presidio_analyzer.nlp_engine import NlpEngineBase
+    from presidio_analyzer.nlp_engine import NlpEngine
 
 
 class CustomRecognizerConfig(BaseModel):
@@ -175,7 +175,7 @@ def _ensure_spacy_once(model_name: str) -> None:
 
 
 @once
-def _get_nlp_engine(language: str, model_name: str) -> NlpEngineBase | None:
+def _get_nlp_engine(language: str, model_name: str) -> NlpEngine | None:
     """Return a spaCy-backed Presidio NLP engine, built once per (language, model)."""
     _ensure_spacy_once(model_name)
     try:

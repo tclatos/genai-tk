@@ -167,7 +167,8 @@ class RelayAuipBridge:
 
         elif kind == "mark":
             mark_name = event.get("name")
-            data = event.get("data") if isinstance(event.get("data"), dict) else {}
+            raw_data = event.get("data")
+            data: dict[str, Any] = raw_data if isinstance(raw_data, dict) else {}
 
             if mark_name == "skill.load":
                 skill_name = str(data.get("skill_name") or "skill")

@@ -138,7 +138,7 @@ def get_table_dimensions(html_or_tag: str | Tag) -> tuple[int, int]:
         cells = row.find_all(["td", "th"], recursive=False)
         curr_cols = 0
         for cell in cells:
-            colspan = cell.get("colspan", 1)
+            colspan = cell.get("colspan", "1")
             try:
                 curr_cols += int(str(colspan).strip())
             except ValueError:
@@ -183,11 +183,11 @@ def expand_html_table_to_grid(table_tag: Tag) -> list[list[str]] | None:
 
             # Read rowspan and colspan
             try:
-                rowspan = max(1, min(500, int(str(cell.get("rowspan", 1)).strip())))
+                rowspan = max(1, min(500, int(str(cell.get("rowspan", "1")).strip())))
             except (ValueError, TypeError):
                 rowspan = 1
             try:
-                colspan = max(1, min(500, int(str(cell.get("colspan", 1)).strip())))
+                colspan = max(1, min(500, int(str(cell.get("colspan", "1")).strip())))
             except (ValueError, TypeError):
                 colspan = 1
 
@@ -220,7 +220,10 @@ def expand_html_table_to_grid(table_tag: Tag) -> list[list[str]] | None:
 
     normalized_grid: list[list[str]] = []
     for r in grid:
-        row_cells = [(r[c] if c < len(r) and r[c] is not None else "") for c in range(max_cols)]
+        row_cells: list[str] = []
+        for c in range(max_cols):
+            cell_text = r[c] if c < len(r) else None
+            row_cells.append(cell_text if cell_text is not None else "")
         normalized_grid.append(row_cells)
 
     return normalized_grid

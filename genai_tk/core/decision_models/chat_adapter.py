@@ -114,9 +114,9 @@ class ChatModelDecisionModel(BaseDecisionModel):
                 sc = score_raw.score if score_raw else 0.0
                 legend = {i: q.criteria[i] for i in range(n_levels)}
                 probs = (
-                    score_raw.probabilities
+                    {str(k): v for k, v in score_raw.probabilities.items()}
                     if score_raw and score_raw.probabilities
-                    else {i: (1.0 if i == int(round(sc)) else 0.0) for i in range(n_levels)}
+                    else {str(i): (1.0 if i == int(round(sc)) else 0.0) for i in range(n_levels)}
                 )
                 conf = score_raw.confidence if score_raw else 0.9
                 answers[q_id] = ScoreAnswer(score=sc, confidence=conf, probabilities=probs, legend=legend)

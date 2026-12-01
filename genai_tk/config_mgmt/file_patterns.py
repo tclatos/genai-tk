@@ -10,6 +10,7 @@ Provides two thin functions:
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -99,7 +100,7 @@ def resolve_files(
         import pathspec
 
         spec = pathspec.PathSpec.from_lines("gitignore", specs)
-        matches = spec.match_file
+        matches: Callable[..., bool] = spec.match_file
     except Exception as exc:
         logger.warning("pathspec unavailable ({}), using fnmatch fallback", exc)
         matches = _matches_with_fnmatch

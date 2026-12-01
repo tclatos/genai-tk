@@ -306,6 +306,10 @@ class ZeroEntropyRetriever(BaseRetriever):
             # Handle collection or resource conflicts
             if run_manager and hasattr(run_manager, "on_retriever_error"):
                 run_manager.on_retriever_error(e)
+            # Return empty list on error to maintain chain execution
+            return []
+        # Unknown retrieval_type falls through the branches above
+        return []
 
     @classmethod
     def from_collection(cls, collection_name: str, **kwargs) -> "ZeroEntropyRetriever":
@@ -327,7 +331,7 @@ class ZeroEntropyRetriever(BaseRetriever):
         """
         return cls(collection_name=collection_name, **kwargs)
 
-    def with_config(self, **config_updates) -> "ZeroEntropyRetriever":
+    def with_config(self, **config_updates: Any) -> "ZeroEntropyRetriever":  # type: ignore[override]
         """Create a new retriever with updated configuration.
 
         This method follows LangChain patterns for runtime configuration.
@@ -359,7 +363,7 @@ class ZeroEntropyRetriever(BaseRetriever):
             reranker=new_config.reranker,
         )
 
-    def get_lc_namespace(self) -> List[str]:
+    def get_lc_namespace(self) -> List[str]:  # type: ignore[override]
         """Get LangChain namespace for serialization.
 
         Returns:

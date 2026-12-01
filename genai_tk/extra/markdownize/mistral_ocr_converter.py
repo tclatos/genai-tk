@@ -166,8 +166,8 @@ class MistralOCRConverter(DocumentConverter):
         elif suffix == ".png":
             mime_type = "image/png"
         else:
-            mime_type, _ = mimetypes.guess_type(str(path))
-            mime_type = mime_type or "application/octet-stream"
+            guessed, _ = mimetypes.guess_type(str(path))
+            mime_type = guessed or "application/octet-stream"
         return f"data:{mime_type};base64,{content_b64}"
 
     async def convert(self, path: Path) -> str:
@@ -235,7 +235,12 @@ class MistralOCRConverter(DocumentConverter):
                     re.IGNORECASE,
                 )
                 if pattern.search(markdown):
-                    markdown = pattern.sub(lambda _, c=tbl_content: f"\n\n{c}\n\n", markdown)
+                    replacement = f"\n\n{tbl_content}\n\n"
+
+                    def _table_repl(_match: re.Match[str], _replacement: str = replacement) -> str:
+                        return _replacement
+
+                    markdown = pattern.sub(_table_repl, markdown)
                     replaced = True
 
             if not replaced:

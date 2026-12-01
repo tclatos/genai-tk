@@ -70,7 +70,9 @@ def get_async_kv_store(store_id: str = "default") -> AsyncKeyValue:
         ValueError: If the store_id is not present in configuration.
     """
     if store_id not in _store_cache:
-        stores = global_config().section_dict("kv_store", KvStoreConfig, inject_name=False)
+        stores: dict[str, KvStoreConfig] = global_config().section_dict(
+            "kv_store", KvStoreConfig, inject_name=False
+        )
         if store_id not in stores:
             available = list(stores.keys())
             raise ValueError(f"KV store '{store_id}' not found. Available: {available}")
@@ -89,7 +91,7 @@ def clear_store_cache() -> None:
 
 def get_available_stores() -> list[str]:
     """Return the list of configured KV store IDs."""
-    stores = global_config().section_dict("kv_store", KvStoreConfig, inject_name=False)
+    stores: dict[str, KvStoreConfig] = global_config().section_dict("kv_store", KvStoreConfig, inject_name=False)
     return list(stores.keys())
 
 

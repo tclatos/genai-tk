@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from loguru import logger
 
@@ -264,7 +264,7 @@ async def prepare_profile(
         validated = validate_mcp_servers(extra_mcp)
         profile.mcp_servers = list(set(profile.mcp_servers + validated))
     if sandbox_override:
-        profile.sandbox = sandbox_override
+        profile.sandbox = cast("Literal['local', 'docker']", sandbox_override)
     profile.sandbox = validate_and_normalize_sandbox(profile.sandbox)
 
     model_name: str | None = None

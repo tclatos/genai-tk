@@ -54,10 +54,7 @@ def create_custom_react_agent(
     @entrypoint(checkpointer=checkpointer)
     def agent(messages: str | list[BaseMessage], previous: list[BaseMessage] | None) -> Any:
         # Let type inference handle messages_list - add_messages has flexible input/output types
-        if isinstance(messages, str):
-            messages_list = [messages]  # type: ignore[list-item]
-        else:
-            messages_list = messages
+        messages_list: Any = [messages] if isinstance(messages, str) else messages
         if previous is not None:
             messages_list = add_messages(previous, messages_list)  # type: ignore[arg-type]
 

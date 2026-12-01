@@ -80,7 +80,7 @@ class NemoRelayDeerFlowMiddleware(NemoRelayMiddleware):
         try:
             import nemo_relay
 
-            nemo_relay.scope.pop()
+            nemo_relay.scope.pop()  # type: ignore[call-arg]
         except Exception:
             pass
 
@@ -102,7 +102,7 @@ class NemoRelayDeerFlowMiddleware(NemoRelayMiddleware):
         try:
             import nemo_relay
 
-            nemo_relay.scope.pop()
+            nemo_relay.scope.pop()  # type: ignore[call-arg]
         except Exception:
             pass
 

@@ -151,7 +151,7 @@ class DoclingConverter(DocumentConverter):
         outcomes = await asyncio.gather(*[_convert_bounded(p) for p in paths], return_exceptions=True)
         results: dict[str, str] = {}
         for path, outcome in zip(paths, outcomes, strict=False):
-            if isinstance(outcome, Exception):
+            if isinstance(outcome, BaseException):
                 logger.error(f"Failed to convert {path.name} with DoclingConverter: {outcome}")
                 raise outcome
             results[str(path)] = outcome
@@ -190,7 +190,8 @@ class DoclingConverter(DocumentConverter):
         elif ocr_engine == "tesseract":
             options.ocr_options = TesseractOcrOptions()
         options.do_table_structure = True
-        options.table_structure_options.mode = (
+        # The concrete runtime options class exposes ``mode``; the typed base class omits it.
+        options.table_structure_options.mode = (  # type: ignore[attr-defined]
             TableFormerMode.ACCURATE if tableformer_mode == "accurate" else TableFormerMode.FAST
         )
         if extract_images:

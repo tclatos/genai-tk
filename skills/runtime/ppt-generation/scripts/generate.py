@@ -61,11 +61,10 @@ def generate_ppt(
         # Load and process image
         with Image.open(image_path) as img:
             # Convert to RGB if necessary (for PNG with transparency)
-            if img.mode in ("RGBA", "P"):
-                img = img.convert("RGB")
+            img_rgb: Image.Image = img.convert("RGB") if img.mode in ("RGBA", "P") else img
 
             # Calculate dimensions to fill slide while maintaining aspect ratio
-            img_width, img_height = img.size
+            img_width, img_height = img_rgb.size
             img_aspect = img_width / img_height
             slide_aspect = slide_width / slide_height
 
@@ -88,7 +87,7 @@ def generate_ppt(
 
             # Save processed image to bytes
             img_bytes = BytesIO()
-            img.save(img_bytes, format="JPEG", quality=95)
+            img_rgb.save(img_bytes, format="JPEG", quality=95)
             img_bytes.seek(0)
 
             # Add image to slide

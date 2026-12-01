@@ -40,7 +40,9 @@ def _builtin_tables() -> dict[str, IngestRouteTable]:
 
 def get_ingest_routes(name: str = DEFAULT_ROUTES) -> IngestRouteTable:
     """Resolve a route table by name from project configuration or built-ins."""
-    configured = global_config().section_dict("ingest_routes", IngestRouteTable, inject_name=True)
+    configured: dict[str, IngestRouteTable] = global_config().section_dict(
+        "ingest_routes", IngestRouteTable, inject_name=True
+    )
     if name in configured:
         return configured[name]
     builtin = _builtin_tables()

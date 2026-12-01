@@ -23,10 +23,10 @@ Example YAML:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from loguru import logger
-from omegaconf import OmegaConf
+from omegaconf import DictConfig, OmegaConf
 from pydantic import BaseModel
 
 from genai_tk.config_mgmt.config_mngr import get_raw_config, global_config
@@ -140,7 +140,7 @@ def load_mcp_server_definitions(config_path: Path | str | None = None) -> list[M
         logger.warning("Could not merge with global config for interpolation: {}", e)
         merged_for_resolve = raw_cfg
 
-    if "mcp_expose_servers" in merged_for_resolve:
+    if isinstance(merged_for_resolve, DictConfig) and "mcp_expose_servers" in merged_for_resolve:
         resolved_section = OmegaConf.to_container(merged_for_resolve["mcp_expose_servers"], resolve=True)
         raw_dict = {"mcp_expose_servers": resolved_section}
     else:
@@ -153,7 +153,7 @@ def load_mcp_server_definitions(config_path: Path | str | None = None) -> list[M
         items = [(name, body) for name, body in entries.items()]
     else:
         # Legacy list format: [{"name": "search", ...}, ...]
-        items = [(entry["name"], entry) for entry in entries]
+        items = [(entry["name"], entry) for entry in cast("list[dict[str, Any]]", entries)]
 
     definitions = []
     for name, entry in items:

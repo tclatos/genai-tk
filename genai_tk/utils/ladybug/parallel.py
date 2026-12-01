@@ -56,7 +56,7 @@ class SharedLadybugParallel(BaseModel):
     worker_factory: Callable[[Any, int], Any] | None = None
 
     _db: Any = PrivateAttr(default=None)
-    _pool: queue.Queue[Any] = PrivateAttr(default=None)
+    _pool: Any = PrivateAttr(default=None)
     _workers: list[Any] = PrivateAttr(default_factory=list)
     _closed: bool = PrivateAttr(default=False)
     _close_lock: threading.Lock = PrivateAttr(default_factory=threading.Lock)

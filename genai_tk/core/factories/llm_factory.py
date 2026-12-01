@@ -391,7 +391,7 @@ def _read_llm_list_file() -> list[LlmInfo]:
                         # Complex configuration (like vllm or custom)
                         model_name = config.pop("model", "")
                         llm_info = {
-                            "id": f"{model_id}@{provider}",
+                            "id": f"{model_id}@{str(provider)}",
                             "provider": provider,
                             "model": model_name,
                             "llm_args": config,
@@ -402,7 +402,7 @@ def _read_llm_list_file() -> list[LlmInfo]:
                     else:
                         # Simple string configuration
                         llm_info = {
-                            "id": f"{model_id}@{provider}",
+                            "id": f"{model_id}@{str(provider)}",
                             "provider": provider,
                             "model": str(config),
                             "llm_args": {},
@@ -501,7 +501,7 @@ class LlmFactory(BaseModel):
         """Extract provider from the ID (part after @ separator)."""
         return self.info.id.split("@")[1]
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @cached_property
     def info(self) -> LlmInfo:
         """Return LLM_INFO information on LLM."""

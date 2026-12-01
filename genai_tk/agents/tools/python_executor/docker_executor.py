@@ -168,7 +168,7 @@ if __name__ == "__main__":
 class HostToolBridge:
     """HTTP bridge that allows in-container Python code to execute host tools."""
 
-    def __init__(self, tools: dict[str, Callable[..., Any]]) -> None:
+    def __init__(self, tools: dict[str, BaseTool | Callable[..., Any]]) -> None:
         self.tools = tools
         self.port = self._find_free_port()
         self._server: HTTPServer | None = None
@@ -286,7 +286,7 @@ class SandboxedPythonExecutor:
         self.initial_state = initial_state or {}
         self.additional_functions = additional_functions or {}
         self.fallback_to_local = fallback_to_local
-        self.static_tools: dict[str, Callable[..., Any]] = {}
+        self.static_tools: dict[str, BaseTool | Callable[..., Any]] = {}
         self._host_bridge: HostToolBridge | None = None
         self._worker_ready = False
         self._local_fallback: Any | None = None
@@ -307,7 +307,7 @@ class SandboxedPythonExecutor:
         return self._local_fallback
 
     def _init_tools(self, tools: dict[str, Any] | list[Any] | None) -> None:
-        adapted_tools: dict[str, Callable[..., Any]] = {}
+        adapted_tools: dict[str, BaseTool | Callable[..., Any]] = {}
         if isinstance(tools, list):
             resolved_tools: list[Any] = []
             for item in tools:

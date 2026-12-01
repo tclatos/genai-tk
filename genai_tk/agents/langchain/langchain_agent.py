@@ -322,8 +322,9 @@ class LangchainAgent(BaseModel):
         from genai_tk.agents.harness.profiles import load_langchain_profiles
 
         profiles = load_langchain_profiles()
-        key_lower = (self.profile_name or "").lower()
-        match = profiles.get(self.profile_name) or next(
+        key = self.profile_name or ""
+        key_lower = key.lower()
+        match = profiles.get(key) or next(
             (p for k, p in profiles.items() if k.lower() == key_lower or p.name.lower() == key_lower),
             None,
         )

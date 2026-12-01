@@ -173,12 +173,16 @@ async def process_pdf_batch(pdf_paths: list[Path], output_dir: Path, use_cache: 
 
         # First check cache for all files if enabled
         if use_cache:
-            cached_files = []
+            cached_files: list[Path] = []
             for i, pdf_path in enumerate(pdf_paths):
                 progress.update(
                     task, description=f"[cyan]Checking cache for {pdf_path.name} ({i + 1}/{len(pdf_paths)})"
                 )
-                cached_ocr = await PydanticStore(kvstore_id="default", model=OCRResponse).load_object(str(pdf_path))
+                # NOTE: the pydantic-mypy plugin discards the generic parameter,
+                # so ``load_object`` is seen as returning ``None``.
+                cached_ocr: OCRResponse | None = await PydanticStore(
+                    kvstore_id="default", model=OCRResponse
+                ).load_object(str(pdf_path))  # type: ignore[func-returns-value]
                 if cached_ocr:
                     logger.info(f"Using cached OCR for: '{str(pdf_path)}'")
                     # Save to output directory with sanitized filename

@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 import webbrowser
 from pathlib import Path
+from typing import cast
 
 from langchain_core.language_models.base import LanguageModelInput
 from langchain_core.messages import HumanMessage
@@ -244,7 +245,9 @@ async def run_langchain_agent_direct(
     messages: list[HumanMessage] = []
     if system_prompt:
         messages.append(HumanMessage(content=system_prompt))
-    messages.append(HumanMessage(content=query))
+    # CLI callers pass a plain string query; the message list below is then
+    # forwarded to the graph as the user input.
+    messages.append(HumanMessage(content=cast("str", query)))
 
     if stream:
         async for chunk in compiled.astream({"messages": messages}):

@@ -25,9 +25,9 @@ class AzureEmbeddingsWrapper(Embeddings):
         _ = cache  # Local model cache directory is not used by Azure OpenAI
         name, _, api_version = model.partition("/")
         return AzureOpenAIEmbeddings(
-            azure_deployment=name,
+            deployment=name,
             model=name,
-            api_version=api_version,
-            api_key=api_key or None,
+            openai_api_version=api_version,
+            openai_api_key=api_key or None,
             **kwargs,
         )

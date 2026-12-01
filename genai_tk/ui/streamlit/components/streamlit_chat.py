@@ -13,7 +13,7 @@ class StreamlitStatusCallbackHandler(BaseCallbackHandler):
 
     def __init__(self, status_widget: DeltaGenerator) -> None:
         self.status_widget = status_widget
-        self.current_steps = []
+        self.current_steps: list[str] = []
 
     def on_llm_start(self, serialized: Dict[str, Any], prompts: List[str], **kwargs: Any) -> None:
         llm_name = serialized["kwargs"].get("model_name", "LLM")
@@ -35,7 +35,7 @@ def display_messages(container: DeltaGenerator | Any) -> None:
         if isinstance(msg, AIMessage) and msg.content:
             container.chat_message("ai").write(msg.content)
             if hasattr(msg, "trace_url"):
-                st.link_button("Trace", msg.trace_url)  # type: ignore
+                st.link_button("Trace", msg.trace_url)
         elif isinstance(msg, HumanMessage) and msg.content:
             container.chat_message("human").write(msg.content)
         else:

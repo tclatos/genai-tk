@@ -26,11 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from loguru import logger
-
-try:
-    from mcp.server.mcpserver import MCPServer
-except (ImportError, ModuleNotFoundError):
-    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]
+from mcp.server.mcpserver import MCPServer
 
 from genai_tk.protocols.mcp.agent_tool import register_agent_tool
 from genai_tk.protocols.mcp.config import MCPServerDefinition, get_mcp_server_definition, load_mcp_server_definitions
@@ -132,7 +128,7 @@ def serve(
         server.run(transport="stdio")
     else:
         norm_transport = "streamable-http" if transport in ("streamable-http", "http") else "sse"
-        server.run(transport=norm_transport, host=host, port=port, **kwargs)  # type: ignore[arg-type]
+        server.run(transport=norm_transport, host=host, port=port, **kwargs)  # type: ignore[call-overload]
 
 
 def list_servers(config_path: Path | str | None = None) -> list[MCPServerDefinition]:

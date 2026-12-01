@@ -32,8 +32,10 @@ class ZeroEntropyRetriever:
             k=cfg.k,
             retrieval_type=cfg.retrieval_type,
         )
+        # ZeroEntropyRetriever's custom __init__ forwards unknown kwargs (including
+        # the `config` pydantic field) to BaseModel via super().__init__(**kwargs).
         return ManagedRetriever(
-            retriever=_ZERetriever(config=ze_cfg),
+            retriever=_ZERetriever(config=ze_cfg),  # type: ignore[call-arg]
             store=None,
             default_k=cfg.k,
             config_tag=config_tag,

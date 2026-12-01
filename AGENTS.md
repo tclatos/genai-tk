@@ -14,13 +14,33 @@ file only references it.
 just install-dev   # install with development dependencies
 just fmt           # format with ruff (includes import sorting)
 just lint          # lint with ruff
+just ty            # type check with ty (astral)
 just test          # run all tests (unit + integration)
 just test-unit     # unit tests only
 just test-integration  # integration tests only
-just check         # fmt + lint + test
+just check         # fmt + lint + ty + test
 ```
 
 Always use `uv` to run Python code, execute tests, and manage packages.
+
+## Type Checking
+
+**Type checker: [ty](https://docs.astral.sh/ty/) (Astral).** Configuration lives in
+`pyproject.toml` under `[tool.ty]`; VS Code support comes from the `astral-sh.ty`
+extension (recommended in `.vscode/extensions.json`).
+
+- **Run `just ty` after every code change** (or `uv run ty check` when already in an
+  activated environment) and fix reported diagnostics before you consider the work done.
+- Scope the check while iterating: `just ty genai_tk/core/factories/` — then run the
+  full check before finishing.
+- Suppress a diagnostic only with a targeted inline comment naming the rule, e.g.
+  `# ty: ignore[invalid-argument-type]`, and only when the code is correct but the
+  checker cannot know it (dynamic shims, third-party stub gaps). Never use blanket
+  ignores to make errors disappear; fix the types instead.
+- Stale `# type: ignore` comments are reported as `unused-type-ignore-comment`
+  warnings — remove them when the underlying issue is fixed.
+- When a signature change fixes diagnostics, prefer widening/annotating types over
+  changing runtime behavior.
 
 ## Code Style
 

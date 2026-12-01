@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from abc import ABC
 from pathlib import Path
-from typing import Any, ClassVar, Literal, Self
+from typing import Any, ClassVar, Literal, Self, cast
 
 from omegaconf import DictConfig, ListConfig, OmegaConf
 from pydantic import BaseModel
@@ -337,6 +337,8 @@ def validate_config_models(
         merged_node = OmegaConf.create(source)
     else:
         raise TypeError(f"Unsupported config source: {type(source).__name__}")
+    if not isinstance(merged_node, DictConfig):
+        raise TypeError(f"Unsupported config source: {type(merged_node).__name__}")
 
     validated: dict[str, Any] = {}
     for key in merged_node.keys():
@@ -354,8 +356,9 @@ def validate_config_models(
         if not (isinstance(cls_obj, type) and issubclass(cls_obj, BaseModel)):
             raise TypeError(f"Section '{key_str}' _model '{model_ref}' is not a Pydantic BaseModel subclass")
 
-        sec_dict = (
-            OmegaConf.to_container(sec_node, resolve=True) if isinstance(sec_node, DictConfig) else dict(sec_node)
+        sec_dict = cast(
+            "dict[str, Any]",
+            OmegaConf.to_container(sec_node, resolve=True) if isinstance(sec_node, DictConfig) else dict(sec_node),
         )
         if not isinstance(sec_dict, dict):
             continue
@@ -420,6 +423,9 @@ def _load_file_with_context(path: Path, *, project_root: Path | None = None) -> 
             merged = OmegaConf.merge(OmegaConf.create({"paths": fallback_paths}), file_cfg)
     else:
         merged = OmegaConf.merge(OmegaConf.create({"paths": fallback_paths}), file_cfg)
+
+    if not isinstance(merged, DictConfig):
+        return {}
 
     result: dict[str, Any] = {}
     for k in file_cfg.keys():

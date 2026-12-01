@@ -15,6 +15,8 @@ Example:
 
 from __future__ import annotations
 
+from typing import Protocol
+
 from genai_tk.extra.nlp.classifiers.sensitivity import (
     DefaultScorerConfig,
     DefaultSensitivityScorer,
@@ -29,7 +31,7 @@ from genai_tk.extra.nlp.presidio import DetectedEntity
 # ---------------------------------------------------------------------------
 
 
-class SensitivityScorer:
+class SensitivityScorer(Protocol):
     """Protocol for sensitivity scorers.
 
     Implementations must expose a single ``assess`` method.

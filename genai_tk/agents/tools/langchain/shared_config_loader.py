@@ -6,7 +6,7 @@ objects into ``BaseTool`` instances. Agent-level config loading has moved to
 """
 
 import inspect
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from langchain_core.tools import BaseTool
@@ -19,7 +19,7 @@ import_from_qualified = ImportResolver.import_from_qualified
 
 
 def process_langchain_tools_from_config(
-    tools_config: list[ToolSpec | str | dict[str, Any] | BaseTool] | None, llm: Any = "default"
+    tools_config: Sequence[ToolSpec | str | dict[str, Any] | BaseTool] | None, llm: Any = "default"
 ) -> list[BaseTool]:
     """Instantiate LangChain tools from a list of ``ToolSpec`` objects, qualified strings, dicts, or tool instances.
 

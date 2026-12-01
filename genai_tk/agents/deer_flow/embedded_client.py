@@ -84,7 +84,16 @@ for _var in ("no_proxy", "NO_PROXY"):
 # ---------------------------------------------------------------------------
 
 # Union type alias matching the HTTP client's public API
-StreamEvent = TokenEvent | NodeEvent | ToolCallEvent | ToolResultEvent | ErrorEvent | ClarificationEvent
+StreamEvent = (
+    TokenEvent
+    | ThinkingEvent
+    | NodeEvent
+    | ToolCallEvent
+    | ToolResultEvent
+    | ErrorEvent
+    | ClarificationEvent
+    | UsageEvent
+)
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +233,7 @@ def _patch_deer_flow_print() -> None:
         return
     _orig_print = builtins.print
 
-    def _filtered_print(*args: object, **kwargs: object) -> None:
+    def _filtered_print(*args: object, **kwargs: Any) -> None:
         text = " ".join(str(a) for a in args)
         if any(text.startswith(p) for p in _DEER_FLOW_SUPPRESS_PREFIXES):
             logger.trace(f"[DeerFlow] {text}")
@@ -518,7 +527,7 @@ class EmbeddedDeerFlowClient:
         subagent_enabled: bool | None = None,
         plan_mode: bool | None = None,
         recursion_limit: int | None = None,
-    ) -> AsyncIterator[TokenEvent | NodeEvent | ToolCallEvent | ToolResultEvent | ErrorEvent]:
+    ) -> AsyncIterator[StreamEvent]:
         """Stream a single conversation turn, yielding typed events.
 
         Bridges the synchronous ``DeerFlowClient.stream()`` generator to an
@@ -651,7 +660,7 @@ class EmbeddedDeerFlowClient:
 
 
 # Cached reference to DeerFlow's StreamEvent class (populated on first use).
-_DFStreamEvent: type | None = None
+_DFStreamEvent: type[Any] | None = None
 
 
 def _translate_event(ev: Any) -> list[StreamEvent]:
@@ -675,7 +684,8 @@ def _translate_event(ev: Any) -> list[StreamEvent]:
 
         _DFStreamEvent = _cls
 
-    if not isinstance(ev, _DFStreamEvent):
+    df_cls = _DFStreamEvent
+    if df_cls is None or not isinstance(ev, df_cls):
         return []
 
     if ev.type == "messages-tuple":

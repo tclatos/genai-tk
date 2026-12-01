@@ -9,7 +9,7 @@ LangGraph graphs under the hood.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from loguru import logger
 
@@ -31,6 +31,9 @@ from genai_tk.core.messages import (
     extract_text_content,
 )
 from genai_tk.extra.monitoring.tracing import apply_harness_trace_metadata, get_monitoring_callbacks, setup_monitoring
+
+if TYPE_CHECKING:
+    from genai_tk.agents.langchain.config import AgentProfileConfig
 
 # Chain-node names that are internal plumbing of the compiled graph rather than
 # meaningful agent phases. These are emitted by ``astream_events`` as
@@ -113,8 +116,10 @@ class LangChainHarness(BaseHarness):
                     environment=os.environ.get("GENAI_TK_ENV"),
                 )
             )
+            # This is the langchain harness — the profile is always the
+            # langchain variant at runtime, despite the union parameter type.
             self._agent = await create_langchain_agent(
-                self._profile,
+                cast("AgentProfileConfig", self._profile),
                 llm_override=self._llm_override,
                 force_memory_checkpointer=self._force_memory_checkpointer,
                 extra_tools=self._extra_tools or None,
@@ -273,7 +278,7 @@ def _translate_langchain_event(
         ]
 
     if event_type == "on_chat_model_end":
-        events: list[StreamEvent] = []
+        events = []
         output = data.get("output")
         if output is not None:
             parts = extract_ai_message_parts(output)

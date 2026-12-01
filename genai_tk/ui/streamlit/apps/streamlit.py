@@ -24,7 +24,7 @@ from loguru import logger
 
 from genai_tk.config_mgmt.config_mngr import global_config
 from genai_tk.ui.config.webapp import WebappConfig
-from genai_tk.utils.basic_auth import authenticate, load_auth_config
+from genai_tk.utils.basic_auth import AuthConfig, authenticate, load_auth_config
 from genai_tk.utils.logger_factory import setup_logging
 
 load_dotenv()
@@ -51,6 +51,7 @@ st.set_page_config(
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
+auth_config: AuthConfig | None
 try:
     auth_config = load_auth_config()
 except Exception:
@@ -128,7 +129,7 @@ if _nav_config and _pages_dir_str:
         except Exception:
             return file_name
 
-    pages: dict[str, list] = {}
+    pages = {}
     for section_name, page_files in _nav_config.items():
         section_pages = []
         for page_entry in page_files:

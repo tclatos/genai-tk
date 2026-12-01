@@ -385,7 +385,11 @@ class LinkMLProcessor(Generic[T]):
             for key, raw_val in template_vars.items():
                 formatted_val = _format_template_value(raw_val)
                 pattern = re.compile(r"\{\{\s*" + re.escape(key) + r"\s*\}\}")
-                rendered = pattern.sub(lambda _m, v=formatted_val: v, rendered)
+
+                def _substitute(_match: re.Match[str], _value: str = formatted_val) -> str:
+                    return _value
+
+                rendered = pattern.sub(_substitute, rendered)
                 single_brace = f"{{{key}}}"
                 if single_brace in rendered:
                     rendered = rendered.replace(single_brace, formatted_val)
@@ -440,7 +444,11 @@ class LinkMLProcessor(Generic[T]):
 
         cache_key = self._build_cache_key(document_id, template_vars)
         if self.kvstore_id and not self.force:
-            cached = await PydanticStore(kvstore_id=self.kvstore_id, model=self.model_cls).load_object(cache_key)
+            # NOTE: the pydantic-mypy plugin discards the generic parameter,
+            # so ``load_object`` is seen as returning ``None``.
+            cached: T | None = await PydanticStore(
+                kvstore_id=self.kvstore_id, model=self.model_cls
+            ).load_object(cache_key)  # type: ignore[func-returns-value]
             if cached is not None:
                 logger.debug("Loaded cached extraction for '{}'", cache_key)
                 return cached

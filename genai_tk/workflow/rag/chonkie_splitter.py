@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 import warnings
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 from chonkie import BaseChunker, MarkdownChef, RecursiveChunker, TableChunker
 from langchain_core.documents import Document
@@ -102,7 +102,7 @@ def split_markdown_table(
     if not table_text or not table_text.strip():
         return []
     tokenizer = _get_tiktoken_encoding(encoding_name)
-    chunker = TableChunker(tokenizer=tokenizer, chunk_size=max_tokens)
+    chunker = TableChunker(tokenizer=cast("Any", tokenizer), chunk_size=max_tokens)
     chunks = chunker.chunk(table_text)
     chunk_texts = [c.text for c in chunks if c.text and c.text.strip()]
     header_row = _find_html_header_row(table_text)
@@ -181,18 +181,18 @@ class ChonkieTextSplitter(TextSplitter):
             raise ValueError("Cannot specify both 'chunker' and 'chunker_type'")
 
         tokenizer = _get_tiktoken_encoding(encoding_name)
-        self.table_chunker = TableChunker(tokenizer=tokenizer, chunk_size=max_tokens)
+        self.table_chunker = TableChunker(tokenizer=cast("Any", tokenizer), chunk_size=max_tokens)
 
         if chunker is not None:
-            self.chunker = chunker
+            self.chunker: Any = chunker
         elif chunker_type == "markdown":
-            self.chunker = MarkdownChef(tokenizer=tokenizer)
+            self.chunker = MarkdownChef(tokenizer=cast("Any", tokenizer))
             # Markdown uses forward-merge by default
             self.merge_small_chunks = True
         elif chunker_type == "recursive":
             self.chunker = RecursiveChunker(
                 chunk_size=max_tokens,
-                tokenizer=tokenizer,
+                tokenizer=cast("Any", tokenizer),
             )
         else:
             raise ValueError(
@@ -272,7 +272,9 @@ class ChonkieTextSplitter(TextSplitter):
         for tc in table_chunks:
             if header_row is not None and tc.text:
                 tc.text = _ensure_html_header_row(tc.text, header_row)
-            tc.chunk_type = "table"
+            # Chonkie's Chunk model accepts extra attributes; ``chunk_type`` is
+            # read back via getattr() in _infer_chunk_type.
+            tc.chunk_type = "table"  # type: ignore[attr-defined]
         return table_chunks
 
     def _split_out_html_tables(self, elem: Any, elem_text: str) -> list[Any] | None:
@@ -409,7 +411,7 @@ class ChonkieTextSplitter(TextSplitter):
                 continue
 
             # We have a substantial chunk
-            if small_chunk_buffer is not None:
+            if small_chunk_buffer is not None and small_chunk_buffer_text is not None:
                 # Prepend accumulated small chunks to this chunk
                 chunk_text = small_chunk_buffer_text + "\n\n" + chunk_text
                 # Update the text attribute if it exists

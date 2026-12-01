@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict
 try:
     import bcrypt
 except ModuleNotFoundError:
-    bcrypt = None
+    bcrypt = None  # type: ignore[assignment]
 
 from genai_tk.config_mgmt.config_mngr import global_config
 

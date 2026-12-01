@@ -13,13 +13,13 @@ import difflib
 import inspect
 import math
 import warnings
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from functools import wraps
 from importlib import import_module
 from importlib.util import find_spec
-from types import BuiltinFunctionType, FunctionType, ModuleType
+from types import BuiltinFunctionType, FunctionType, ModuleType, TracebackType
 from typing import Any
 
 from langchain_core.tools import BaseTool
@@ -628,7 +628,7 @@ def evaluate_class_def(
             metaclass = base_metaclass
             break
 
-    class_dict: dict[str, Any] = {}
+    class_dict: MutableMapping[str, Any] = {}
     if hasattr(metaclass, "__prepare__"):
         class_dict = metaclass.__prepare__(class_name, tuple(bases))
 
@@ -655,7 +655,7 @@ def evaluate_class_def(
         else:
             raise InterpreterError(f"Unsupported statement in class body: {stmt.__class__.__name__}")
 
-    new_class = metaclass(class_name, tuple(bases), class_dict)
+    new_class = metaclass(class_name, tuple(bases), dict(class_dict))
     state[class_name] = new_class
     return new_class
 
@@ -1259,7 +1259,11 @@ def evaluate_with(
         for stmt in with_node.body:
             evaluate_ast(stmt, state, static_tools, custom_tools, authorized_imports)
     except Exception as e:
-        exc_info = (type(e), e, e.__traceback__)
+        exc_info: tuple[type[BaseException] | None, BaseException | None, TracebackType | None] = (
+            type(e),
+            e,
+            e.__traceback__,
+        )
         for context in reversed(contexts):
             try:
                 if context.__exit__(*exc_info):

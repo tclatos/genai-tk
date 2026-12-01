@@ -261,9 +261,9 @@ def markdownize_flow(
                 _write_markdown(out_abs, file_info.path, text)
                 results.append((str(file_info.path), str(rel_out)))
         else:
-            for batch in _chunked(pdf_items, batch_size):
+            for pdf_batch in _chunked(pdf_items, batch_size):
                 futures = []
-                for fi, pdf in batch:
+                for fi, pdf in pdf_batch:
                     rel_out, out_abs = _output_paths(fi.path, fi.root, output_upath)
                     futures.append(
                         _convert_file_task.submit(str(fi.path), pdf, pdf_converter_name, str(out_abs), str(rel_out))

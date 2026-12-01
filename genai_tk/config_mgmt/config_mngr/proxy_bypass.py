@@ -10,6 +10,7 @@ rather than shadowed.
 from __future__ import annotations
 
 import os
+from collections.abc import MutableMapping
 
 from loguru import logger
 from omegaconf import DictConfig, OmegaConf
@@ -23,7 +24,7 @@ PROXY_ENV_VARS: tuple[str, ...] = (
 )
 
 
-def purge_proxy_env(env: dict[str, str] | None = None) -> list[str]:
+def purge_proxy_env(env: MutableMapping[str, str] | None = None) -> list[str]:
     """Remove ambient proxy environment variables from target mapping.
 
     Args:
@@ -41,7 +42,7 @@ def purge_proxy_env(env: dict[str, str] | None = None) -> list[str]:
     return removed
 
 
-def apply_proxy_bypass(config: DictConfig, env: dict[str, str] | None = None) -> None:
+def apply_proxy_bypass(config: DictConfig, env: MutableMapping[str, str] | None = None) -> None:
     """Merge the YAML-configured proxy bypass hosts into ``NO_PROXY``/``no_proxy``.
 
     If ``net.disable_proxy`` is True in the configuration, all ambient proxy

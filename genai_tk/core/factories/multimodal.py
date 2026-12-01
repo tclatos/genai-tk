@@ -11,7 +11,7 @@ import base64
 import mimetypes
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, TypeAlias
+from typing import TYPE_CHECKING, Any, Literal, TypeAlias, cast
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from loguru import logger
@@ -678,7 +678,7 @@ def create_multimodal_message(
     upscale_images: bool = True,
 ) -> HumanMessage:
     """Create a multimodal HumanMessage with text and optional files and images."""
-    content: list[dict[str, object]] = [{"type": "text", "text": prompt}]
+    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
 
     for f in files or []:
         content.append(format_file_content_block(f, provider=provider, chat_model=chat_model))
@@ -686,4 +686,4 @@ def create_multimodal_message(
     for img in images or []:
         content.append(format_image_content_block(img, upscale=upscale_images))
 
-    return HumanMessage(content=content)
+    return HumanMessage(content=cast("Any", content))

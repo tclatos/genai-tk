@@ -14,7 +14,7 @@ The commands are registered with a Typer CLI application and provide:
 """
 
 import sys
-from typing import Annotated, Optional
+from typing import Annotated, Optional, cast
 
 import typer
 from typer import Option
@@ -39,7 +39,7 @@ class CoreCommands(CliTopCommand):
             input: Annotated[
                 str | None, typer.Option("--input", "-i", help="Input text or '-' to read from stdin")
             ] = None,
-            cache: Annotated[CacheMethod, typer.Option(help="Cache strategy")] = "memory",
+            cache: Annotated[CacheMethod, typer.Option(help="Cache strategy")] = CacheMethod.MEMORY,
             temperature: Annotated[
                 float, Option("--temperature", "--temp", min=0.0, max=1.0, help="Model temperature (0-1)")
             ] = 0.0,
@@ -156,18 +156,22 @@ class CoreCommands(CliTopCommand):
                         result = llm_model.invoke(input)
                         pprint(result)
                 else:
+                    from langchain_core.runnables import RunnableConfig
+
                     from genai_tk.extra.monitoring.tracing import get_monitoring_callbacks
 
                     callbacks = get_monitoring_callbacks()
                     chain = llm_model | StrOutputParser()
-                    invoke_cfg = {"callbacks": callbacks} if callbacks else {}
+                    invoke_cfg: RunnableConfig = cast(
+                        "RunnableConfig", {"callbacks": callbacks} if callbacks else {}
+                    )
                     if stream:
                         for s in chain.stream(input, config=invoke_cfg):
                             print(s, end="", flush=True)
                         print("\n")
                     else:
-                        result = chain.invoke(input, config=invoke_cfg)
-                        pprint(result)
+                        parsed = chain.invoke(input, config=invoke_cfg)
+                        pprint(parsed)
             except Exception as e:
                 from rich.console import Console
                 from rich.panel import Panel
@@ -459,7 +463,9 @@ class CoreCommands(CliTopCommand):
                     return
 
             # Try to parse state as JSON if applicable
-            parsed_state: DecisionState = state_text
+            # NOTE: state_text can still be None here (interactive tty without --demo);
+            # the decision model validation reports that path.
+            parsed_state: DecisionState = state_text  # type: ignore[assignment]
             if state_text and state_text.startswith(("{", "[")):
                 try:
                     parsed_state = json.loads(state_text)

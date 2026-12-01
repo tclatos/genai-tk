@@ -9,7 +9,7 @@ is used as the collection (namespace) within the store.
 from __future__ import annotations
 
 import json
-from typing import TypeVar
+from typing import Generic, TypeVar
 
 from key_value.aio.adapters.base_model import BaseModelAdapter
 from loguru import logger
@@ -21,7 +21,7 @@ from genai_tk.utils.hashing import buffer_digest
 T = TypeVar("T", bound=BaseModel)
 
 
-class PydanticStore(BaseModel):
+class PydanticStore(BaseModel, Generic[T]):
     """Async store for persisting and retrieving Pydantic objects.
 
     Args:
@@ -30,7 +30,7 @@ class PydanticStore(BaseModel):
     """
 
     kvstore_id: str
-    model: type[BaseModel]
+    model: type[T]
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -70,7 +70,7 @@ class PydanticStore(BaseModel):
         result = await adapter.get(key=str_key)
         if result is not None:
             logger.debug("read '{}/{}' from kv_store '{}'", self.model.__name__, str_key, self.kvstore_id)
-        return result  # type: ignore[return-value]
+        return result
 
 
 def _make_key(key: str | dict) -> str:

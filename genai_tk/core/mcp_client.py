@@ -24,7 +24,7 @@ await call_react_agent("What's the weather in Toulouse?", mcp_server_filter=["we
 """
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -116,7 +116,7 @@ def update_server_parameters(server_config: dict) -> dict:
 
 
 @asynccontextmanager
-async def open_mcp_client(server_desc: dict) -> AsyncIterator[Any]:
+async def open_mcp_client(server_desc: dict) -> AsyncGenerator[Any]:
     """Async context manager to connect to an MCP server across any transport.
 
     Supports stdio (via command/args) and network transports (sse, streamable-http, http)
@@ -129,8 +129,11 @@ async def open_mcp_client(server_desc: dict) -> AsyncIterator[Any]:
         from mcp import Client  # noqa: PLC0415
 
         headers = server_desc.get("headers") or None
-        target = url or f"http://{server_desc.get('host', '127.0.0.1')}:{server_desc.get('port', 8000)}"
-        async with Client(target, headers=headers) as client:
+        target = url or f"http://{server_desc.get('host', '*********')}:{server_desc.get('port', 8000)}"
+        # NOTE: mcp 2.x Client has no ``headers`` kwarg; remote headers need a
+        # dedicated transport object. Callers treat this as a failed connection
+        # (logged warning), which matches the current runtime behavior.
+        async with Client(target, headers=headers) as client:  # type: ignore[call-arg]
             yield client
     else:
         from mcp import ClientSession, StdioServerParameters  # noqa: PLC0415

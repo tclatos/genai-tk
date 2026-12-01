@@ -434,13 +434,13 @@ def write_deer_flow_config(
     skills_container_path = OmegaConf.select(config, "deerflow.skills.container_path", default="/mnt/skills")
     trace_loading = OmegaConf.select(config, "deerflow.skills.trace_loading", default=True)
 
-    skills_path = Path(skills_path_str).expanduser().resolve()
+    skills_dir = Path(skills_path_str).expanduser().resolve()
 
     if trace_loading:
-        logger.debug(f"Deer-flow skills path: {skills_path}")
-        if skills_path.exists():
+        logger.debug(f"Deer-flow skills path: {skills_dir}")
+        if skills_dir.exists():
             for category in ("public", "custom"):
-                cat_dir = skills_path / category
+                cat_dir = skills_dir / category
                 if cat_dir.exists():
                     names = [d.name for d in cat_dir.iterdir() if d.is_dir()]
                     label = "public" if category == "public" else "custom"
@@ -448,11 +448,11 @@ def write_deer_flow_config(
                     suffix = "..." if len(names) > 5 else ""
                     logger.debug(f"Available {label} skills: {preview}{suffix}")
         else:
-            msg = f"Skills directory not found: {skills_path}"
+            msg = f"Skills directory not found: {skills_dir}"
             logger.debug(msg)
             warnings.missing_skill_directories.append(msg)
 
-    _check_external_symlinks(skills_path, sandbox, warnings=warnings)
+    _check_external_symlinks(skills_dir, sandbox, warnings=warnings)
 
     pfx = _deer_flow_module_prefix()
 
@@ -541,7 +541,7 @@ def write_deer_flow_config(
         ],
         "sandbox": sandbox_cfg,
         "skills": {
-            "path": str(skills_path),
+            "path": str(skills_dir),
             "container_path": skills_container_path,
         },
     }

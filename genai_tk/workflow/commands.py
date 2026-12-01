@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import typer
 from rich.console import Console
@@ -260,4 +260,6 @@ class WorkflowCommands(CliTopCommand):
                     border_style="cyan",
                 )
             )
-            flow_fn.serve(name=deploy_name, **serve_kwargs)
+            # The resolved callable is a Prefect ``@flow``-decorated function,
+            # which exposes ``serve``; the import resolver only knows it as Callable.
+            cast("Any", flow_fn).serve(name=deploy_name, **serve_kwargs)

@@ -20,7 +20,13 @@ from __future__ import annotations
 import ast
 import importlib
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable, Protocol
+
+
+class _DebugLogger(Protocol):
+    """Minimal duck-type for the optional logger of ``instantiate_from_qualified_names``."""
+
+    def debug(self, message: object, *args: Any, **kwargs: Any) -> None: ...
 
 
 class ImportResolver:
@@ -64,7 +70,7 @@ class ImportResolver:
         return object_name
 
     @staticmethod
-    def import_from_qualified(qualified_name: str) -> Callable:
+    def import_from_qualified(qualified_name: str) -> Any:
         """Dynamically import and return a function, class, or object by its qualified name.
 
         The name can be:
@@ -176,7 +182,7 @@ class ImportResolver:
     @staticmethod
     def instantiate_from_qualified_names(
         qualified_names: list[str],
-        logger: object | None = None,
+        logger: _DebugLogger | None = None,
     ) -> list[object]:
         """Import and instantiate classes from a list of qualified names.
 

@@ -25,7 +25,7 @@ Quickstart:
 # CLI startup only needs lightweight modules; heavy deer-flow deps (profile,
 # config_bridge, embedded_client) are lazy-loaded below via __getattr__.
 
-_loaded_modules = {}
+_loaded_modules: dict[str, object] = {}
 
 
 def __getattr__(name: str):

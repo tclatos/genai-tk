@@ -35,8 +35,14 @@ quality:
     @echo "Checking {{ pkg_name }} (excluding .venv and wip)..."
     uv run ruff check --exclude .venv --exclude {{ pkg_name }}/wip .
 
-[doc('Run fmt + lint + test sequentially')]
-check: fmt lint test
+# ─── Type Checking ──────────────────────────────────────────────────────────
+
+[doc('Type check with ty (astral) — pass args to scope, e.g: just ty src/ or just ty -- polluted.py')]
+ty *args:
+    uv run ty check {{ args }}
+
+[doc('Run fmt + lint + ty + test sequentially')]
+check: fmt lint ty test
 
 # ─── Testing ────────────────────────────────────────────────────────────────
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import os
 from pathlib import Path
-from typing import Annotated, Any, TypeVar
+from typing import Annotated, Any, TypeVar, cast
 
 from dotenv import load_dotenv
 from loguru import logger
@@ -135,7 +135,7 @@ class OmegaConfig(BaseModel):
         # Apply the proxy bypass (NO_PROXY) derived from the merged config
         apply_proxy_bypass(config)
 
-        instance = OmegaConfig(root=config, active_context=profile, provenance=provenance)  # type: ignore
+        instance = OmegaConfig(root=config, active_context=profile, provenance=provenance)
         instance._validate_config()
         return instance
 
@@ -278,9 +278,9 @@ class OmegaConfig(BaseModel):
         loading.process_env_variables(new_conf, parent_config=self.root)
 
         # Remove pseudo-keys
-        for key in [":merge", ":profile", ":env"]:
-            if key in new_conf:
-                del new_conf[key]
+        for pseudo_key in [":merge", ":profile", ":env"]:
+            if pseudo_key in new_conf:
+                del new_conf[pseudo_key]
 
         loading.check_provenance_conflicts(new_conf, self.root, self.provenance, source)
 
@@ -292,7 +292,7 @@ class OmegaConfig(BaseModel):
         merged = OmegaConf.merge(self.root, new_conf)
         if not isinstance(merged, DictConfig):
             raise ConfigTypeError("merge_yaml_result", expected_type="DictConfig", actual_type=type(merged))
-        self.root = merged  # type: ignore
+        self.root = merged
         return self
 
     def config_keys_info(self) -> dict[str, list[str]]:
@@ -436,7 +436,7 @@ class OmegaConfig(BaseModel):
 
         return result
 
-    def get_dict(self, key: str, expected_keys: list | None = None) -> dict[str, Any]:
+    def get_dict(self, key: str, expected_keys: list[str] | None = None) -> dict[str, Any]:
         """Get a dictionary configuration value.
 
         Args:
@@ -448,7 +448,7 @@ class OmegaConfig(BaseModel):
         value = self.get(key)
         if not isinstance(value, DictConfig):
             raise ConfigTypeError(key, expected_type=dict, actual_type=type(value), actual_value=value)
-        result = OmegaConf.to_container(value, resolve=True)
+        result = cast("dict[str, Any]", OmegaConf.to_container(value, resolve=True))
         if expected_keys is not None:
             missing_keys = [k for k in expected_keys if k not in result]
             if missing_keys:
@@ -538,6 +538,8 @@ class OmegaConfig(BaseModel):
         from genai_tk.config_mgmt.config_model import validate_config_models
 
         merged = OmegaConf.merge(self.root, self.selected) if self.selected else self.root
+        if not isinstance(merged, DictConfig):
+            raise ConfigTypeError("merged_config", expected_type="DictConfig", actual_type=type(merged))
         return validate_config_models(merged)
 
     def get_dir_path(self, key: str, create_if_not_exists: bool = False) -> Path:

@@ -5,7 +5,7 @@ from YAML configuration files. It handles type conversion, nested models,
 and field validation rules.
 """
 
-from typing import Any, Dict, List, Type, Union
+from typing import Any, Dict, List, Type, Union, cast
 
 import yaml
 from pydantic import BaseModel, Field, create_model
@@ -77,12 +77,12 @@ class PydanticModelFactory:
         if yaml_type.lower().startswith(("list[", "dict[")):
             if yaml_type.lower().startswith("list["):
                 inner_type = yaml_type[5:-1]
-                return List[self.yaml_type_to_python_type(inner_type)]
+                return List[self.yaml_type_to_python_type(inner_type)]  # type: ignore[misc]
             else:  # dict[
                 inner_types = yaml_type[5:-1].split(",")
                 key_type = self.yaml_type_to_python_type(inner_types[0].strip())
                 value_type = self.yaml_type_to_python_type(inner_types[1].strip())
-                return Dict[key_type, value_type]
+                return Dict[key_type, value_type]  # type: ignore[valid-type]
 
         return type_mapping.get(yaml_type, str)
 
@@ -168,8 +168,9 @@ class PydanticModelFactory:
         Raises:
             ValueError: If the class definition is invalid or cannot be processed.
         """
-        if class_name in self.created_classes and self.created_classes[class_name] is not None:
-            return self.created_classes[class_name]
+        existing = self.created_classes.get(class_name)
+        if existing is not None:
+            return existing
 
         # Handle case where class_def is a string (shouldn't happen with proper YAML)
         if isinstance(class_def, str):
@@ -186,7 +187,7 @@ class PydanticModelFactory:
                 f"Invalid fields definition for '{class_name}'. Expected dict, got {type(fields_def)}: {fields_def}"
             )
 
-        fields = {}
+        fields: dict[str, Any] = {}
         for field_name, field_def in fields_def.items():
             if isinstance(field_def, dict):
                 yaml_type = field_def.get("type", "str")
@@ -197,18 +198,19 @@ class PydanticModelFactory:
                     if inner_type in yaml_data:
                         if inner_type not in self.created_classes or self.created_classes[inner_type] is None:
                             self._create_class(inner_type, yaml_data[inner_type], yaml_data)
-                        field_type = List[self.created_classes[inner_type]]
+                        inner_cls = cast("Type[BaseModel]", self.created_classes[inner_type])
+                        field_type: Any = List[inner_cls]  # type: ignore[valid-type]
                     else:
                         field_type = self.yaml_type_to_python_type(yaml_type)
                 elif yaml_type in yaml_data:
                     nested_class_name = yaml_type
                     if nested_class_name not in self.created_classes or self.created_classes[nested_class_name] is None:
                         self._create_class(nested_class_name, yaml_data[nested_class_name], yaml_data)
-                    field_type = self.created_classes[nested_class_name]
+                    field_type = cast("Type[BaseModel]", self.created_classes[nested_class_name])
                 else:
                     field_type = self.yaml_type_to_python_type(yaml_type)
 
-                field_info = {}
+                field_info: dict[str, Any] = {}
                 if "description" in field_def:
                     field_info["description"] = field_def["description"]
 

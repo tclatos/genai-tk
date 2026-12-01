@@ -369,6 +369,8 @@ def discover_workflows(include_builtins: bool = True) -> dict[str, type[Workflow
     try:
         cfg = global_config()
         merged = OmegaConf.merge(cfg.root, cfg.selected) if cfg.selected else cfg.root
+        if not isinstance(merged, DictConfig):
+            return found
         for key in merged.keys():
             key_str = str(key)
             if key_str.startswith(":"):

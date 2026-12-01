@@ -178,6 +178,6 @@ def create_rag_tool_from_config(config: dict[str, Any], llm: BaseChatModel | str
     if isinstance(llm, str):
         from genai_tk.core.factories.llm_factory import get_llm
 
-        llm = get_llm(llm if llm != "default" else None)
+        llm = get_llm() if llm == "default" else get_llm(llm)
 
     return RAGToolFactory(llm).create_tool(RAGToolConfig(**config))

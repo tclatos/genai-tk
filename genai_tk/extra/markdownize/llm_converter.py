@@ -110,7 +110,7 @@ class LLMConverter(DocumentConverter):
 
         results: dict[str, str] = {}
         for path, outcome in zip(paths, outcomes, strict=False):
-            if isinstance(outcome, Exception):
+            if isinstance(outcome, BaseException):
                 logger.error(f"Batch LLM conversion failed for {path.name}: {outcome}")
                 raise outcome
             key, val = outcome

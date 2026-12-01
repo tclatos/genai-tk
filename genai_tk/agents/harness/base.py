@@ -45,7 +45,7 @@ class BaseHarness(ABC):
     default_thread_id: str = "default"
 
     @abstractmethod
-    def astream(
+    async def astream(
         self,
         message: str,
         *,

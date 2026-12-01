@@ -259,6 +259,8 @@ def get_monitoring_callbacks() -> list:
         except Exception as exc:
             logger.debug(f"Monitoring setup skipped: {exc}")
             return []
+        if _monitoring_context is None:
+            return []
     return list(_monitoring_context.langchain_callbacks)
 
 
