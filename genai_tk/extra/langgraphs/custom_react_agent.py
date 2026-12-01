@@ -56,22 +56,22 @@ def create_custom_react_agent(
         # Let type inference handle messages_list - add_messages has flexible input/output types
         messages_list: Any = [messages] if isinstance(messages, str) else messages
         if previous is not None:
-            messages_list = add_messages(previous, messages_list)  # type: ignore[arg-type]
+            messages_list = add_messages(previous, messages_list)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
-        llm_response = call_model(messages_list).result()  # type: ignore[arg-type]
+        llm_response = call_model(messages_list).result()  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
         while True:
-            if not llm_response.tool_calls:  # type: ignore[union-attr]
+            if not llm_response.tool_calls:  # type: ignore[union-attr]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
                 break
 
             # Execute tools
-            tool_result_futures = [call_tool(tool_call) for tool_call in llm_response.tool_calls]  # type: ignore[union-attr]
+            tool_result_futures = [call_tool(tool_call) for tool_call in llm_response.tool_calls]  # type: ignore[union-attr]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
             tool_results = [fut.result() for fut in tool_result_futures]
 
             # Append to message list
             messages_list = add_messages(messages_list, [llm_response, *tool_results])  # type: ignore[arg-type]
 
             # Call model again
-            llm_response = call_model(messages_list).result()  # type: ignore[arg-type]
+            llm_response = call_model(messages_list).result()  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
         # Generate final response
         messages_list = add_messages(messages_list, llm_response)  # type: ignore[arg-type]

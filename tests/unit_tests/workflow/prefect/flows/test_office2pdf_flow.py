@@ -204,7 +204,7 @@ def test_convert_with_libreoffice_timeout_raises(tmp_path: Path, monkeypatch: py
     out_dir = tmp_path / "out"
 
     def _run(cmd, capture_output=False, text=False, timeout=None):  # noqa: ANN001
-        raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout)
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout)  # ty: ignore[invalid-argument-type]
 
     monkeypatch.setattr(office2pdf_module.subprocess, "run", _run)
     with pytest.raises(RuntimeError, match="timed out"):

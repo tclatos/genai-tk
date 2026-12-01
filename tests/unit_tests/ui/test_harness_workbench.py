@@ -35,7 +35,7 @@ class _FakeHarness(BaseHarness):
     def __init__(self, events: list[StreamEvent]) -> None:
         self._events = events
 
-    async def astream(self, message: str, *, thread_id: str | None = None) -> AsyncIterator[StreamEvent]:
+    async def astream(self, message: str, *, thread_id: str | None = None) -> AsyncIterator[StreamEvent]:  # ty: ignore[incompatible-method-override]
         for event in self._events:
             yield event
 

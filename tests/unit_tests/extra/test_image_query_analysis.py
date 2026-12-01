@@ -1,9 +1,16 @@
+from typing import Any, cast
 from unittest.mock import Mock
 
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from genai_tk.extra.image_analysis import image_query_message
+
+
+def _block(value: Any) -> dict[str, Any]:
+    """Return a message-content element typed as a block dict (helpers build dicts)."""
+    return cast("dict[str, Any]", value)
+
 
 
 def test_image_query_message_local_image(tmp_path):
@@ -24,10 +31,10 @@ def test_image_query_message_local_image(tmp_path):
     human_message_content = messages[1].content
     assert isinstance(human_message_content, list)
     assert len(human_message_content) == 2  # query + image
-    assert human_message_content[0]["type"] == "text"
-    assert human_message_content[0]["text"] == "What's in this image?"
-    assert human_message_content[1]["type"] == "image_url"
-    assert human_message_content[1]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert _block(human_message_content[0])["type"] == "text"
+    assert _block(human_message_content[0])["text"] == "What's in this image?"
+    assert _block(human_message_content[1])["type"] == "image_url"
+    assert _block(human_message_content[1])["image_url"]["url"].startswith("data:image/png;base64,")
 
 
 def test_image_query_message_remote_image():
@@ -43,10 +50,10 @@ def test_image_query_message_remote_image():
     human_message_content = messages[1].content
     assert isinstance(human_message_content, list)
     assert len(human_message_content) == 2  # query + image
-    assert human_message_content[0]["type"] == "text"
-    assert human_message_content[0]["text"] == "Describe this remote image"
-    assert human_message_content[1]["type"] == "image_url"
-    assert human_message_content[1]["image_url"]["url"] == "https://example.com/image.jpg"
+    assert _block(human_message_content[0])["type"] == "text"
+    assert _block(human_message_content[0])["text"] == "Describe this remote image"
+    assert _block(human_message_content[1])["type"] == "image_url"
+    assert _block(human_message_content[1])["image_url"]["url"] == "https://example.com/image.jpg"
 
 
 def test_image_query_message_invalid_parameter():
@@ -69,8 +76,8 @@ def test_image_query_message_with_output_parser():
 
     human_message_content = messages[1].content
     assert len(human_message_content) == 3  # query + parser instructions + image
-    assert human_message_content[1]["type"] == "text"
-    assert human_message_content[1]["text"] == "Format: JSON"
+    assert _block(human_message_content[1])["type"] == "text"
+    assert _block(human_message_content[1])["text"] == "Format: JSON"
 
 
 def test_image_query_message_nova_api():

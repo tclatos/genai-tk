@@ -228,7 +228,7 @@ def load_named_yaml_config(
     """
     from genai_tk.config_mgmt.config_model import MODEL_META_KEYS, strip_model_meta
 
-    entries: dict[str, Any] = load_yaml_configs(config_path, top_level_key)  # type: ignore[assignment]
+    entries: dict[str, Any] = load_yaml_configs(config_path, top_level_key)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]  # paired: mypy ignores this line too
     available = [k for k in entries if k not in MODEL_META_KEYS] if isinstance(entries, dict) else []
     if not isinstance(entries, dict) or name in MODEL_META_KEYS or name not in entries:
         raise KeyError(f"'{name}' not found under '{top_level_key}' in '{config_path}'. Available: {available}")

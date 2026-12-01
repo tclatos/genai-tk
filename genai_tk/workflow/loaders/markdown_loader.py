@@ -58,7 +58,7 @@ class MarkdownLoader(BaseLoader, BaseModel):  # type: ignore[no-redef]
             processed_content = chef.process(content)
             # NOTE: passes the parsed MarkdownDocument; TableChunker.chunk() expects a
             # str, so this currently fails and falls back to the single-document path.
-            chunks = table_chunker.chunk(processed_content)  # type: ignore[arg-type]
+            chunks = table_chunker.chunk(processed_content)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
             # Convert to LangChain Documents
             documents = []

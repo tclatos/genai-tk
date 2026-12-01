@@ -117,8 +117,8 @@ def discover_skills(roots: list[Path], source: str = "custom", category: str = "
                     name=fm.get("name", skill_dir.name),
                     description=fm.get("description", ""),
                     path=skill_dir,
-                    source=skill_src,  # type: ignore[arg-type]
-                    category=skill_cat,  # type: ignore[arg-type]
+                    source=skill_src,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
+                    category=skill_cat,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
                     tags=fm.get("tags") or [],
                     version=str(fm.get("version", "")),
                     author=str(fm.get("author", "")),

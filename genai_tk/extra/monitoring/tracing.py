@@ -461,7 +461,7 @@ def _setup_otel(cfg: MonitoringConfig) -> None:
 def _instrument_langchain_otel() -> None:
     """Instrument LangChain via OpenInference OTEL instrumentor."""
     try:
-        from openinference.instrumentation.langchain import LangChainInstrumentor
+        from openinference.instrumentation.langchain import LangChainInstrumentor  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
         LangChainInstrumentor().instrument()
         logger.debug("LangChain OTEL auto-instrumentation active")

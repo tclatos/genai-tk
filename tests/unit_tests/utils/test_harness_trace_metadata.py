@@ -53,4 +53,4 @@ def test_apply_metadata_clears_session_id_when_absent(_clear_trace_env: None) ->
 def test_metadata_model_is_frozen() -> None:
     meta = HarnessTraceMetadata(harness="langchain", profile_name="x")
     with pytest.raises(ValidationError):
-        meta.harness = "deerflow"  # type: ignore[misc]
+        meta.harness = "deerflow"  # type: ignore[misc]  # ty: ignore[invalid-assignment]  # paired: mypy ignores this line too

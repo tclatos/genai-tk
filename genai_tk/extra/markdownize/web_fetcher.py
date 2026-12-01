@@ -42,7 +42,7 @@ class TavilyFetcher(WebPageFetcher):
         if not self.api_key:
             raise RuntimeError("TavilyFetcher requires an API key: set TAVILY_API_KEY or pass api_key=")
         client = TavilyClient(api_key=self.api_key)
-        response = client.extract([url], extract_depth=self.extract_depth)
+        response = client.extract([url], extract_depth=self.extract_depth)  # ty: ignore[invalid-argument-type]
         results = response.get("results", [])
         if not results:
             failed = response.get("failed_results") or []

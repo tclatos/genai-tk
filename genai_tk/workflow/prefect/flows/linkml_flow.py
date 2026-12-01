@@ -415,7 +415,7 @@ async def _process_single_input_task(
     }
     if template_vars:
         extract_kwargs["template_vars"] = template_vars
-    result = await processor.aextract(**extract_kwargs)  # type: ignore[arg-type]
+    result = await processor.aextract(**extract_kwargs)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
     model_name = type(result).__name__
 

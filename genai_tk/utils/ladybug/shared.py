@@ -26,7 +26,7 @@ def preload_ladybug_extensions(
     extensions: tuple[str, ...] | list[str] = ("vector", "fts"),
 ) -> None:
     """Install and load extensions on a Ladybug Database or Connection."""
-    import ladybug
+    import ladybug  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
     conn = db_or_conn if isinstance(db_or_conn, ladybug.Connection) else ladybug.Connection(db_or_conn)
     for ext in extensions:
@@ -81,7 +81,7 @@ def get_shared_database(
             use the engine default (~80% of system memory, which can squeeze
             the host process on long concurrent runs).
     """
-    import ladybug
+    import ladybug  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
     if buffer_pool_size is None:
         env_size = os.getenv("LADYBUG_BUFFER_POOL_SIZE", "").strip()

@@ -27,7 +27,7 @@ class PythonExecutorTool(BaseTool):
         "Captures print output and returns the final evaluated expression or statement result. "
         "Supports standard libraries and data science packages (e.g., numpy, pandas, scipy, math, json)."
     )
-    args_schema: type[PythonExecutorInput] = PythonExecutorInput
+    args_schema: type[PythonExecutorInput] = PythonExecutorInput  # ty: ignore[incompatible-mutable-override]
     executor: Any = Field(default_factory=LocalPythonExecutor)
     include_logs: bool = Field(
         default=True, description="Whether to include printed logs in the returned string output"

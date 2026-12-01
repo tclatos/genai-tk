@@ -274,7 +274,7 @@ class ChonkieTextSplitter(TextSplitter):
                 tc.text = _ensure_html_header_row(tc.text, header_row)
             # Chonkie's Chunk model accepts extra attributes; ``chunk_type`` is
             # read back via getattr() in _infer_chunk_type.
-            tc.chunk_type = "table"  # type: ignore[attr-defined]
+            tc.chunk_type = "table"  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
         return table_chunks
 
     def _split_out_html_tables(self, elem: Any, elem_text: str) -> list[Any] | None:

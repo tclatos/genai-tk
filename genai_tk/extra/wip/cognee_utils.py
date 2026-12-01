@@ -4,8 +4,8 @@
 import asyncio
 import os
 
-import cognee
-from cognee.api.v1.search import SearchType
+import cognee  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
+from cognee.api.v1.search import SearchType  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 from devtools import debug  # noqa: F401
 from dotenv import load_dotenv
 from loguru import logger
@@ -26,7 +26,7 @@ def set_cognee_config(llm_id: str | None = None, embeddings_id: str | None = "ad
 
     from genai_tk.core.factories.llm_factory import LlmFactory
 
-    llm_factory = LlmFactory(llm=llm_id)
+    llm_factory = LlmFactory(llm=llm_id)  # ty: ignore[invalid-argument-type]
     llm_info = llm_factory.info
     # lc_llm = llm_factory.get()
 
@@ -66,11 +66,11 @@ def set_cognee_config(llm_id: str | None = None, embeddings_id: str | None = "ad
 
 
 def print_config():
-    from cognee.infrastructure.databases.graph.config import get_graph_config
-    from cognee.infrastructure.databases.relational import get_relational_config
-    from cognee.infrastructure.databases.vector import get_vectordb_config
-    from cognee.infrastructure.databases.vector.embeddings.config import get_embedding_config
-    from cognee.infrastructure.llm.config import get_llm_config
+    from cognee.infrastructure.databases.graph.config import get_graph_config  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
+    from cognee.infrastructure.databases.relational import get_relational_config  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
+    from cognee.infrastructure.databases.vector import get_vectordb_config  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
+    from cognee.infrastructure.databases.vector.embeddings.config import get_embedding_config  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
+    from cognee.infrastructure.llm.config import get_llm_config  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
     from rich import print
 
     print(get_vectordb_config().to_dict())
@@ -110,7 +110,7 @@ def get_search_type_description(type: SearchType) -> str:
 
 
 if __name__ == "__main__":
-    from cognee.shared.logging_utils import ERROR, get_logger
+    from cognee.shared.logging_utils import ERROR, get_logger  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
     # Configure LLM
 

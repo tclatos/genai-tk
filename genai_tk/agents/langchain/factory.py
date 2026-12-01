@@ -132,10 +132,10 @@ async def create_langchain_agent(
             skill_dirs = _resolve_skill_dirs(profile.skill_directories)
             for d in skill_dirs:
                 container_path = f"/mnt/skills/{_Path(d).name}"
-                backend.add_volume(d, container_path, read_only=True)
+                backend.add_volume(d, container_path, read_only=True)  # ty: ignore[not-callable]
                 logger.info("Skill mount: {} → {} (read-only)", d, container_path)
         if backend is not None and hasattr(backend, "start"):
-            await backend.start()
+            await backend.start()  # ty: ignore[not-callable]
 
     # When an AioSandboxBackend starts it gets a dynamic per-container URL
     # (e.g. http://127.0.0.1:46628).  Browser tools are created *before* the
@@ -146,7 +146,7 @@ async def create_langchain_agent(
     if backend is not None:
         container_url: str = getattr(backend, "_base_url", "")
         if container_url:
-            from genai_tk.agents.tools.sandbox_browser.session import SandboxBrowserSession
+            from genai_tk.agents.tools.sandbox_browser.session import SandboxBrowserSession  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
             patched = 0
             for tool in all_tools:
@@ -357,7 +357,7 @@ async def _create_deep_agent(
 
     agent = create_deep_agent(**deep_kwargs)
     # Attach the backend so callers can stop it during cleanup
-    agent._backend = backend  # type: ignore[attr-defined]
+    agent._backend = backend  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     return agent
 
 

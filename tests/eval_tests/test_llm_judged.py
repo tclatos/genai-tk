@@ -86,7 +86,7 @@ def test_correct_arithmetic_answer_scores_high(judge_llm) -> None:
         outputs="17 multiplied by 3 equals 51.",
         reference_outputs="51",
     )
-    _assert_pass(result, "correctness — 17*3=51 (correct)")
+    _assert_pass(result, "correctness — 17*3=51 (correct)")  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.evals
@@ -105,7 +105,7 @@ def test_wrong_arithmetic_answer_scores_low(judge_llm) -> None:
         outputs="17 multiplied by 3 equals 60.",
         reference_outputs="51",
     )
-    _assert_fail(result, "correctness — 17*3=60 (wrong)")
+    _assert_fail(result, "correctness — 17*3=60 (wrong)")  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------
@@ -128,7 +128,7 @@ def test_concise_answer_scores_high(judge_llm) -> None:
         inputs="What is the capital of France?",
         outputs="The capital of France is Paris.",
     )
-    _assert_pass(result, "conciseness — direct answer")
+    _assert_pass(result, "conciseness — direct answer")  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.evals
@@ -156,7 +156,7 @@ def test_verbose_answer_scores_low_for_conciseness(judge_llm) -> None:
         inputs="What is the capital of France?",
         outputs=verbose,
     )
-    _assert_fail(result, "conciseness — verbose/padded answer")
+    _assert_fail(result, "conciseness — verbose/padded answer")  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------
@@ -202,8 +202,8 @@ def test_trajectory_accuracy_correct_tool_call(judge_llm) -> None:
     ]
 
     result = evaluator(outputs=good_trajectory, reference_outputs=reference_trajectory)
-    score = result.get("score")
-    reasoning = result.get("comment") or "(no reasoning returned)"
+    score = result.get("score")  # ty: ignore[missing-union-attribute]
+    reasoning = result.get("comment") or "(no reasoning returned)"  # ty: ignore[missing-union-attribute]
     assert score is not None and score >= 0.5, (
         f"[trajectory accuracy — correct tool call] Expected score >= 0.5 but got {score!r}.\n"
         f"Judge reasoning: {reasoning}\nFull result: {result}"
@@ -248,8 +248,8 @@ def test_trajectory_accuracy_wrong_tool_scores_low(judge_llm) -> None:
     ]
 
     result = evaluator(outputs=bad_trajectory, reference_outputs=reference_trajectory)
-    score = result.get("score")
-    reasoning = result.get("comment") or "(no reasoning returned)"
+    score = result.get("score")  # ty: ignore[missing-union-attribute]
+    reasoning = result.get("comment") or "(no reasoning returned)"  # ty: ignore[missing-union-attribute]
     assert score is not None and score < 0.8, (
         f"[trajectory accuracy — wrong tool] Expected score < 0.8 but got {score!r}.\n"
         f"Judge reasoning: {reasoning}\nFull result: {result}"
@@ -299,6 +299,6 @@ async def test_real_agent_calculator_output_correctness(judge_llm) -> None:
         reference_outputs="161",
     )
     _assert_pass(
-        result,
+        result,  # ty: ignore[invalid-argument-type]
         f"correctness — agent answer for 23*7=161 (agent said: {final_answer!r})",
     )

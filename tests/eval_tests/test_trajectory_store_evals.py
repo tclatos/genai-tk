@@ -124,7 +124,7 @@ async def test_captured_trajectory_passes_store_evals(tmp_path: Path) -> None:
         ]
         evaluator = create_trajectory_match_evaluator(trajectory_match_mode="superset", tool_args_match_mode="ignore")
         result = evaluator(outputs=msgs, reference_outputs=reference)
-        assert result["score"] is True, f"superset over captured trajectory failed: {result}"
+        assert result["score"] is True, f"superset over captured trajectory failed: {result}"  # ty: ignore[invalid-argument-type]
     finally:
         reset_nemo_relay()
         reset_monitoring()

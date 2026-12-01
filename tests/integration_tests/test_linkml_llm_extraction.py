@@ -159,7 +159,7 @@ classes:
 
     text = "Train 8412 halted at km 42 because the switch point blades at turnout 14B jammed due to ballast."
     res = processor.extract("inc_1", text)
-    assert res.code == "INC_C3"
+    assert res.code == "INC_C3"  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------
@@ -218,10 +218,10 @@ classes:
     processor = LinkMLProcessor(model_cls=FaultTicket, llm=LINKML_TEST_LLM, contract=contract)
 
     res1 = processor.extract("t1", "Ticket #901: OCL snapped between pole 12 and 13 causing total loss of traction.")
-    assert res1.fault_type == "CATENARY_WIRE"
+    assert res1.fault_type == "CATENARY_WIRE"  # ty: ignore[missing-attribute]
 
     res2 = processor.extract("t2", "Ticket #902: Engineers cannot log in due to an SSO outage on the portal.")
-    assert res2.fault_type == "AUTH_SERVICE"
+    assert res2.fault_type == "AUTH_SERVICE"  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +262,7 @@ classes:
     processor = LinkMLProcessor(model_cls=AuditFinding, llm=LINKML_TEST_LLM, contract=contract)
 
     res = processor.extract("a1", "Boiler-42 failed mandatory regulatory requirements during inspection.")
-    assert res.state == "non-compliant"
+    assert res.state == "non-compliant"  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------
@@ -318,8 +318,8 @@ classes:
 
     text = "Project Helios faces a 3-month schedule slip and a 15% cost overrun. No escalation level was specified."
     res = processor.extract("r1", text)
-    assert set(res.tags) == {"SCHEDULE", "BUDGET"}
-    assert res.escalation is None
+    assert set(res.tags) == {"SCHEDULE", "BUDGET"}  # ty: ignore[missing-attribute]
+    assert res.escalation is None  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +389,7 @@ classes:
 
     text = "Maintenance bulletin for municipal desalination plant reverse osmosis membrane modules."
     res = processor.extract("big1", text)
-    assert res.sector == "CAT_30"
+    assert res.sector == "CAT_30"  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------
@@ -444,8 +444,8 @@ classes:
     - Installation labor: 2 hours
     """
     res = processor.extract("po1", text)
-    assert res.order_ref == "ORD-88"
-    codes = {p.part_code: p.qty for p in res.parts}
+    assert res.order_ref == "ORD-88"  # ty: ignore[missing-attribute]
+    codes = {p.part_code: p.qty for p in res.parts}  # ty: ignore[missing-attribute]
     assert codes == {"AB-12": 4, "ZX-07": 2}
 
 
@@ -503,9 +503,9 @@ classes:
 
     text = "Workflow 'Deploy': Step 1 'Build' runs command 'make build'. Step 2 'Cooldown' waits 30 seconds."
     res = processor.extract("wf1", text)
-    assert res.title == "Deploy"
-    assert len(res.steps) == 2
-    step_types = {type(s).__name__ for s in res.steps}
+    assert res.title == "Deploy"  # ty: ignore[missing-attribute]
+    assert len(res.steps) == 2  # ty: ignore[missing-attribute]
+    step_types = {type(s).__name__ for s in res.steps}  # ty: ignore[missing-attribute]
     assert step_types == {"CommandStep", "WaitStep"}
 
 
@@ -549,7 +549,7 @@ classes:
 
     text = "Invoice INV-2048 dated March 15, 2026 for total 1499.95 EUR (confidence 95%)."
     res = processor.extract("inv1", text)
-    assert res.invoice_code == "INV-2048"
-    assert res.issue_date == date(2026, 3, 15)
-    assert res.total_amount == Decimal("1499.95")
-    assert res.confidence_pct == 95
+    assert res.invoice_code == "INV-2048"  # ty: ignore[missing-attribute]
+    assert res.issue_date == date(2026, 3, 15)  # ty: ignore[missing-attribute]
+    assert res.total_amount == Decimal("1499.95")  # ty: ignore[missing-attribute]
+    assert res.confidence_pct == 95  # ty: ignore[missing-attribute]

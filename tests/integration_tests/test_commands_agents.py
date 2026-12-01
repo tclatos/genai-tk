@@ -157,7 +157,7 @@ class TestRunOptions:
     def test_run_exposes_expected_flags(self, agents_app) -> None:
         """The run command must expose the unified cross-harness flags."""
         click_group = typer.main.get_command(agents_app)
-        run_cmd = click_group.commands["agents"].commands["run"]
+        run_cmd = click_group.commands["agents"].commands["run"]  # ty: ignore[missing-attribute]
         option_names = {opt for param in run_cmd.params for opt in param.opts}
         for flag in ("--chat", "--mode", "--sandbox", "--mcp", "--llm", "--json", "--raw", "--trace"):
             assert flag in option_names, f"run is missing flag {flag}"

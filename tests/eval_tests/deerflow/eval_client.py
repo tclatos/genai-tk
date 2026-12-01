@@ -67,7 +67,7 @@ class DeerFlowEvalClient:
                 raise RuntimeError(f"Could not resolve 'fast_model' for DeerFlowEvalClient: {err}")
             model_name = resolved
 
-        config_path, _ = setup_deer_flow_config(
+        config_path, _ = setup_deer_flow_config(  # ty: ignore[invalid-assignment]
             mcp_server_names=mcp_servers or [],
             sandbox="local",
             selected_llm=model_name,

@@ -64,7 +64,7 @@ class _AddSchema(BaseModel):
 class _AddTool(BaseTool):
     name: str = "add_numbers"
     description: str = "Return the sum of a and b."
-    args_schema: type[BaseModel] = _AddSchema
+    args_schema: type[BaseModel] = _AddSchema  # ty: ignore[incompatible-mutable-override]
 
     def _run(self, a: int, b: int = 0) -> int:
         return a + b

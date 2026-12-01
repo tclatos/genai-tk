@@ -290,7 +290,7 @@ class RagCommands(CliTopCommand):
             if text is None:
                 import click
 
-                stdin = click.get_text_stream("stdin")  # type: ignore[operator]
+                stdin = click.get_text_stream("stdin")  # type: ignore[operator]  # ty: ignore[not-callable]  # paired: mypy ignores this line too
                 text = stdin.read().strip() if not stdin.isatty() else None
             if not text:
                 console.print(create_error_panel("No Input", "Provide text via --text or stdin"))

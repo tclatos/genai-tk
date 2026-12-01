@@ -2,6 +2,7 @@
 
 import pytest
 from langchain_core.messages.human import HumanMessage
+from pydantic import SecretStr
 
 from genai_tk.core.factories.llm_factory import (
     LlmFactory,
@@ -340,7 +341,7 @@ def test_openai_compatible_injects_reasoning_payload() -> None:
 
     with patch("langchain_openai.ChatOpenAI", mock_chat_openai):
         provider_info = factory.info.get_provider_info()
-        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key="test-key")
+        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key=SecretStr("test-key"))
 
     call_kwargs = mock_chat_openai.call_args.kwargs
     assert "extra_body" in call_kwargs
@@ -371,7 +372,7 @@ def test_openai_compatible_edenai_injects_reasoning_effort() -> None:
 
     with patch("langchain_openai.ChatOpenAI", mock_chat_openai):
         provider_info = factory.info.get_provider_info()
-        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key="test-key")
+        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key=SecretStr("test-key"))
 
     call_kwargs = mock_chat_openai.call_args.kwargs
     assert call_kwargs["reasoning_effort"] == "none"
@@ -571,7 +572,7 @@ def test_openai_compatible_openrouter_injects_routing_sort() -> None:
 
     with patch("langchain_openai.ChatOpenAI", mock_chat_openai):
         provider_info = factory.info.get_provider_info()
-        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key="test-key")
+        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key=SecretStr("test-key"))
 
     call_kwargs = mock_chat_openai.call_args.kwargs
     assert "extra_body" in call_kwargs
@@ -603,7 +604,7 @@ def test_openai_compatible_openrouter_routing_precision() -> None:
 
     with patch("langchain_openai.ChatOpenAI", mock_chat_openai):
         provider_info = factory.info.get_provider_info()
-        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key="test-key")
+        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key=SecretStr("test-key"))
 
     call_kwargs = mock_chat_openai.call_args.kwargs
     assert call_kwargs["extra_body"]["provider"]["require_parameters"] is True
@@ -634,7 +635,7 @@ def test_openai_compatible_edenai_injects_routing_sort() -> None:
 
     with patch("langchain_openai.ChatOpenAI", mock_chat_openai):
         provider_info = factory.info.get_provider_info()
-        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key="test-key")
+        factory._create_openai_compatible_llm(provider_info, {"temperature": 0.1}, api_key=SecretStr("test-key"))
 
     call_kwargs = mock_chat_openai.call_args.kwargs
     assert "extra_body" in call_kwargs

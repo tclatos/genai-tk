@@ -66,7 +66,7 @@ class TestLoadSandboxConfig:
 
         raw_omega = OmegaConf.create({"default": "docker", "docker": {"aio": {"image": "omega-img"}}})
         with patch(_PATCH_TARGET) as mock_gc:
-            mock_gc.return_value = _mock_global_config(raw_omega)
+            mock_gc.return_value = _mock_global_config(raw_omega)  # ty: ignore[invalid-argument-type]
             cfg = load_sandbox_config()
         assert cfg.default == "docker"
         assert cfg.docker.aio.image == "omega-img"

@@ -364,7 +364,7 @@ class OmegaConfig(BaseModel):
         """Get a string configuration value."""
         value = self.get(key, default)
         if value is None:
-            return None  # type: ignore[return-value]
+            return None  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]  # paired: mypy ignores this line too
         if not isinstance(value, str):
             raise ConfigTypeError(key, expected_type=str, actual_type=type(value), actual_value=value)
         return value
@@ -376,7 +376,7 @@ class OmegaConfig(BaseModel):
         """
         value = self.get(key, default)
         if value is None:
-            return None  # type: ignore[return-value]
+            return None  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]  # paired: mypy ignores this line too
         if isinstance(value, str):
             value = value.lower().strip()
             if value in ("true", "1", "yes"):
@@ -412,7 +412,7 @@ class OmegaConfig(BaseModel):
         """
         value = self.get(key, default)
         if value is None:
-            return None  # type: ignore[return-value]
+            return None  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]  # paired: mypy ignores this line too
         if not (isinstance(value, ListConfig) or isinstance(value, list)):
             raise ConfigTypeError(key, expected_type=list, actual_type=type(value), actual_value=value)
 
@@ -483,7 +483,7 @@ class OmegaConfig(BaseModel):
         if isinstance(raw, (DictConfig, ListConfig)):
             raw = OmegaConf.to_container(raw, resolve=True)
         if isinstance(raw, dict):
-            raw = strip_model_meta(raw)
+            raw = strip_model_meta(raw)  # ty: ignore[invalid-argument-type]
         return model.model_validate(raw)
 
     def section_dict(self, key: str, model: type[M] | Any, *, inject_name: bool = True) -> dict[str, M]:
@@ -528,9 +528,9 @@ class OmegaConfig(BaseModel):
                 if inject_name and "name" not in v:
                     v = {**v, "name": k}
             if adapter is not None:
-                result[k] = adapter.validate_python(v)
+                result[k] = adapter.validate_python(v)  # ty: ignore[invalid-assignment]
             else:
-                result[k] = model.model_validate(v)
+                result[k] = model.model_validate(v)  # ty: ignore[invalid-assignment]
         return result
 
     def validate_models(self) -> dict[str, Any]:

@@ -97,7 +97,7 @@ def validate_and_normalize_sandbox(sandbox: str) -> DeerFlowSandbox:
     normalized = (sandbox or "").strip().lower() or "local"
     if normalized not in {"local", "docker"}:
         raise ValueError(f"Invalid sandbox value: '{sandbox}'. Expected 'local' or 'docker'.")
-    return cast("DeerFlowSandbox", normalized)
+    return cast("DeerFlowSandbox", normalized)  # ty: ignore[redundant-cast]
 
 
 def check_docker_available() -> bool:

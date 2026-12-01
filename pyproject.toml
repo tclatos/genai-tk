@@ -337,6 +337,13 @@ convention = "google"
 
 [tool.ty]
 # Type checker: run with `just ty` (or `uv run ty check`).
+[tool.ty.src]
+# Third-party sources under .venv are attribution noise; notebooks (root-level
+# demos and examples/notebooks) are demo material exercised separately by
+# `just test-notebooks`; tests/generated holds LinkML-generated code checked in
+# as a drift reference (annotating it would trip the drift check).
+exclude = [".venv", "notebooks", "examples/notebooks", "tests/generated"]
+
 [tool.ty.environment]
 python-version = "3.12"
 

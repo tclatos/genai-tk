@@ -10,7 +10,8 @@ import httpx
 try:
     from mcp.server.mcpserver import MCPServer
 except (ImportError, ModuleNotFoundError):
-    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]
+    # Resolved at runtime by genai_tk.protocols.mcp.compat's module aliasing shim.
+    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore
 
 # Initialize MCPServer server
 mcp = MCPServer("weather")

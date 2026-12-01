@@ -97,7 +97,7 @@ class TestFromYamlDict:
 
     def test_invalid_source_type_raises(self):
         with pytest.raises(TypeError, match="source must be"):
-            SampleConfig.from_yaml(42)  # type: ignore[arg-type]
+            SampleConfig.from_yaml(42)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
 
 # ---------------------------------------------------------------------------

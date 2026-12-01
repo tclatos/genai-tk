@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
     from genai_tk.core.factories.llm_factory import LlmFactory
-    from genai_tk.core.models.models_dev import ModelProfile
 
 try:
     from genai_tk.extra.structured.exceptions import StructuredOutputError
@@ -31,7 +30,7 @@ except ImportError:
         """Base exception for structured output errors."""
 
 
-class ModelCapabilityError(StructuredOutputError):
+class ModelCapabilityError(StructuredOutputError):  # ty: ignore[unsupported-base]
     """Selected model lacks required capability (e.g. PDF/vision/structured output)."""
 
     def __init__(self, model_id: str, required_capability: str, details: str = "") -> None:
@@ -183,7 +182,9 @@ def validate_llm_capabilities(
 
     Accepts an LLM identifier string, LlmInfo, or LlmFactory instance.
     """
-    profile: ModelProfile | None = None
+    # The models.dev profile shape is external metadata; attribute access is
+    # duck-typed and guarded, so ``profile`` is intentionally ``Any``.
+    profile: Any = None
     provider: str = ""
     model_id: str = str(target)
 
@@ -196,10 +197,11 @@ def validate_llm_capabilities(
         else:
             factory = target
 
-        if hasattr(factory, "info") and factory.info is not None:
-            profile = factory.info.profile
-            provider = factory.info.provider
-            model_id = factory.info.id
+        info: Any = getattr(factory, "info", None)
+        if info is not None:
+            profile = info.profile
+            provider = info.provider
+            model_id = info.id
         elif hasattr(factory, "profile"):
             profile = factory.profile
             provider = getattr(factory, "provider", "")
@@ -212,24 +214,24 @@ def validate_llm_capabilities(
         return
 
     # OpenRouter handles PDF processing for any model via OCR/PDFText/native engines
-    if requires_pdf and provider != "openrouter" and not profile.has_pdf:
+    if requires_pdf and provider != "openrouter" and not profile.has_pdf:  # ty: ignore[missing-attribute]
         raise ModelCapabilityError(
             model_id=model_id,
             required_capability="pdf",
             details=(
                 f"Model '{model_id}' does not declare PDF input capability. "
-                f"Declared input modalities: {profile.modalities_input}. "
+                f"Declared input modalities: {profile.modalities_input}. "  # ty: ignore[missing-attribute]
                 "Consider converting documents to Markdown first or selecting a vision/pdf model."
             ),
         )
 
-    if requires_vision and not profile.has_vision:
+    if requires_vision and not profile.has_vision:  # ty: ignore[missing-attribute]
         raise ModelCapabilityError(
             model_id=model_id,
             required_capability="vision",
             details=(
                 f"Model '{model_id}' does not declare image/vision input capability. "
-                f"Declared input modalities: {profile.modalities_input}."
+                f"Declared input modalities: {profile.modalities_input}."  # ty: ignore[missing-attribute]
             ),
         )
 
@@ -396,7 +398,7 @@ def upscale_small_image(
                 target_w = max(1, int(target_w * scale))
                 target_h = max(1, int(target_h * scale))
 
-            resampling = getattr(Image, "Resampling", Image).LANCZOS
+            resampling = Image.Resampling.LANCZOS
             resized = img.resize((target_w, target_h), resampling)
 
             fmt = ""
@@ -533,7 +535,7 @@ def format_file_content_block(
     mime_type: str = "application/pdf",
     provider: str | None = None,
     chat_model: BaseChatModel | object | None = None,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Format a file (such as a PDF) into a model-compatible content block dictionary.
 
     Supports OpenAI, OpenRouter, EdenAI, Anthropic, Google, and standard LangChain formats.
@@ -596,7 +598,7 @@ def format_image_content_block(
     image: ContentSource,
     detail: str = "auto",
     upscale: bool = True,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Format an image into a LangChain standard image_url content block.
 
     Automatically upscales small images with Lanczos filtering by default.

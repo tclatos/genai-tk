@@ -8,7 +8,7 @@ from langchain_core.tools import BaseTool, tool
 try:
     from mcp.server.mcpserver import MCPServer
 except (ImportError, ModuleNotFoundError):
-    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]
+    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]  # ty: ignore[missing-module-member]  # paired: mypy ignores this line too
 from pydantic import BaseModel
 
 from genai_tk.protocols.mcp.tool_adapter import (
@@ -49,7 +49,7 @@ class _SimpleStringTool(BaseTool):
 class _StructuredTool(BaseTool):
     name: str = "adder"
     description: str = "Add two integers."
-    args_schema: type[BaseModel] = _AddSchema
+    args_schema: type[BaseModel] = _AddSchema  # ty: ignore[incompatible-mutable-override]
 
     def _run(self, a: int, b: int = 0) -> int:  # type: ignore[override]
         return a + b
@@ -135,13 +135,13 @@ class TestMakeMcpWrapperSimple:
         self.wrapper = _make_mcp_wrapper(self.lc_tool)
 
     def test_name(self) -> None:
-        assert self.wrapper.__name__ == "upper"
+        assert self.wrapper.__name__ == "upper"  # ty: ignore[missing-attribute]
 
     def test_doc(self) -> None:
         assert "upper-case" in (self.wrapper.__doc__ or "")
 
     def test_is_async(self) -> None:
-        assert asyncio.iscoroutinefunction(self.wrapper)
+        assert asyncio.iscoroutinefunction(self.wrapper)  # ty: ignore[deprecated]
 
     def test_returns_string(self) -> None:
         result = asyncio.run(self.wrapper(input="hello"))
@@ -159,7 +159,7 @@ class TestMakeMcpWrapperStructured:
         self.wrapper = _make_mcp_wrapper(self.lc_tool)
 
     def test_name(self) -> None:
-        assert self.wrapper.__name__ == "adder"
+        assert self.wrapper.__name__ == "adder"  # ty: ignore[missing-attribute]
 
     def test_signature_has_params(self) -> None:
         sig = inspect.signature(self.wrapper)

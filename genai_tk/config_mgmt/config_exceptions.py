@@ -317,7 +317,7 @@ def pydantic_error_to_config_error(
         ```
     """
     error_lines: list[str] = []
-    for err in exc.errors(include_url=False):  # type: ignore[attr-defined]
+    for err in exc.errors(include_url=False):  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
         loc: tuple = err.get("loc", ())
 
         # Build a readable field path like "profiles[2].type"

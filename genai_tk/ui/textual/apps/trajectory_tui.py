@@ -162,7 +162,7 @@ class TrajectoryTuiApp(App[None]):
         Binding("d", "toggle_dark", "Dark Mode", show=False),
     ]
 
-    def action_quit(self) -> None:  # type: ignore[override]
+    def action_quit(self) -> None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]  # paired: mypy ignores this line too
         """Quit one level at a time: dismiss modal if open, otherwise exit to shell."""
         if len(self.screen_stack) > 1:
             self.pop_screen()

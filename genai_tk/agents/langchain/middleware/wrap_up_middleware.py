@@ -279,7 +279,7 @@ class WrapUpMiddleware(AgentMiddleware):
         )
         return request.override(messages=[*request.messages, nudge])
 
-    def _should_recover(self, response: ModelResponse, total: int, soft: int) -> bool:
+    def _should_recover(self, response: ModelResponse | AIMessage, total: int, soft: int) -> bool:
         """True when the response is not a usable final answer and is worth one recovery turn."""
         if not self._anti_give_up or self._recovery_used:
             return False
@@ -313,8 +313,10 @@ class WrapUpMiddleware(AgentMiddleware):
     def wrap_model_call(
         self,
         request: ModelRequest,
-        handler: Callable[[ModelRequest], ModelResponse],
-    ) -> ModelResponse:
+        # The middleware unwraps pass-through responses, so handlers may return
+        # a bare ``AIMessage`` (the base class permits returning one too).
+        handler: Callable[[ModelRequest], ModelResponse | AIMessage],
+    ) -> ModelResponse | AIMessage:
         """Sync variant — inject wrap-up nudges / strip tools near the limit."""
         modified = self._converge(request)
         response = handler(modified)
@@ -327,8 +329,8 @@ class WrapUpMiddleware(AgentMiddleware):
     async def awrap_model_call(
         self,
         request: ModelRequest,
-        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
-    ) -> ModelResponse:
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse | AIMessage]],
+    ) -> ModelResponse | AIMessage:
         """Async variant — same logic as sync."""
         modified = self._converge(request)
         response = await handler(modified)

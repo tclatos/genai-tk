@@ -77,7 +77,7 @@ def test_factual_geography_answer_is_correct(deerflow_client, judge_llm) -> None
         outputs=answer,
         reference_outputs="Paris",
     )
-    _assert_pass(result, "capital of France")
+    _assert_pass(result, "capital of France")  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.evals
@@ -98,7 +98,7 @@ def test_math_answer_is_correct(deerflow_client, judge_llm) -> None:
         outputs=answer,
         reference_outputs="51",
     )
-    _assert_pass(result, "17 * 3 = 51")
+    _assert_pass(result, "17 * 3 = 51")  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.evals
@@ -121,7 +121,7 @@ def test_wrong_answer_scores_low(deerflow_client, judge_llm) -> None:
         outputs="The capital of France is Berlin.",
         reference_outputs="Paris",
     )
-    _assert_fail(result, "wrong capital — should fail")
+    _assert_fail(result, "wrong capital — should fail")  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def test_single_sentence_answer_is_concise(deerflow_client, judge_llm) -> None:
         inputs="What is the capital of France?",
         outputs="The capital of France is Paris.",
     )
-    _assert_pass(result, "concise factual answer")
+    _assert_pass(result, "concise factual answer")  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.evals
@@ -169,7 +169,7 @@ def test_verbose_padding_scores_low_for_conciseness(judge_llm) -> None:
         inputs="What is the capital of France?",
         outputs=bloated,
     )
-    _assert_fail(result, "verbose padded answer — should fail conciseness")
+    _assert_fail(result, "verbose padded answer — should fail conciseness")  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------
@@ -196,4 +196,4 @@ def test_deer_flow_answer_is_relevant_to_question(deerflow_client, judge_llm) ->
 
     evaluator = create_llm_as_judge(prompt=ANSWER_RELEVANCE_PROMPT, judge=judge_llm)
     result = evaluator(inputs=question, outputs=answer)
-    _assert_pass(result, "lists vs tuples — relevance check")
+    _assert_pass(result, "lists vs tuples — relevance check")  # ty: ignore[invalid-argument-type]

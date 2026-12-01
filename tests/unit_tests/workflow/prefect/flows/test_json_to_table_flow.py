@@ -58,7 +58,7 @@ def test_flatten_value(value: Any, expected: Any) -> None:
 
 def test_flatten_value_dict_is_json_serialised() -> None:
     result = _flatten_value({"nested": [1, 2]})
-    assert json.loads(result) == {"nested": [1, 2]}
+    assert json.loads(result) == {"nested": [1, 2]}  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------

@@ -63,7 +63,7 @@ async def test_edgeparse_converter(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
     fake_edgeparse = MagicMock()
     fake_edgeparse.convert.return_value = "# Parsed by EdgeParse"
-    monkeypatch.setattr("sys.modules", {**sys.modules, "edgeparse": fake_edgeparse})  # type: ignore
+    monkeypatch.setattr("sys.modules", {**sys.modules, "edgeparse": fake_edgeparse})
 
     converter = EdgeParseConverter()
     assert ".pdf" in converter.supported_extensions()

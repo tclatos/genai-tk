@@ -70,32 +70,32 @@ class TestLangchainAgentConstruction:
 
     def test_adhoc_with_agent_type(self, fake_llm_id) -> None:
         agent = LangchainAgent(llm=fake_llm_id, agent_type="deep")
-        assert agent._profile.type == "deep"
+        assert agent._profile.type == "deep"  # ty: ignore[missing-union-attribute]
 
     def test_adhoc_with_system_prompt(self, fake_llm_id) -> None:
         agent = LangchainAgent(llm=fake_llm_id, system_prompt="Be concise")
-        assert agent._profile.system_prompt == "Be concise"
+        assert agent._profile.system_prompt == "Be concise"  # ty: ignore[missing-union-attribute]
 
     def test_profile_from_config(self) -> None:
         with patch("genai_tk.agents.harness.profiles.load_langchain_profiles", return_value=_make_profiles()):
             agent = LangchainAgent("simple")
-        assert agent._profile.name == "simple"
-        assert agent._profile.llm == "parrot_local@fake"
+        assert agent._profile.name == "simple"  # ty: ignore[missing-union-attribute]
+        assert agent._profile.llm == "parrot_local@fake"  # ty: ignore[missing-union-attribute]
 
     def test_profile_llm_override(self) -> None:
         with patch("genai_tk.agents.harness.profiles.load_langchain_profiles", return_value=_make_profiles()):
             agent = LangchainAgent("simple", llm="other_llm@fake")
-        assert agent._profile.llm == "other_llm@fake"
+        assert agent._profile.llm == "other_llm@fake"  # ty: ignore[missing-union-attribute]
 
     def test_profile_system_prompt_override(self) -> None:
         with patch("genai_tk.agents.harness.profiles.load_langchain_profiles", return_value=_make_profiles()):
             agent = LangchainAgent("simple", system_prompt="Custom prompt")
-        assert agent._profile.system_prompt == "Custom prompt"
+        assert agent._profile.system_prompt == "Custom prompt"  # ty: ignore[missing-union-attribute]
 
     def test_profile_mcp_servers_merged(self) -> None:
         with patch("genai_tk.agents.harness.profiles.load_langchain_profiles", return_value=_make_profiles()):
             agent = LangchainAgent("simple", mcp_servers=["extra-server"])
-        assert "extra-server" in agent._profile.mcp_servers
+        assert "extra-server" in agent._profile.mcp_servers  # ty: ignore[missing-union-attribute]
 
     def test_invalid_profile_raises(self) -> None:
         with patch("genai_tk.agents.harness.profiles.load_langchain_profiles", return_value=_make_profiles()):

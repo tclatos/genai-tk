@@ -339,7 +339,7 @@ async def test_extract_message_trajectory_passes_superset_eval() -> None:
         tool_args_match_mode="ignore",
     )
     result = evaluator(outputs=trajectory, reference_outputs=reference)
-    assert result["score"] is True, f"Superset evaluation failed: {result}"
+    assert result["score"] is True, f"Superset evaluation failed: {result}"  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ def test_graph_trajectory_strict_match_pass() -> None:
 
     reference = {"steps": ["__start__", "agent", "tools", "agent"]}
     outputs = {"steps": ["__start__", "agent", "tools", "agent"]}
-    result = graph_trajectory_strict_match(outputs=outputs, reference_outputs=reference)
+    result = graph_trajectory_strict_match(outputs=outputs, reference_outputs=reference)  # ty: ignore[invalid-argument-type]
     assert result["score"] is True
 
 
@@ -365,7 +365,7 @@ def test_graph_trajectory_strict_match_fail() -> None:
 
     reference = {"steps": ["__start__", "agent", "tools", "agent"]}
     outputs = {"steps": ["__start__", "agent"]}  # Agent didn't use tools
-    result = graph_trajectory_strict_match(outputs=outputs, reference_outputs=reference)
+    result = graph_trajectory_strict_match(outputs=outputs, reference_outputs=reference)  # ty: ignore[invalid-argument-type]
     assert result["score"] is False
 
 
@@ -403,6 +403,6 @@ async def test_react_agent_calls_calculator_with_real_model(eval_agent) -> None:
         tool_args_match_mode="ignore",
     )
     result = evaluator(outputs=trajectory, reference_outputs=reference)
-    assert result["score"] is True, "Agent did not call calculator. Trajectory:\n" + "\n".join(
+    assert result["score"] is True, "Agent did not call calculator. Trajectory:\n" + "\n".join(  # ty: ignore[invalid-argument-type]
         f"  {m['role']}: {str(m)[:120]}" for m in trajectory
     )

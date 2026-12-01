@@ -733,10 +733,10 @@ class InfoCommands(CliTopCommand):
 
             if reload:
                 console.print("[cyan]Reloading models.dev catalogue…[/cyan]")
-                get_models_db.invalidate()  # type: ignore[attr-defined]
+                get_models_db.invalidate()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
                 models_db = get_models_db()
                 models_db.fetch()
-                get_models_db.invalidate()  # type: ignore[attr-defined]  # reload from freshly saved file
+                get_models_db.invalidate()  # type: ignore[attr-defined]  # reload from freshly saved file  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
                 get_models_db()
                 console.print("[green]✓ models.dev database updated.[/green]")
 

@@ -112,13 +112,14 @@ class TestLocalBackend:
         _tracing_module._monitoring_context = None
         LocalTraceLog.reset()
 
-        # Patch config lookup for this test
+        # Patch config lookup for this test. ty rejects re-assigning module-level
+        # functions even with signature-identical replacements, hence the ignores.
         original = _tracing_module.monitoring_config
 
         def _patched():
             return cfg
 
-        _tracing_module.monitoring_config = _patched
+        _tracing_module.monitoring_config = _patched  # ty: ignore[invalid-assignment]
         try:
             ctx = setup_monitoring()
             assert ctx.is_active("local")
@@ -153,7 +154,7 @@ class TestLocalBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             setup_monitoring()
             log_llm_call(
@@ -188,7 +189,7 @@ class TestLocalBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             app = _make_app(MonitoringCommands)
             result = _runner().invoke(app, ["monitoring", "status"])
@@ -206,7 +207,7 @@ class TestLocalBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             app = _make_app(MonitoringCommands)
             result = _runner().invoke(app, ["monitoring", "tail"])
@@ -240,7 +241,7 @@ class TestLocalBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             app = _make_app(MonitoringCommands)
             result = _runner().invoke(app, ["monitoring", "tail", "--n", "5"])
@@ -269,7 +270,7 @@ class TestLocalBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             app = _make_app(MonitoringCommands)
             result = _runner().invoke(app, ["monitoring", "tail", "--json"])
@@ -294,7 +295,7 @@ class TestLocalBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             setup_monitoring()
             handler = LocalTraceLog.get_instance()
@@ -337,7 +338,7 @@ class TestLangSmithBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         run_start = time.time()
         try:
             ctx = setup_monitoring()
@@ -391,7 +392,7 @@ class TestLangSmithBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             setup_monitoring()
             app = _make_app(CoreCommands)
@@ -432,7 +433,7 @@ class TestLangFuseBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             ctx = setup_monitoring()
             assert ctx.is_active("langfuse")
@@ -450,7 +451,7 @@ class TestLangFuseBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             ctx = setup_monitoring()
             assert ctx.is_active("langfuse")
@@ -472,7 +473,7 @@ class TestLangFuseBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             setup_monitoring()
 
@@ -517,7 +518,7 @@ class TestLangFuseBackend:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             setup_monitoring()
             app = _make_app(CoreCommands)
@@ -556,7 +557,7 @@ class TestMultipleBackends:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             ctx = setup_monitoring()
             assert ctx.is_active("langfuse")
@@ -595,7 +596,7 @@ class TestMultipleBackends:
         from genai_tk.extra.monitoring import tracing as _tracing_module
 
         original = _tracing_module.monitoring_config
-        _tracing_module.monitoring_config = lambda: cfg
+        _tracing_module.monitoring_config = lambda: cfg  # ty: ignore[invalid-assignment]
         try:
             _ctx = setup_monitoring()
             app = _make_app(CoreCommands)

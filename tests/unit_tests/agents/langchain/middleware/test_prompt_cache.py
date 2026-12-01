@@ -5,21 +5,26 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import pytest
+from langchain.agents.middleware.types import ModelRequest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from genai_tk.agents.langchain.middleware.prompt_cache import PromptCacheMiddleware
 
 
 @dataclass
-class FakeRequest:
+class FakeRequest(ModelRequest[None]):
     """Duck-typed stand-in for ModelRequest (only ``messages``/``override`` are used)."""
 
-    messages: list
     override_kwargs: dict = field(default_factory=dict)
+
+    def __init__(self, messages: list) -> None:
+        super().__init__(model=FakeListChatModel(responses=[""]), messages=list(messages))
+        object.__setattr__(self, "override_kwargs", {})
 
     def override(self, **kwargs):  # noqa: ANN003
         new = FakeRequest(messages=kwargs.get("messages", self.messages))
-        new.override_kwargs = kwargs
+        object.__setattr__(new, "override_kwargs", kwargs)
         return new
 
 

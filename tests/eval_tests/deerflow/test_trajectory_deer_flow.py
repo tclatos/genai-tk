@@ -184,6 +184,6 @@ def test_trajectory_match_superset_for_code_execution(deerflow_client) -> None:
         tool_args_match_mode="ignore",
     )
     result = evaluator(outputs=actual_trajectory, reference_outputs=reference_trajectory)
-    assert result["score"], (
-        f"Trajectory superset match failed.\nFeedback: {result.get('feedback')}\nActual trajectory: {actual_trajectory}"
+    assert result["score"], (  # ty: ignore[invalid-argument-type]
+        f"Trajectory superset match failed.\nFeedback: {result.get('feedback')}\nActual trajectory: {actual_trajectory}"  # ty: ignore[missing-union-attribute]
     )

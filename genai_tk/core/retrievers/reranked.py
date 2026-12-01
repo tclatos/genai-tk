@@ -50,7 +50,7 @@ def _build_compressor(cfg: RerankedRetrieverConfig) -> Any:
     """Build a LangChain document compressor from a RerankedRetrieverConfig."""
     if cfg.reranker == "cohere":
         try:
-            from langchain_cohere import CohereRerank  # type: ignore[import-untyped]
+            from langchain_cohere import CohereRerank  # type: ignore[import-untyped]  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
         except ImportError as exc:
             raise ImportError("langchain-cohere required. Install: uv add langchain-cohere") from exc
         return CohereRerank(model=cfg.reranker_model or "rerank-english-v3.0", top_n=cfg.top_k)
@@ -58,7 +58,7 @@ def _build_compressor(cfg: RerankedRetrieverConfig) -> Any:
     if cfg.reranker == "cross_encoder":
         try:
             from langchain_classic.retrievers.document_compressors import CrossEncoderReranker
-            from langchain_huggingface.cross_encoders import HuggingFaceCrossEncoder
+            from langchain_huggingface.cross_encoders import HuggingFaceCrossEncoder  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
         except ImportError as exc:
             raise ImportError(
                 "langchain-huggingface required for cross-encoder. Install: uv add langchain-huggingface"

@@ -45,7 +45,7 @@ def _render_content(content: str, console: Console, *, elapsed: float | None = N
         )
         logger.warning("Agent returned empty response")
         return
-    if looks_like_markdown(content):
+    if looks_like_markdown(content):  # ty: ignore[redundant-condition]
         body: Markdown | str = Markdown(content)
     else:
         body = content

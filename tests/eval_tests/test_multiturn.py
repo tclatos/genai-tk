@@ -18,6 +18,11 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from langchain_core.messages import BaseMessage, BaseMessageChunk
+from openevals.types import ChatCompletionMessage
+
+# Exact element type declared by ``run_multiturn_simulation.user`` (invariant list).
+SimulatorUserTurn = str | ChatCompletionMessage | BaseMessage | BaseMessageChunk
 
 # ---------------------------------------------------------------------------
 # Deterministic simulation (no real LLM needed)
@@ -41,7 +46,9 @@ class TestDeterministicSimulation:
         """
         turn_counter = [0]
 
-        def app(message: dict[str, Any], *, thread_id: str | None = None, **kwargs) -> dict[str, Any]:
+        def app(
+            message: ChatCompletionMessage, *, thread_id: str | None = None, **kwargs: Any
+        ) -> ChatCompletionMessage:
             idx = min(turn_counter[0], len(responses) - 1)
             turn_counter[0] += 1
             return {"role": "assistant", "content": responses[idx]}
@@ -54,10 +61,11 @@ class TestDeterministicSimulation:
         from openevals.simulators import run_multiturn_simulation
 
         app = self._build_scripted_app(["The answer is 42."])
+        user_turns: list[SimulatorUserTurn] = ["What is the answer to life, the universe, and everything?"]
         result = run_multiturn_simulation(
             app=app,
-            user=["What is the answer to life, the universe, and everything?"],
-            max_turns=1,
+            user=user_turns,  # ty: ignore[invalid-argument-type]
+            max_turns=1,  # ty: ignore[invalid-argument-type]
         )
 
         assert result is not None
@@ -73,10 +81,11 @@ class TestDeterministicSimulation:
         from openevals.simulators import run_multiturn_simulation
 
         app = self._build_scripted_app(["Response 1", "Response 2", "Response 3"])
+        user_turns: list[SimulatorUserTurn] = ["Turn 1 question", "Turn 2 followup", "Turn 3 question"]
         result = run_multiturn_simulation(
             app=app,
-            user=["Turn 1 question", "Turn 2 followup", "Turn 3 question"],
-            max_turns=3,
+            user=user_turns,  # ty: ignore[invalid-argument-type]
+            max_turns=3,  # ty: ignore[invalid-argument-type]
         )
 
         trajectory = result.get("trajectory") or result.get("messages") or []
@@ -101,11 +110,12 @@ class TestDeterministicSimulation:
             return {"key": "has_42_in_response", "score": found, "comment": None, "metadata": None}
 
         app = self._build_scripted_app(["The answer is 42."])
+        user_turns: list[SimulatorUserTurn] = ["What is the answer?"]
         result = run_multiturn_simulation(
             app=app,
-            user=["What is the answer?"],
-            max_turns=1,
-            trajectory_evaluators=[check_response_present],
+            user=user_turns,  # ty: ignore[invalid-argument-type]
+            max_turns=1,  # ty: ignore[invalid-argument-type]
+            trajectory_evaluators=[check_response_present],  # ty: ignore[invalid-argument-type]
         )
 
         eval_results = result.get("evaluator_results", [])
@@ -125,11 +135,12 @@ class TestDeterministicSimulation:
             call_count[0] = turn_counter
             return turn_counter >= 2
 
+        user_turns: list[SimulatorUserTurn] = ["Turn 1", "Turn 2", "Turn 3", "Turn 4"]
         result = run_multiturn_simulation(
             app=app,
-            user=["Turn 1", "Turn 2", "Turn 3", "Turn 4"],
-            max_turns=4,
-            stopping_condition=stop_after_two,
+            user=user_turns,  # ty: ignore[invalid-argument-type]
+            max_turns=4,  # ty: ignore[invalid-argument-type]
+            stopping_condition=stop_after_two,  # ty: ignore[invalid-argument-type]
         )
 
         trajectory = result.get("trajectory") or result.get("messages") or []
@@ -174,13 +185,15 @@ async def test_agent_app_wrapper_with_mocked_graph() -> None:
 
     # Wrap the async agent.arun() as a synchronous callable for the sync simulator.
     # We run the coroutine in a separate thread's event loop to avoid nested loop issues.
-    def agent_app(message: dict[str, Any], *, thread_id: str | None = None, **kwargs) -> dict[str, Any]:
+    def agent_app(
+        message: ChatCompletionMessage, *, thread_id: str | None = None, **kwargs: Any
+    ) -> ChatCompletionMessage:
         content = message.get("content", "") if isinstance(message, dict) else getattr(message, "content", "")
 
         def _run():
             loop = asyncio.new_event_loop()
             try:
-                return loop.run_until_complete(agent.arun(content))
+                return loop.run_until_complete(agent.arun(content))  # ty: ignore[invalid-argument-type]
             finally:
                 loop.close()
 
@@ -189,10 +202,11 @@ async def test_agent_app_wrapper_with_mocked_graph() -> None:
 
         return {"role": "assistant", "content": response}
 
+    user_turns: list[SimulatorUserTurn] = ["What is 2 + 2?"]
     result = run_multiturn_simulation(
-        app=agent_app,
-        user=["What is 2 + 2?"],
-        max_turns=1,
+        app=agent_app,  # ty: ignore[invalid-argument-type]
+        user=user_turns,  # ty: ignore[invalid-argument-type]
+        max_turns=1,  # ty: ignore[invalid-argument-type]
     )
 
     trajectory = result.get("trajectory") or result.get("messages") or []
@@ -231,9 +245,11 @@ def test_real_agent_multiturn_calculator_conversation(judge_llm) -> None:
     def _run(c: str) -> str:
         return loop.run_until_complete(agent.arun(c))
 
-    def agent_app(message: dict[str, Any], *, thread_id: str | None = None, **kwargs) -> dict[str, Any]:
+    def agent_app(
+        message: ChatCompletionMessage, *, thread_id: str | None = None, **kwargs: Any
+    ) -> ChatCompletionMessage:
         content = message.get("content", "") if isinstance(message, dict) else getattr(message, "content", "")
-        response = pool.submit(_run, content).result(timeout=60)
+        response = pool.submit(_run, content).result(timeout=60)  # ty: ignore[invalid-argument-type]
         return {"role": "assistant", "content": response}
 
     def check_correct_answers(*, outputs: Any, reference_outputs: Any = None, **kwargs) -> dict:
@@ -255,14 +271,15 @@ def test_real_agent_multiturn_calculator_conversation(judge_llm) -> None:
         }
 
     try:
+        user_turns: list[SimulatorUserTurn] = [
+            "What is 12 * 8?",
+            "What is 96 * 2?",
+        ]
         result = run_multiturn_simulation(
-            app=agent_app,
-            user=[
-                "What is 12 * 8?",
-                "What is 96 * 2?",
-            ],
-            max_turns=2,
-            trajectory_evaluators=[check_correct_answers],
+            app=agent_app,  # ty: ignore[invalid-argument-type]
+            user=user_turns,  # ty: ignore[invalid-argument-type]
+            max_turns=2,  # ty: ignore[invalid-argument-type]
+            trajectory_evaluators=[check_correct_answers],  # ty: ignore[invalid-argument-type]
         )
 
         eval_results = result.get("evaluator_results", [])

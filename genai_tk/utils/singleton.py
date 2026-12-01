@@ -80,9 +80,9 @@ def once(func: Callable[..., R]) -> Callable[..., R]:
             _cache.clear()
 
     wrapped_fn = _wrapper(inner)
-    wrapped_fn.invalidate = invalidate  # type: ignore[attr-defined]
+    wrapped_fn.invalidate = invalidate  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     result = staticmethod(wrapped_fn)
-    result.invalidate = invalidate  # type: ignore[attr-defined]
+    result.invalidate = invalidate  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     return result  # type: ignore[return-value]
 
 

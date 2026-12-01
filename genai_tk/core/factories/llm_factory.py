@@ -40,7 +40,7 @@ import importlib.util
 import os
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, cast
 
 from langchain_core.messages import BaseMessage, HumanMessage
 
@@ -410,7 +410,7 @@ def _read_llm_list_file() -> list[LlmInfo]:
                             "max_tokens": max_tokens,
                             "context_window": context_window,
                         }
-                    llms.append(LlmInfo(**llm_info))
+                    llms.append(LlmInfo(**cast("dict[str, Any]", llm_info)))
             else:
                 logger.warning(f"Unexpected provider format for model {model_id}: {provider_info}")
 
@@ -855,7 +855,7 @@ class LlmFactory(BaseModel):
             "streaming": self.streaming,
         }
         api_key = get_provider_api_key(self.provider)
-        llm_params = common_params | self.llm_params
+        llm_params: dict[str, Any] = common_params | self.llm_params
         if self.json_mode:
             llm_params.setdefault("model_kwargs", {})["response_format"] = {"type": "json_object"}
 

@@ -48,7 +48,8 @@ class PydanticStore(BaseModel, Generic[T]):
             pydantic_model=self.model,
             default_collection=self.model.__name__,
         )
-        await adapter.put(key=str_key, value=obj)
+        # adapter.put expects the store's model type; ``obj`` is validated upstream.
+        await adapter.put(key=str_key, value=obj)  # ty: ignore[invalid-argument-type]
         logger.debug("saved '{}/{}' to kv_store '{}'", self.model.__name__, str_key, self.kvstore_id)
 
     async def load_object(self, key: str | dict) -> T | None:

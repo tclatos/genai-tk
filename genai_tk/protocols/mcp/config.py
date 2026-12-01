@@ -161,7 +161,7 @@ def load_mcp_server_definitions(config_path: Path | str | None = None) -> list[M
         agent_raw = entry.get("agent")
         definitions.append(
             MCPServerDefinition(
-                name=name,
+                name=name,  # ty: ignore[invalid-argument-type]
                 description=entry.get("description", ""),
                 tools=[MCPToolConfig(**t) for t in tools_raw],
                 agent=MCPAgentConfig(**agent_raw) if agent_raw else None,

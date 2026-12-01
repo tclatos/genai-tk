@@ -9,8 +9,8 @@ from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.callbacks.manager import AsyncCallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
-from pydantic import BaseModel, Field, validator
-from zeroentropy import AsyncZeroEntropy, ConflictError
+from pydantic import BaseModel, Field, validator  # ty: ignore[deprecated]
+from zeroentropy import AsyncZeroEntropy, ConflictError  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
 
 class ZeroEntropyConfig(BaseModel):
@@ -48,7 +48,7 @@ class ZeroEntropyConfig(BaseModel):
         default=None, description="Optional reranker model (e.g., 'zerank-1-small', 'zerank-1-large')"
     )
 
-    @validator("retrieval_type")
+    @validator("retrieval_type")  # ty: ignore[deprecated]
     def validate_retrieval_type(cls, v):
         """Ensure retrieval type is valid."""
         valid_types = ["documents", "pages", "snippets"]
@@ -56,14 +56,14 @@ class ZeroEntropyConfig(BaseModel):
             raise ValueError(f"retrieval_type must be one of {valid_types}")
         return v
 
-    @validator("latency_mode")
+    @validator("latency_mode")  # ty: ignore[deprecated]
     def validate_latency_mode(cls, v):
         """Ensure latency mode is valid."""
         if v not in ["low", "high"]:
             raise ValueError('latency_mode must be "low" or "high"')
         return v
 
-    @validator("k")
+    @validator("k")  # ty: ignore[deprecated]
     def validate_k_limits(cls, v, values):
         """Validate k based on retrieval type limits."""
         retrieval_type = values.get("retrieval_type", "documents")
@@ -331,7 +331,7 @@ class ZeroEntropyRetriever(BaseRetriever):
         """
         return cls(collection_name=collection_name, **kwargs)
 
-    def with_config(self, **config_updates: Any) -> "ZeroEntropyRetriever":  # type: ignore[override]
+    def with_config(self, **config_updates: Any) -> "ZeroEntropyRetriever":  # type: ignore[override]  # ty: ignore[incompatible-method-override]  # paired: mypy ignores this line too
         """Create a new retriever with updated configuration.
 
         This method follows LangChain patterns for runtime configuration.
@@ -348,7 +348,7 @@ class ZeroEntropyRetriever(BaseRetriever):
             ```
         """
         # Create new config with updates
-        new_config = self.config.copy(update=config_updates)
+        new_config = self.config.copy(update=config_updates)  # ty: ignore[deprecated]
 
         # Return new instance with updated config
         return ZeroEntropyRetriever(

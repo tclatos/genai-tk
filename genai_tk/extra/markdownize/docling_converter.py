@@ -191,7 +191,7 @@ class DoclingConverter(DocumentConverter):
             options.ocr_options = TesseractOcrOptions()
         options.do_table_structure = True
         # The concrete runtime options class exposes ``mode``; the typed base class omits it.
-        options.table_structure_options.mode = (  # type: ignore[attr-defined]
+        options.table_structure_options.mode = (  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
             TableFormerMode.ACCURATE if tableformer_mode == "accurate" else TableFormerMode.FAST
         )
         if extract_images:

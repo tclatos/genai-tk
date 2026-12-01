@@ -20,7 +20,7 @@ from langchain_core.tools import tool
 try:
     from mcp.server.mcpserver import MCPServer
 except (ImportError, ModuleNotFoundError):
-    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]
+    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[no-redef]  # ty: ignore[missing-module-member]  # paired: mypy ignores this line too
 
 from genai_tk.agents.harness.base import BaseHarness
 from genai_tk.protocols.mcp.agent_tool import AgentToolResult, register_agent_tool
@@ -162,5 +162,5 @@ async def test_build_harness_without_profile_builds_adhoc_react_harness() -> Non
     from genai_tk.agents.harness.langchain_harness import LangChainHarness
 
     assert isinstance(harness, LangChainHarness)
-    assert harness._profile.type == "react"
+    assert harness._profile.type == "react"  # ty: ignore[missing-union-attribute]
     assert harness._extra_tools == extra_tools

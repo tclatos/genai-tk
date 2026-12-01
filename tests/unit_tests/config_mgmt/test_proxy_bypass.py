@@ -71,4 +71,4 @@ class TestApplyProxyBypass:
 
     def test_resilient_to_malformed_config(self) -> None:
         # Should not raise even with completely invalid config object
-        apply_proxy_bypass(None, env={})  # type: ignore[arg-type]
+        apply_proxy_bypass(None, env={})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too

@@ -164,7 +164,7 @@ def test_structured_single_input_flow_execution_and_caching(tmp_path: Path, monk
         output_file="result.json",
         force=False,
     )
-    assert res2.name == "John Smith"
+    assert res2.name == "John Smith"  # ty: ignore[missing-attribute]
     assert out_path2 == "Resume/result.json"
 
 

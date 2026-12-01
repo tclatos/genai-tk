@@ -5,6 +5,7 @@ The backend delegates shell/file work to the native ``opensandbox`` SDK
 surface so no container or server is required.
 """
 
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -71,8 +72,12 @@ def backend() -> AioSandboxBackend:
 
 
 @pytest.fixture
-def started_backend(backend: AioSandboxBackend) -> AioSandboxBackend:
-    """Backend with a mock opensandbox Sandbox already connected."""
+def started_backend(backend: AioSandboxBackend) -> tuple[AioSandboxBackend, Any]:
+    """Backend with a mock opensandbox Sandbox already connected.
+
+    Returns the backend and the mock sandbox; the mock is typed ``Any`` so
+    tests may reconfigure mocked methods (not valid against the real SDK types).
+    """
     sandbox = MagicMock()
     sandbox.commands = MagicMock()
     sandbox.commands.run = AsyncMock()
@@ -82,7 +87,7 @@ def started_backend(backend: AioSandboxBackend) -> AioSandboxBackend:
     sandbox.files.write_file = AsyncMock()
     sandbox.files.search = AsyncMock()
     backend._sandbox = sandbox
-    return backend
+    return backend, sandbox
 
 
 # ---------------------------------------------------------------------------
@@ -142,9 +147,10 @@ async def test_execute_tool_not_started(backend: AioSandboxBackend) -> None:
         await backend.execute_tool("bash", {"command": "echo hi"})
 
 
-async def test_execute_unknown_tool(started_backend: AioSandboxBackend) -> None:
+async def test_execute_unknown_tool(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
     with pytest.raises(ValueError, match="Unsupported tool"):
-        await started_backend.execute_tool("nonexistent", {})
+        await backend.execute_tool("nonexistent", {})
 
 
 # ---------------------------------------------------------------------------
@@ -152,21 +158,23 @@ async def test_execute_unknown_tool(started_backend: AioSandboxBackend) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_bash_success(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("hello\n", 0))
+async def test_bash_success(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("hello\n", 0))
 
-    result = await started_backend.execute_tool("bash", {"command": "echo hello"})
+    result = await backend.execute_tool("bash", {"command": "echo hello"})
 
     assert result.success
     assert result.output == "hello\n"
     assert result.tool_name == "bash"
-    started_backend._sandbox.commands.run.assert_awaited_once_with("echo hello")
+    sandbox.commands.run.assert_awaited_once_with("echo hello")
 
 
-async def test_bash_failure(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
+async def test_bash_failure(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
 
-    result = await started_backend.execute_tool("bash", {"command": "bogus"})
+    result = await backend.execute_tool("bash", {"command": "bogus"})
 
     assert not result.success
     assert result.exit_code == 1
@@ -177,23 +185,25 @@ async def test_bash_failure(started_backend: AioSandboxBackend) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_ls_uses_path(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("file.txt\n", 0))
+async def test_ls_uses_path(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("file.txt\n", 0))
 
-    result = await started_backend.execute_tool("ls", {"path": "/tmp"})
+    result = await backend.execute_tool("ls", {"path": "/tmp"})
 
     assert result.success
     assert "file.txt" in result.output
-    started_backend._sandbox.commands.run.assert_awaited_once_with("ls -1pA /tmp 2>/dev/null")
+    sandbox.commands.run.assert_awaited_once_with("ls -1pA /tmp 2>/dev/null")
 
 
-async def test_ls_defaults_to_work_dir(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("", 0))
+async def test_ls_defaults_to_work_dir(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("", 0))
 
-    result = await started_backend.execute_tool("ls", {})
+    result = await backend.execute_tool("ls", {})
 
     assert result.success
-    started_backend._sandbox.commands.run.assert_awaited_once_with("ls -1pA /home/user 2>/dev/null")
+    sandbox.commands.run.assert_awaited_once_with("ls -1pA /home/user 2>/dev/null")
 
 
 # ---------------------------------------------------------------------------
@@ -201,14 +211,15 @@ async def test_ls_defaults_to_work_dir(started_backend: AioSandboxBackend) -> No
 # ---------------------------------------------------------------------------
 
 
-async def test_read_file(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(return_value="file content")
+async def test_read_file(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(return_value="file content")
 
-    result = await started_backend.execute_tool("read_file", {"path": "/tmp/test.txt"})
+    result = await backend.execute_tool("read_file", {"path": "/tmp/test.txt"})
 
     assert result.success
     assert result.output == "file content"
-    started_backend._sandbox.files.read_file.assert_awaited_once_with("/tmp/test.txt")
+    sandbox.files.read_file.assert_awaited_once_with("/tmp/test.txt")
 
 
 # ---------------------------------------------------------------------------
@@ -216,14 +227,15 @@ async def test_read_file(started_backend: AioSandboxBackend) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_write_file(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+async def test_write_file(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    result = await started_backend.execute_tool("write_file", {"path": "/tmp/out.txt", "content": "hello"})
+    result = await backend.execute_tool("write_file", {"path": "/tmp/out.txt", "content": "hello"})
 
     assert result.success
     assert "Written" in result.output
-    started_backend._sandbox.files.write_file.assert_awaited_once_with("/tmp/out.txt", "hello")
+    sandbox.files.write_file.assert_awaited_once_with("/tmp/out.txt", "hello")
 
 
 # ---------------------------------------------------------------------------
@@ -231,26 +243,28 @@ async def test_write_file(started_backend: AioSandboxBackend) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_str_replace_success(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(return_value="foo bar baz")
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+async def test_str_replace_success(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(return_value="foo bar baz")
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    result = await started_backend.execute_tool("str_replace", {"path": "/f.txt", "old_str": "bar", "new_str": "qux"})
+    result = await backend.execute_tool("str_replace", {"path": "/f.txt", "old_str": "bar", "new_str": "qux"})
 
     assert result.success
-    started_backend._sandbox.files.write_file.assert_awaited_once_with("/f.txt", "foo qux baz")
+    sandbox.files.write_file.assert_awaited_once_with("/f.txt", "foo qux baz")
 
 
-async def test_str_replace_not_found(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(return_value="no match here")
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+async def test_str_replace_not_found(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(return_value="no match here")
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    result = await started_backend.execute_tool("str_replace", {"path": "/f.txt", "old_str": "missing", "new_str": "x"})
+    result = await backend.execute_tool("str_replace", {"path": "/f.txt", "old_str": "missing", "new_str": "x"})
 
     assert not result.success
     assert result.exit_code == 1
     assert "not found" in (result.error or "")
-    started_backend._sandbox.files.write_file.assert_not_awaited()
+    sandbox.files.write_file.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------
@@ -258,10 +272,11 @@ async def test_str_replace_not_found(started_backend: AioSandboxBackend) -> None
 # ---------------------------------------------------------------------------
 
 
-async def test_execute_tool_exception_returns_error(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(side_effect=ConnectionError("sandbox unreachable"))
+async def test_execute_tool_exception_returns_error(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(side_effect=ConnectionError("sandbox unreachable"))
 
-    result = await started_backend.execute_tool("bash", {"command": "echo hi"})
+    result = await backend.execute_tool("bash", {"command": "echo hi"})
 
     assert not result.success
     assert "sandbox unreachable" in (result.error or "")
@@ -315,21 +330,23 @@ def test_id_no_sandbox_falls_back_to_instance_id(backend: AioSandboxBackend) -> 
 # ---------------------------------------------------------------------------
 
 
-async def test_aexecute_success(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("out\n", 0))
+async def test_aexecute_success(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("out\n", 0))
 
-    resp = await started_backend.aexecute("echo out")
+    resp = await backend.aexecute("echo out")
 
     assert isinstance(resp, ExecuteResponse)
     assert resp.output == "out\n"
     assert resp.exit_code == 0
-    started_backend._sandbox.commands.run.assert_awaited_once_with("echo out")
+    sandbox.commands.run.assert_awaited_once_with("echo out")
 
 
-async def test_aexecute_nonzero_exit(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
+async def test_aexecute_nonzero_exit(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
 
-    resp = await started_backend.aexecute("false")
+    resp = await backend.aexecute("false")
 
     assert resp.exit_code == 1
 
@@ -339,10 +356,11 @@ async def test_aexecute_nonzero_exit(started_backend: AioSandboxBackend) -> None
 # ---------------------------------------------------------------------------
 
 
-async def test_als_returns_ls_result(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("a.py\nb.txt\n", 0))
+async def test_als_returns_ls_result(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("a.py\nb.txt\n", 0))
 
-    result = await started_backend.als("/home/user")
+    result = await backend.als("/home/user")
 
     assert isinstance(result, LsResult)
     assert result.error is None
@@ -352,10 +370,11 @@ async def test_als_returns_ls_result(started_backend: AioSandboxBackend) -> None
     assert result.entries[1]["path"] == "/home/user/b.txt"
 
 
-async def test_als_marks_directories(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("a.py\nsub/\n", 0))
+async def test_als_marks_directories(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("a.py\nsub/\n", 0))
 
-    result = await started_backend.als("/home/user")
+    result = await backend.als("/home/user")
 
     assert result.entries is not None
     by_name = {e["path"].split("/")[-1]: e for e in result.entries}
@@ -363,10 +382,11 @@ async def test_als_marks_directories(started_backend: AioSandboxBackend) -> None
     assert "is_dir" not in by_name["a.py"]
 
 
-async def test_als_empty_directory(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("", 0))
+async def test_als_empty_directory(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("", 0))
 
-    result = await started_backend.als("/empty")
+    result = await backend.als("/empty")
 
     assert isinstance(result, LsResult)
     assert result.entries == []
@@ -377,10 +397,11 @@ async def test_als_empty_directory(started_backend: AioSandboxBackend) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_aread_returns_numbered_lines(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(return_value="line1\nline2\nline3\n")
+async def test_aread_returns_numbered_lines(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(return_value="line1\nline2\nline3\n")
 
-    result = await started_backend.aread("/tmp/f.txt")
+    result = await backend.aread("/tmp/f.txt")
 
     assert isinstance(result, ReadResult)
     assert result.error is None
@@ -390,11 +411,12 @@ async def test_aread_returns_numbered_lines(started_backend: AioSandboxBackend) 
     assert "3: line3\n" in result.file_data["content"]
 
 
-async def test_aread_pagination_offset_limit(started_backend: AioSandboxBackend) -> None:
+async def test_aread_pagination_offset_limit(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
     content = "\n".join(f"line{i}" for i in range(1, 11))  # 10 lines
-    started_backend._sandbox.files.read_file = AsyncMock(return_value=content)
+    sandbox.files.read_file = AsyncMock(return_value=content)
 
-    result = await started_backend.aread("/tmp/f.txt", offset=2, limit=3)
+    result = await backend.aread("/tmp/f.txt", offset=2, limit=3)
 
     assert isinstance(result, ReadResult)
     assert result.file_data is not None
@@ -406,10 +428,11 @@ async def test_aread_pagination_offset_limit(started_backend: AioSandboxBackend)
     assert "6: line6" not in text
 
 
-async def test_aread_error_returns_error_string(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(side_effect=RuntimeError("not found"))
+async def test_aread_error_returns_error_string(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(side_effect=RuntimeError("not found"))
 
-    result = await started_backend.aread("/missing.txt")
+    result = await backend.aread("/missing.txt")
 
     assert isinstance(result, ReadResult)
     assert result.error is not None
@@ -422,27 +445,29 @@ async def test_aread_error_returns_error_string(started_backend: AioSandboxBacke
 # ---------------------------------------------------------------------------
 
 
-async def test_awrite_new_file_success(started_backend: AioSandboxBackend) -> None:
+async def test_awrite_new_file_success(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
     # bash existence check returns ABSENT
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("ABSENT\n", 0))
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("ABSENT\n", 0))
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    result = await started_backend.awrite("/tmp/new.txt", "content")
+    result = await backend.awrite("/tmp/new.txt", "content")
 
     assert isinstance(result, WriteResult)
     assert result.error is None
     assert result.path == "/tmp/new.txt"
-    started_backend._sandbox.files.write_file.assert_awaited_once_with("/tmp/new.txt", "content")
+    sandbox.files.write_file.assert_awaited_once_with("/tmp/new.txt", "content")
 
 
-async def test_awrite_existing_file_returns_error(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("EXISTS\n", 0))
+async def test_awrite_existing_file_returns_error(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("EXISTS\n", 0))
 
-    result = await started_backend.awrite("/tmp/exists.txt", "content")
+    result = await backend.awrite("/tmp/exists.txt", "content")
 
     assert result.error is not None
     assert "already exists" in result.error
-    started_backend._sandbox.files.write_file.assert_not_awaited()
+    sandbox.files.write_file.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------
@@ -450,43 +475,47 @@ async def test_awrite_existing_file_returns_error(started_backend: AioSandboxBac
 # ---------------------------------------------------------------------------
 
 
-async def test_aedit_replaces_first_occurrence(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(return_value="foo foo foo")
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+async def test_aedit_replaces_first_occurrence(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(return_value="foo foo foo")
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    result = await started_backend.aedit("/f.txt", "foo", "bar", replace_all=False)
+    result = await backend.aedit("/f.txt", "foo", "bar", replace_all=False)
 
     assert isinstance(result, EditResult)
     assert result.error is None
     assert result.occurrences == 1
-    started_backend._sandbox.files.write_file.assert_awaited_once_with("/f.txt", "bar foo foo")
+    sandbox.files.write_file.assert_awaited_once_with("/f.txt", "bar foo foo")
 
 
-async def test_aedit_replaces_all_occurrences(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(return_value="foo foo foo")
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+async def test_aedit_replaces_all_occurrences(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(return_value="foo foo foo")
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    result = await started_backend.aedit("/f.txt", "foo", "bar", replace_all=True)
+    result = await backend.aedit("/f.txt", "foo", "bar", replace_all=True)
 
     assert result.occurrences == 3
-    started_backend._sandbox.files.write_file.assert_awaited_once_with("/f.txt", "bar bar bar")
+    sandbox.files.write_file.assert_awaited_once_with("/f.txt", "bar bar bar")
 
 
-async def test_aedit_string_not_found(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(return_value="no match here")
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+async def test_aedit_string_not_found(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(return_value="no match here")
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    result = await started_backend.aedit("/f.txt", "missing", "x")
+    result = await backend.aedit("/f.txt", "missing", "x")
 
     assert result.error is not None
     assert "not found" in result.error
-    started_backend._sandbox.files.write_file.assert_not_awaited()
+    sandbox.files.write_file.assert_not_awaited()
 
 
-async def test_aedit_read_error(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_file = AsyncMock(side_effect=RuntimeError("no such file"))
+async def test_aedit_read_error(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_file = AsyncMock(side_effect=RuntimeError("no such file"))
 
-    result = await started_backend.aedit("/missing.txt", "a", "b")
+    result = await backend.aedit("/missing.txt", "a", "b")
 
     assert result.error is not None
     assert "Cannot read" in result.error
@@ -497,12 +526,13 @@ async def test_aedit_read_error(started_backend: AioSandboxBackend) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_agrep_returns_matches(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(
+async def test_agrep_returns_matches(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(
         return_value=_make_execution("/src/a.py:10:    foo = bar\n/src/b.py:42:    foo = baz", 0)
     )
 
-    result = await started_backend.agrep("foo", path="/src")
+    result = await backend.agrep("foo", path="/src")
 
     assert isinstance(result, GrepResult)
     assert result.error is None
@@ -512,32 +542,35 @@ async def test_agrep_returns_matches(started_backend: AioSandboxBackend) -> None
     assert result.matches[1] == GrepMatch(path="/src/b.py", line=42, text="    foo = baz")
 
 
-async def test_agrep_no_matches_returns_empty_list(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
+async def test_agrep_no_matches_returns_empty_list(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
 
-    result = await started_backend.agrep("notfound", path="/src")
+    result = await backend.agrep("notfound", path="/src")
 
     assert isinstance(result, GrepResult)
     assert result.matches == []
     assert result.error is None
 
 
-async def test_agrep_error_returns_grep_result_with_error(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("grep: bad", 2))
+async def test_agrep_error_returns_grep_result_with_error(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("grep: bad", 2))
 
-    result = await started_backend.agrep("x", path="/bad")
+    result = await backend.agrep("x", path="/bad")
 
     assert isinstance(result, GrepResult)
     assert result.error is not None
     assert "grep error" in result.error
 
 
-async def test_agrep_with_glob_passes_include(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
+async def test_agrep_with_glob_passes_include(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("", 1))
 
-    await started_backend.agrep("foo", path="/src", glob="*.py")
+    await backend.agrep("foo", path="/src", glob="*.py")
 
-    command = started_backend._sandbox.commands.run.call_args.args[0]
+    command = sandbox.commands.run.call_args.args[0]
     assert "--include=" in command
 
 
@@ -546,12 +579,13 @@ async def test_agrep_with_glob_passes_include(started_backend: AioSandboxBackend
 # ---------------------------------------------------------------------------
 
 
-async def test_aglob_returns_glob_result(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.search = AsyncMock(
+async def test_aglob_returns_glob_result(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.search = AsyncMock(
         return_value=[_make_entry("/src/a.py", 100), _make_entry("/src/b.py", 200)]
     )
 
-    result = await started_backend.aglob("*.py", path="/src")
+    result = await backend.aglob("*.py", path="/src")
 
     assert isinstance(result, GlobResult)
     assert result.error is None
@@ -562,10 +596,11 @@ async def test_aglob_returns_glob_result(started_backend: AioSandboxBackend) -> 
     assert result.matches[1]["path"] == "/src/b.py"
 
 
-async def test_aglob_empty_result(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.search = AsyncMock(return_value=[])
+async def test_aglob_empty_result(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.search = AsyncMock(return_value=[])
 
-    result = await started_backend.aglob("*.nonexistent", path="/src")
+    result = await backend.aglob("*.nonexistent", path="/src")
 
     assert isinstance(result, GlobResult)
     assert result.matches == []
@@ -576,10 +611,11 @@ async def test_aglob_empty_result(started_backend: AioSandboxBackend) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_aupload_files_success(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.write_file = AsyncMock(return_value=None)
+async def test_aupload_files_success(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.write_file = AsyncMock(return_value=None)
 
-    responses = await started_backend.aupload_files(
+    responses = await backend.aupload_files(
         [
             ("/a.txt", b"hello"),
             ("/b.txt", b"world"),
@@ -593,10 +629,11 @@ async def test_aupload_files_success(started_backend: AioSandboxBackend) -> None
     assert responses[1].path == "/b.txt"
 
 
-async def test_aupload_files_write_error_gives_permission_denied(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.write_file = AsyncMock(side_effect=RuntimeError("forbidden"))
+async def test_aupload_files_write_error_gives_permission_denied(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.write_file = AsyncMock(side_effect=RuntimeError("forbidden"))
 
-    responses = await started_backend.aupload_files([("/bad.txt", b"x")])
+    responses = await backend.aupload_files([("/bad.txt", b"x")])
 
     assert responses[0].error == "permission_denied"
 
@@ -606,10 +643,11 @@ async def test_aupload_files_write_error_gives_permission_denied(started_backend
 # ---------------------------------------------------------------------------
 
 
-async def test_adownload_files_success(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_bytes = AsyncMock(return_value=b"file content")
+async def test_adownload_files_success(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_bytes = AsyncMock(return_value=b"file content")
 
-    responses = await started_backend.adownload_files(["/a.txt", "/b.txt"])
+    responses = await backend.adownload_files(["/a.txt", "/b.txt"])
 
     assert len(responses) == 2
     assert all(isinstance(r, FileDownloadResponse) for r in responses)
@@ -617,10 +655,11 @@ async def test_adownload_files_success(started_backend: AioSandboxBackend) -> No
     assert responses[0].content == b"file content"
 
 
-async def test_adownload_files_missing_gives_file_not_found(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.read_bytes = AsyncMock(side_effect=RuntimeError("not found"))
+async def test_adownload_files_missing_gives_file_not_found(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.read_bytes = AsyncMock(side_effect=RuntimeError("not found"))
 
-    responses = await started_backend.adownload_files(["/missing.txt"])
+    responses = await backend.adownload_files(["/missing.txt"])
 
     assert responses[0].error == "file_not_found"
     assert responses[0].content is None
@@ -635,20 +674,22 @@ async def test_adownload_files_missing_gives_file_not_found(started_backend: Aio
 
 
 @pytest.mark.filterwarnings("ignore::langchain_core._api.deprecation.LangChainDeprecationWarning")
-async def test_als_info_delegates_to_als(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("a.py\nsub/\n", 0))
+async def test_als_info_delegates_to_als(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("a.py\nsub/\n", 0))
 
-    infos = await started_backend.als_info("/home/user")
+    infos = await backend.als_info("/home/user")
 
     assert isinstance(infos, list)
     assert any(i["path"] == "/home/user/a.py" for i in infos)
 
 
 @pytest.mark.filterwarnings("ignore::langchain_core._api.deprecation.LangChainDeprecationWarning")
-async def test_agrep_raw_delegates_to_agrep(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("/src/a.py:10:    foo = bar\n", 0))
+async def test_agrep_raw_delegates_to_agrep(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("/src/a.py:10:    foo = bar\n", 0))
 
-    out = await started_backend.agrep_raw("foo", path="/src")
+    out = await backend.agrep_raw("foo", path="/src")
 
     assert isinstance(out, list)
     assert len(out) == 1
@@ -656,20 +697,22 @@ async def test_agrep_raw_delegates_to_agrep(started_backend: AioSandboxBackend) 
 
 
 @pytest.mark.filterwarnings("ignore::langchain_core._api.deprecation.LangChainDeprecationWarning")
-async def test_agrep_raw_returns_error_string_on_agrep_error(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.commands.run = AsyncMock(return_value=_make_execution("grep: bad", 2))
+async def test_agrep_raw_returns_error_string_on_agrep_error(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.commands.run = AsyncMock(return_value=_make_execution("grep: bad", 2))
 
-    out = await started_backend.agrep_raw("x", path="/bad")
+    out = await backend.agrep_raw("x", path="/bad")
 
     assert isinstance(out, str)
     assert "grep error" in out
 
 
 @pytest.mark.filterwarnings("ignore::langchain_core._api.deprecation.LangChainDeprecationWarning")
-async def test_aglob_info_delegates_to_aglob(started_backend: AioSandboxBackend) -> None:
-    started_backend._sandbox.files.search = AsyncMock(return_value=[_make_entry("/src/a.py"), _make_entry("/src/b.py")])
+async def test_aglob_info_delegates_to_aglob(started_backend: tuple[AioSandboxBackend, Any]) -> None:
+    backend, sandbox = started_backend
+    sandbox.files.search = AsyncMock(return_value=[_make_entry("/src/a.py"), _make_entry("/src/b.py")])
 
-    infos = await started_backend.aglob_info("*.py", path="/src")
+    infos = await backend.aglob_info("*.py", path="/src")
 
     assert isinstance(infos, list)
     assert all(isinstance(i, dict) and "path" in i for i in infos)

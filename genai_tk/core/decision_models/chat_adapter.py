@@ -112,11 +112,13 @@ class ChatModelDecisionModel(BaseDecisionModel):
                 score_raw = scores_by_id.get(q_id) or (raw.scores[0] if len(raw.scores) == 1 else None)
                 n_levels = len(q.criteria)
                 sc = score_raw.score if score_raw else 0.0
-                legend = {i: q.criteria[i] for i in range(n_levels)}
+                # ScoreAnswer keys are level indexes (dict[int, float]); the pydantic
+                # mypy plugin's synthesized __init__ mis-types them as str.
+                legend = {i: q.criteria[i] for i in range(n_levels)}  # type: ignore[misc]
                 probs = (
-                    {str(k): v for k, v in score_raw.probabilities.items()}
+                    dict(score_raw.probabilities)  # type: ignore[arg-type]
                     if score_raw and score_raw.probabilities
-                    else {str(i): (1.0 if i == int(round(sc)) else 0.0) for i in range(n_levels)}
+                    else {i: (1.0 if i == int(round(sc)) else 0.0) for i in range(n_levels)}  # type: ignore[misc]
                 )
                 conf = score_raw.confidence if score_raw else 0.9
                 answers[q_id] = ScoreAnswer(score=sc, confidence=conf, probabilities=probs, legend=legend)
@@ -135,7 +137,7 @@ class ChatModelDecisionModel(BaseDecisionModel):
 
             try:
                 structured_llm = self.chat_model.with_structured_output(_AllDecisionsOutput)
-                result: _AllDecisionsOutput = structured_llm.invoke(messages, config=config)  # type: ignore[assignment]
+                result: _AllDecisionsOutput = structured_llm.invoke(messages, config=config)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]  # paired: mypy ignores this line too
             except (NotImplementedError, AttributeError):
                 # Fallback for models without native with_structured_output (e.g. fake models or simple mock LLMs)
                 schema_json = json.dumps(_AllDecisionsOutput.model_json_schema(), indent=2)
@@ -181,7 +183,7 @@ class ChatModelDecisionModel(BaseDecisionModel):
 
             try:
                 structured_llm = self.chat_model.with_structured_output(_AllDecisionsOutput)
-                result: _AllDecisionsOutput = await structured_llm.ainvoke(messages, config=config)  # type: ignore[assignment]
+                result: _AllDecisionsOutput = await structured_llm.ainvoke(messages, config=config)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]  # paired: mypy ignores this line too
             except (NotImplementedError, AttributeError):
                 schema_json = json.dumps(_AllDecisionsOutput.model_json_schema(), indent=2)
                 prompt_with_schema = messages + [

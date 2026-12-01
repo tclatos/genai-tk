@@ -171,7 +171,7 @@ def judge_trajectory(
                 prompt=TRAJECTORY_ACCURACY_PROMPT, judge=j["judge"], continuous=True
             )
             res = evaluator(outputs=msgs, reference_outputs=j.get("reference_trajectory", []))
-            verdicts.append({"kind": kind, "score": res.get("score"), "comment": res.get("comment")})
+            verdicts.append({"kind": kind, "score": res.get("score"), "comment": res.get("comment")})  # ty: ignore[missing-union-attribute]
         elif kind == "tool_use":
             expected = set(j.get("tools") or [])
             actual = set(traj.tool_names) if traj else set()

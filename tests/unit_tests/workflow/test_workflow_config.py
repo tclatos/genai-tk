@@ -59,9 +59,9 @@ def test_parse_cli_overrides_and_builtin_resolution() -> None:
     assert overrides == {"batch_size": 12, "profile": "fast", "pathspecs": ["**/*.pdf"]}
 
     md_cfg = resolve_workflow("markdownize/fast", cli_overrides={"batch_size": 12}, force=True)
-    assert md_cfg.profile == "fast"
-    assert md_cfg.batch_size == 12
-    assert md_cfg.force_stage == "all"
+    assert md_cfg.profile == "fast"  # ty: ignore[missing-attribute]
+    assert md_cfg.batch_size == 12  # ty: ignore[missing-attribute]
+    assert md_cfg.force_stage == "all"  # ty: ignore[missing-attribute]
 
     with pytest.raises(WorkflowResolutionError):
         resolve_workflow("nonexistent_workflow_xyz")

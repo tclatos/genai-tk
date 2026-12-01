@@ -70,7 +70,7 @@ class OpenAIDecisionModel(BaseDecisionModel):
                 converted[q_id] = LcPredicate(instructions=str(q.instructions))
             elif isinstance(q, Choice):
                 choices_dict = {str(k): str(v) for k, v in q.criteria.items()}
-                converted[q_id] = LcChoice(instructions=str(q.instructions), choices=choices_dict)
+                converted[q_id] = LcChoice(instructions=str(q.instructions), choices=choices_dict)  # ty: ignore[invalid-argument-type]
             elif isinstance(q, Score):
                 levels_list = [str(x) for x in q.criteria]
                 converted[q_id] = LcScore(instructions=str(q.instructions), levels=levels_list)

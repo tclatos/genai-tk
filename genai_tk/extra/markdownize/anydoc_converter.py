@@ -49,7 +49,7 @@ class AnyDocConverter(DocumentConverter):
     def check_dependencies(self) -> None:
         """Verify that anydoc is installed."""
         try:
-            import anydoc  # noqa: F401
+            import anydoc  # noqa: F401  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
         except (ImportError, ModuleNotFoundError):
             raise ImportError(
                 "firecrawl-anydoc is required for AnyDocConverter. Install with 'uv add firecrawl-anydoc'."
@@ -62,7 +62,7 @@ class AnyDocConverter(DocumentConverter):
     def _sync_convert(self, path: Path) -> str:
         """Execute anydoc conversion synchronously."""
         self.check_dependencies()
-        import anydoc
+        import anydoc  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
         kwargs: dict = {}
         if self.ocr:

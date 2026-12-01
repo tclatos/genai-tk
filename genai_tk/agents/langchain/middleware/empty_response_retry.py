@@ -131,7 +131,9 @@ class EmptyResponseRetryMiddleware(AgentMiddleware):
     async def awrap_model_call(
         self,
         request: ModelRequest,
-        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+        # The middleware unwraps pass-through responses, so handlers may return
+        # a bare ``AIMessage`` (the base class permits returning one too).
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse | AIMessage]],
     ) -> ModelResponse | AIMessage:
         """Call handler; on empty response retry up to ``max_retries`` times."""
         response = await handler(request)
@@ -155,7 +157,7 @@ class EmptyResponseRetryMiddleware(AgentMiddleware):
     def wrap_model_call(
         self,
         request: ModelRequest,
-        handler: Callable[[ModelRequest], ModelResponse],
+        handler: Callable[[ModelRequest], ModelResponse | AIMessage],
     ) -> ModelResponse | AIMessage:
         """Sync variant — same logic as async."""
         response = handler(request)

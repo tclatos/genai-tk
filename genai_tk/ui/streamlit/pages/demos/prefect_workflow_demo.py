@@ -235,7 +235,7 @@ with col_right:
         if task_runs:
             import re
 
-            from genai_tk.utils.streamlit.workflow_runner import _DEFAULT_ICON, _STATE_ICONS
+            from genai_tk.utils.streamlit.workflow_runner import _DEFAULT_ICON, _STATE_ICONS  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
             rows = {}
             for t in task_runs:

@@ -266,9 +266,9 @@ class LangChainToolAdapter:
             param_names: list[str] = []
             if hasattr(self.tool, "args_schema") and self.tool.args_schema is not None:
                 if hasattr(self.tool.args_schema, "model_fields"):
-                    param_names = list(self.tool.args_schema.model_fields.keys())
+                    param_names = list(self.tool.args_schema.model_fields.keys())  # ty: ignore[missing-attribute]
                 elif hasattr(self.tool.args_schema, "__fields__"):
-                    param_names = list(self.tool.args_schema.__fields__.keys())
+                    param_names = list(self.tool.args_schema.__fields__.keys())  # ty: ignore[missing-attribute]
             elif hasattr(self.tool, "args") and isinstance(self.tool.args, dict):
                 param_names = list(self.tool.args.keys())
 
@@ -591,8 +591,8 @@ def create_function(
 
         return result
 
-    new_func.__ast__ = func_def  # type: ignore[attr-defined]
-    new_func.__source__ = source_code  # type: ignore[attr-defined]
+    new_func.__ast__ = func_def  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
+    new_func.__source__ = source_code  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     new_func.__name__ = func_def.name
 
     return new_func
@@ -830,7 +830,7 @@ def set_value(
                 raise InterpreterError("Not enough values to unpack")
             for i in range(before_count):
                 set_value(target.elts[i], val_list[i], state, static_tools, custom_tools, authorized_imports)
-            starred_target = target.elts[starred_idx].value  # type: ignore[attr-defined]
+            starred_target = target.elts[starred_idx].value  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
             starred_slice = val_list[before_count : len(val_list) - after_count]
             set_value(starred_target, starred_slice, state, static_tools, custom_tools, authorized_imports)
             for i in range(after_count):
@@ -922,7 +922,7 @@ def evaluate_call(
         if len(args) == 1:
             return super(cls)
         if len(args) == 2:
-            return super(cls, args[1])
+            return super(cls, args[1])  # ty: ignore[invalid-super-argument]
         raise InterpreterError("super() takes at most 2 arguments")
 
     if func_name == "print":
@@ -940,8 +940,8 @@ def evaluate_call(
 
     if (
         hasattr(func, "__name__")
-        and func.__name__.startswith("__")
-        and func.__name__.endswith("__")
+        and func.__name__.startswith("__")  # ty: ignore[missing-attribute]
+        and func.__name__.endswith("__")  # ty: ignore[missing-attribute]
         and (func.__name__ not in static_tools)
         and (func.__name__ not in ALLOWED_DUNDER_METHODS)
     ):
@@ -1425,8 +1425,8 @@ def evaluate_ast(
         return format(value, format_spec)
     if isinstance(expression, ast.If):
         return evaluate_if(expression, *common_params)
-    if hasattr(ast, "Index") and isinstance(expression, ast.Index):  # type: ignore[attr-defined]
-        return evaluate_ast(expression.value, *common_params)  # type: ignore[attr-defined]
+    if hasattr(ast, "Index") and isinstance(expression, ast.Index):  # type: ignore[attr-defined]  # ty: ignore[deprecated]  # paired: mypy ignores this line too
+        return evaluate_ast(expression.value, *common_params)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     if isinstance(expression, ast.JoinedStr):
         return "".join(str(evaluate_ast(v, *common_params)) for v in expression.values)
     if isinstance(expression, ast.List):

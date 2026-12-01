@@ -382,7 +382,7 @@ def display_tool_traces(
     # Display each tool call in an expandable section
     for i, call in enumerate(middleware.tool_calls):
         _render_tool_call_expander(
-            ctx,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            ctx,  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
             call,
             index=i,
             total=count,

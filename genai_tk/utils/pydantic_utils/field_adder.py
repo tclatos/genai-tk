@@ -44,7 +44,7 @@ def test() -> None:
         year: int
 
     car_with_color = add_field_to_class(Car, "color", str, required=True)
-    my_car = car_with_color(brand="Toyota", model="Camry", year=2022, color="Red")
+    my_car = car_with_color(brand="Toyota", model="Camry", year=2022, color="Red")  # ty: ignore[pydantic-discarded-extra-argument]
     new_car = add_field_to_obj(my_car, "id", "12345")
     debug(new_car)
 

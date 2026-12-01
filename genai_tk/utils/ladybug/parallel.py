@@ -36,7 +36,7 @@ def _default_worker_factory(db: Any, num_threads: int) -> Any:
         backend.attach(db, num_threads=num_threads)
         return backend
     except Exception:
-        import ladybug
+        import ladybug  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
         return ladybug.Connection(db, num_threads=num_threads)
 
@@ -97,7 +97,7 @@ class SharedLadybugParallel(BaseModel):
 
     def model_post_init(self, __context: Any) -> None:
         """Initialize the shared database and worker pool."""
-        import ladybug
+        import ladybug  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
         self._db = ladybug.Database(self.db_path, enable_multi_writes=self.enable_multi_writes)
         if self.preload_extensions:
@@ -153,7 +153,7 @@ class SharedLadybugParallel(BaseModel):
         If a worker raises, its slot holds the ``Exception`` instance rather than failing
         the whole batch.
         """
-        results: list[R | Exception] = [None] * len(items)  # type: ignore[list-item]
+        results: list[R | Exception] = [None] * len(items)  # type: ignore[list-item]  # ty: ignore[invalid-assignment]  # paired: mypy ignores this line too
 
         def _run(index: int, item: T) -> None:
             backend = self._pool.get()

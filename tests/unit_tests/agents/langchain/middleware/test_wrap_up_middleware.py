@@ -4,21 +4,26 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from langchain.agents.middleware.types import ModelRequest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from genai_tk.agents.langchain.middleware.wrap_up_middleware import WrapUpMiddleware
 
 
 @dataclass
-class FakeRequest:
+class FakeRequest(ModelRequest[None]):
     """Duck-typed stand-in for ModelRequest (only ``messages``/``override`` are used)."""
 
-    messages: list
     override_kwargs: dict = field(default_factory=dict)
+
+    def __init__(self, messages: list) -> None:
+        super().__init__(model=FakeListChatModel(responses=[""]), messages=list(messages))
+        object.__setattr__(self, "override_kwargs", {})
 
     def override(self, **kwargs):  # noqa: ANN003
         new = FakeRequest(messages=kwargs.get("messages", self.messages))
-        new.override_kwargs = kwargs
+        object.__setattr__(new, "override_kwargs", kwargs)
         return new
 
 
@@ -44,7 +49,7 @@ def _run(mw: WrapUpMiddleware, messages: list, responses: list[AIMessage]):
     captured: list[FakeRequest] = []
     call_counter = {"n": 0}
 
-    def handler(request: FakeRequest):
+    def handler(request):  # noqa: ANN001
         captured.append(request)
         response = responses[min(call_counter["n"], len(responses) - 1)]
         call_counter["n"] += 1
@@ -102,7 +107,7 @@ def test_give_up_recovery_fires_only_once():
     first = mw.wrap_model_call(FakeRequest(messages=_conversation(2)), lambda r: give_up)
     assert first is give_up  # recovery response returned as-is after retry
     second_calls = []
-    mw.wrap_model_call(FakeRequest(messages=_conversation(3)), lambda r: second_calls.append(1))
+    mw.wrap_model_call(FakeRequest(messages=_conversation(3)), lambda r: second_calls.append(1) or AIMessage(content=""))
     assert len(second_calls) == 1  # guardrail spent, subsequent give-ups pass through
 
 
@@ -189,7 +194,7 @@ def test_narration_recovery_fires_only_once():
     narration = AIMessage(content="Let me check the next table.")
     mw.wrap_model_call(FakeRequest(messages=_conversation(3)), lambda r: narration)
     calls: list[int] = []
-    mw.wrap_model_call(FakeRequest(messages=_conversation(4)), lambda r: calls.append(1))
+    mw.wrap_model_call(FakeRequest(messages=_conversation(4)), lambda r: calls.append(1) or AIMessage(content=""))
     assert len(calls) == 1  # guardrail spent
 
 
@@ -198,7 +203,7 @@ async def test_async_give_up_recovery():
     captured: list[FakeRequest] = []
     responses = iter([AIMessage(content="I could not find it."), AIMessage(content="42")])
 
-    async def handler(request: FakeRequest):
+    async def handler(request):  # noqa: ANN001
         captured.append(request)
         return next(responses)
 

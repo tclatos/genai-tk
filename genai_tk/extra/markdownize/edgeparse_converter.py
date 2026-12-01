@@ -24,7 +24,7 @@ class EdgeParseConverter(DocumentConverter):
     def _sync_convert(self, path: Path) -> str:
         """Execute edgeparse conversion synchronously."""
         try:
-            import edgeparse
+            import edgeparse  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
         except ImportError as e:
             raise ImportError("edgeparse is required for EdgeParseConverter. Install with 'uv add edgeparse'.") from e
 

@@ -252,7 +252,7 @@ class EmbeddingsStore(BaseModel):
         Only supported for Chroma backends.
         """
         if "ChromaBackend" in (self.backend or ""):
-            return self.get_vector_store()._collection.count()  # type: ignore[attr-defined]
+            return self.get_vector_store()._collection.count()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
         raise NotImplementedError(f"document_count() not supported for backend '{self.backend}'")
 
     def get_stats(self) -> dict[str, Any]:

@@ -106,7 +106,7 @@ class TrajectoryCommands(CliTopCommand):
                 console.print(f"[red]Run '{run_id}' not found in store {store().root}[/red]")
                 raise typer.Exit(1)
             if tui or fmt == "tui":
-                from genai_tk.cli.trajectory_tui import TrajectoryTuiApp
+                from genai_tk.cli.trajectory_tui import TrajectoryTuiApp  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
                 app = TrajectoryTuiApp(initial_run_id=run_id, store=store())
                 app.run()

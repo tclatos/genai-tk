@@ -188,7 +188,7 @@ def test_retriever_with_empty_documents() -> None:
     try:
         retriever = BM25FastRetriever.from_documents(documents=[], k=2)
         # If creation succeeds, test that it returns empty results
-        results = retriever.get_relevant_documents("test query")
+        results = retriever.get_relevant_documents("test query")  # ty: ignore[missing-attribute]
         assert len(results) == 0
     except ValueError:
         # If creation fails with empty documents, that's also acceptable behavior

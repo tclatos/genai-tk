@@ -2,6 +2,7 @@
 
 import base64
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -18,6 +19,12 @@ from genai_tk.core.factories.llm_factory import (
     upscale_small_image,
     validate_llm_capabilities,
 )
+
+
+def _block(value: Any) -> dict[str, Any]:
+    """Return a message-content element typed as a block dict (helpers build dicts)."""
+    return cast("dict[str, Any]", value)
+
 
 
 def test_format_file_content_block_with_bytes() -> None:
@@ -94,8 +101,8 @@ def test_create_pdf_message() -> None:
     assert isinstance(msg.content, list)
     assert len(msg.content) == 2
     assert msg.content[0] == {"type": "text", "text": "Extract data"}
-    assert msg.content[1]["type"] == "file"
-    assert msg.content[1]["file"]["filename"] == "my_doc.pdf"
+    assert _block(msg.content[1])["type"] == "file"
+    assert _block(msg.content[1])["file"]["filename"] == "my_doc.pdf"
 
 
 def test_create_multimodal_message_mixed() -> None:
@@ -111,9 +118,9 @@ def test_create_multimodal_message_mixed() -> None:
 
     assert isinstance(msg, HumanMessage)
     assert len(msg.content) == 3
-    assert msg.content[0]["type"] == "text"
-    assert msg.content[1]["type"] == "file"
-    assert msg.content[2]["type"] == "image_url"
+    assert _block(msg.content[0])["type"] == "text"
+    assert _block(msg.content[1])["type"] == "file"
+    assert _block(msg.content[2])["type"] == "image_url"
 
 
 def test_llm_factory_multimodal_methods(fake_llm_id: str) -> None:
@@ -122,7 +129,7 @@ def test_llm_factory_multimodal_methods(fake_llm_id: str) -> None:
     raw_pdf = b"%PDF-1.4 dummy"
     msg = factory.create_pdf_message(prompt="Summarize", pdf=raw_pdf, filename="contract.pdf")
     assert isinstance(msg, HumanMessage)
-    assert msg.content[0]["text"] == "Summarize"
+    assert _block(msg.content[0])["text"] == "Summarize"
 
     block = factory.format_file_block(raw_pdf, filename="doc.pdf")
     assert block["type"] == "file"
@@ -230,8 +237,8 @@ def test_create_image_message() -> None:
     assert isinstance(msg, HumanMessage)
     assert len(msg.content) == 2
     assert msg.content[0] == {"type": "text", "text": "Inspect this chart"}
-    assert msg.content[1]["type"] == "image_url"
-    assert msg.content[1]["image_url"]["detail"] == "high"
+    assert _block(msg.content[1])["type"] == "image_url"
+    assert _block(msg.content[1])["image_url"]["detail"] == "high"
 
 
 def test_create_image_prompt_messages() -> None:
@@ -246,7 +253,7 @@ def test_create_image_prompt_messages() -> None:
     assert isinstance(messages[0], SystemMessage)
     assert messages[0].content == "You are a vision assistant."
     assert isinstance(messages[1], HumanMessage)
-    assert messages[1].content[0]["text"] == "Describe image"
+    assert _block(messages[1].content[0])["text"] == "Describe image"
 
 
 def test_llm_factory_image_methods(fake_llm_id: str) -> None:

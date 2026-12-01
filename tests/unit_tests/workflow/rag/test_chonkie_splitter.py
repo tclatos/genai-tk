@@ -35,7 +35,7 @@ class TestChonkieTextSplitterInitialization:
 
         chef = MarkdownChef()
         with pytest.raises(ValueError, match="Cannot specify both"):
-            ChonkieTextSplitter(chunker=chef, chunker_type="markdown")
+            ChonkieTextSplitter(chunker=chef, chunker_type="markdown")  # ty: ignore[invalid-argument-type]
 
     def test_init_with_custom_encoding(self) -> None:
         """Test initialization with custom encoding name."""

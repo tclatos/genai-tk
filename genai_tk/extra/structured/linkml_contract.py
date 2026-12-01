@@ -251,18 +251,18 @@ class LinkMLContract:
                 getattr(enum_def, attr, None) for attr in ("reachable_from", "matches", "concepts", "minus", "include")
             )
             if hasattr(enum_def, "permissible_values") and enum_def.permissible_values:
-                for pv_name, pv in enum_def.permissible_values.items():
+                for pv_name, pv in enum_def.permissible_values.items():  # ty: ignore[missing-union-attribute]
                     pv_key = str(pv_name)
-                    pv_desc = pv.description or pv.title or ""
+                    pv_desc = pv.description or pv.title or ""  # ty: ignore[missing-union-attribute]
                     # Preserve every permissible value even when undescribed
                     values_map[pv_key] = pv_desc
                     if getattr(pv, "is_a", None):
-                        hierarchy_map[pv_key] = str(pv.is_a)
+                        hierarchy_map[pv_key] = str(pv.is_a)  # ty: ignore[missing-union-attribute]
                     pv_aliases = getattr(pv, "aliases", None)
                     if pv_aliases:
                         aliases_map[pv_key] = [str(a) for a in pv_aliases]
                     if getattr(pv, "meaning", None):
-                        meanings_map[pv_key] = str(pv.meaning)
+                        meanings_map[pv_key] = str(pv.meaning)  # ty: ignore[missing-union-attribute]
             enums_doc[enum_name] = EnumDocumentation(
                 description=enum_desc,
                 values=values_map,
@@ -494,7 +494,7 @@ class LinkMLContract:
                 # Also collect native LinkML slot.examples when prompt.examples is absent
                 native_examples: list[str] = []
                 if not examples and getattr(slot, "examples", None):
-                    for ex in slot.examples:
+                    for ex in slot.examples:  # ty: ignore[not-iterable]
                         ex_val = getattr(ex, "value", None)
                         ex_desc = getattr(ex, "description", None)
                         if ex_val is not None:
@@ -558,7 +558,7 @@ class LinkMLContract:
 
         gen = PydanticGenerator(
             str(self.schema_path),
-            extra_fields=extra_fields,
+            extra_fields=extra_fields,  # ty: ignore[invalid-argument-type]
             empty_list_for_multivalued_slots=empty_list_for_multivalued_slots,
         )
         code = gen.serialize()

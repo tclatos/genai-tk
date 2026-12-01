@@ -266,7 +266,7 @@ def validate_linkml_for_extraction(
         )
         return LinkMLValidationReport(schema_path=str(resolved_path), root_class=effective_root, issues=issues)
 
-    if effective_root and getattr(all_classes[effective_root], "abstract", False):
+    if effective_root and getattr(all_classes[effective_root], "abstract", False):  # ty: ignore[invalid-argument-type]
         issues.append(
             ValidationIssue(
                 code="ABSTRACT_ROOT_CLASS",
@@ -296,7 +296,7 @@ def validate_linkml_for_extraction(
 
     # 2. Class & slot checks
     for cls_name in checked_classes:
-        cls_def = all_classes[cls_name]
+        cls_def = all_classes[cls_name]  # ty: ignore[invalid-argument-type]
 
         # Check suspect annotation keys on class
         for akey in _get_annotation_keys(getattr(cls_def, "annotations", None)):
@@ -380,7 +380,7 @@ def validate_linkml_for_extraction(
 
             # Class-range checks
             if slot_range in all_classes:
-                target_cls = all_classes[slot_range]
+                target_cls = all_classes[slot_range]  # ty: ignore[invalid-argument-type]
                 has_id = _class_has_identifier_or_key(sv, slot_range)
 
                 if slot.multivalued and has_id:
@@ -483,7 +483,7 @@ def validate_linkml_for_extraction(
 
     # 3. Enum & taxonomy checks
     for enum_name in checked_enums:
-        enum_def = all_enums[enum_name]
+        enum_def = all_enums[enum_name]  # ty: ignore[invalid-argument-type]
         elem = f"enum:{enum_name}"
 
         # Dynamic enum check
@@ -535,7 +535,7 @@ def validate_linkml_for_extraction(
             continue
 
         # Missing PV descriptions
-        missing_desc = [pv_name for pv_name, pv in pvs.items() if not (pv.description or pv.title)]
+        missing_desc = [pv_name for pv_name, pv in pvs.items() if not (pv.description or pv.title)]  # ty: ignore[missing-union-attribute]
         if missing_desc:
             sample = ", ".join(missing_desc[:5])
             suffix = f" (+{len(missing_desc) - 5} more)" if len(missing_desc) > 5 else ""
@@ -583,7 +583,7 @@ def validate_linkml_for_extraction(
         try:
             gen = PydanticGenerator(
                 str(resolved_path),
-                extra_fields=extra_fields,
+                extra_fields=extra_fields,  # ty: ignore[invalid-argument-type]
                 empty_list_for_multivalued_slots=empty_list_for_multivalued_slots,
             )
             code = gen.serialize()

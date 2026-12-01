@@ -153,7 +153,7 @@ def _patch_deer_flow_docker_ulimits() -> None:
                         cmd = [cmd[0], cmd[1], "--ulimit", "core=0", *cmd[2:]]
                 return _orig_sub_run(cmd, *r_args, **r_kwargs)
 
-            subprocess.run = _intercept_run
+            subprocess.run = _intercept_run  # ty: ignore[invalid-assignment]
             try:
                 return _orig_start_container(self, *args, **kwargs)
             finally:
@@ -190,8 +190,8 @@ def _patch_deer_flow_config_caching() -> None:
                 _cfg_mod._app_config_is_custom = True
             return result
 
-        _cfg_mod._load_and_cache_app_config = _patched
-        _cfg_mod._genai_tk_patched = True
+        _cfg_mod._load_and_cache_app_config = _patched  # ty: ignore[invalid-assignment]
+        _cfg_mod._genai_tk_patched = True  # ty: ignore[missing-attribute]
         logger.debug("Patched deer-flow _load_and_cache_app_config for explicit config_path support")
     except Exception as exc:
         logger.debug(f"Could not patch deer-flow config caching (non-critical): {exc}")
@@ -240,8 +240,8 @@ def _patch_deer_flow_print() -> None:
         else:
             _orig_print(*args, **kwargs)
 
-    builtins.print = _filtered_print  # type: ignore[assignment]
-    builtins._deer_flow_print_patched = True  # type: ignore[attr-defined]
+    builtins.print = _filtered_print  # type: ignore[assignment]  # ty: ignore[invalid-assignment]  # paired: mypy ignores this line too
+    builtins._deer_flow_print_patched = True  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     logger.debug("DeerFlow print suppression patch applied")
 
 
@@ -413,7 +413,7 @@ class EmbeddedDeerFlowClient:
 
                     relay_handler = get_relay_callback_handler()
                     if relay_handler is not None:
-                        existing = list(config.get("callbacks") or [])
+                        existing = list(config.get("callbacks") or [])  # ty: ignore[invalid-argument-type]
                         if relay_handler not in existing:
                             config["callbacks"] = [*existing, relay_handler]
                 except Exception as exc:
@@ -627,7 +627,7 @@ class EmbeddedDeerFlowClient:
                 "subagent_enabled": subagent_enabled,
             }
         }
-        self._client._ensure_agent(config)  # noqa: SLF001 — see docstring; guarded by contract test
+        self._client._ensure_agent(config)  # noqa: SLF001 — see docstring; guarded by contract test  # ty: ignore[invalid-argument-type]
         return self._client._agent  # noqa: SLF001
 
     # ------------------------------------------------------------------
@@ -678,7 +678,7 @@ def _translate_event(ev: Any) -> list[StreamEvent]:
             from deerflow.client import StreamEvent as _cls  # type: ignore[import]
         except ImportError:
             try:
-                from src.client import StreamEvent as _cls  # type: ignore[import]
+                from src.client import StreamEvent as _cls  # type: ignore[import]  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
             except ImportError:
                 return []
 

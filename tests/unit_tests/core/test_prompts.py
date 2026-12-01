@@ -47,13 +47,13 @@ class TestPromptUtils:
     def test_def_prompt_with_system(self):
         """Test prompt creation with system message."""
         prompt = def_prompt(system="You are helpful", user="Hello")
-        messages = prompt.messages
+        messages = prompt.messages  # ty: ignore[missing-attribute]
         assert len(messages) == 2
 
     def test_def_prompt_with_other_messages(self):
         """Test prompt creation with additional messages."""
         prompt = def_prompt(system="You are helpful", user="Hello", other_msg={"placeholder": "{scratchpad}"})
-        messages = prompt.messages
+        messages = prompt.messages  # ty: ignore[missing-attribute]
         assert len(messages) == 3
 
     def test_def_prompt_dedent_removes_common_whitespace(self):
@@ -70,18 +70,18 @@ class TestPromptUtils:
         prompt = def_prompt(system=system_msg, user=user_msg)
 
         # Check that common leading whitespace is removed
-        system_str = str(prompt.messages[0])
+        system_str = str(prompt.messages[0])  # ty: ignore[missing-attribute]
         assert "You are a helpful assistant." in system_str
         assert "Always be polite." in system_str
 
-        user_str = str(prompt.messages[1])
+        user_str = str(prompt.messages[1])  # ty: ignore[missing-attribute]
         assert "Hello, can you help me?" in user_str
         assert "I have a question." in user_str
 
     def test_def_prompt_none_system(self):
         """Test prompt creation with None system message."""
         prompt = def_prompt(system=None, user="Hello")
-        messages = prompt.messages
+        messages = prompt.messages  # ty: ignore[missing-attribute]
         assert len(messages) == 1
 
     def test_dict_input_message_basic(self):

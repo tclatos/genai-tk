@@ -198,7 +198,7 @@ class ConfigModel(BaseModel, ABC):
                         if isinstance(raw_val, (DictConfig, ListConfig)):
                             raw_val = OmegaConf.to_container(raw_val, resolve=True)
                         if isinstance(raw_val, dict):
-                            return raw_val
+                            return raw_val  # ty: ignore[invalid-explicit-return]
             except Exception:
                 pass
 
@@ -446,7 +446,7 @@ def _parse_source(source: str | Path | dict[str, Any], *, resolve: bool = True) 
         if resolve:
             return _load_file_with_context(source)
         cfg = OmegaConf.load(source)
-        return OmegaConf.to_container(cfg, resolve=False)  # type: ignore[return-value]
+        return OmegaConf.to_container(cfg, resolve=False)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]  # paired: mypy ignores this line too
 
     if isinstance(source, str):
         import yaml as _yaml

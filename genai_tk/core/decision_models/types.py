@@ -67,21 +67,21 @@ class NoulCriteria(BaseModel):
 class Noul(BaseQuestion):
     """Binary decision asking whether an assertion is true, returning the probability of yes."""
 
-    type: Literal["noul"] = "noul"
+    type: Literal["noul"] = "noul"  # ty: ignore[incompatible-mutable-override]
     criteria: NoulCriteria | dict[str, JsonValue] | None = None
 
 
 class Choice(BaseQuestion):
     """Categorical decision choosing one label among supplied candidate criteria."""
 
-    type: Literal["choice"] = "choice"
+    type: Literal["choice"] = "choice"  # ty: ignore[incompatible-mutable-override]
     criteria: dict[str, JsonValue] = Field(min_length=1)
 
 
 class Score(BaseQuestion):
     """Ordinal decision scoring the state against an ordered rubric list."""
 
-    type: Literal["score"] = "score"
+    type: Literal["score"] = "score"  # ty: ignore[incompatible-mutable-override]
     criteria: list[JsonValue] = Field(min_length=2)
 
 
@@ -107,14 +107,14 @@ class BaseAnswer(BaseModel):
 class NoulAnswer(BaseAnswer):
     """Answer for a binary Noul question."""
 
-    type: Literal["noul"] = "noul"
+    type: Literal["noul"] = "noul"  # ty: ignore[incompatible-mutable-override]
     noul: float = Field(ge=0.0, le=1.0)
 
 
 class ChoiceAnswer(BaseAnswer):
     """Answer for a categorical Choice question."""
 
-    type: Literal["choice"] = "choice"
+    type: Literal["choice"] = "choice"  # ty: ignore[incompatible-mutable-override]
     choice: str
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     probabilities: dict[str, float] = Field(default_factory=dict)
@@ -123,7 +123,7 @@ class ChoiceAnswer(BaseAnswer):
 class ScoreAnswer(BaseAnswer):
     """Answer for an ordinal Score question."""
 
-    type: Literal["score"] = "score"
+    type: Literal["score"] = "score"  # ty: ignore[incompatible-mutable-override]
     score: float
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     probabilities: dict[int, float] = Field(default_factory=dict)

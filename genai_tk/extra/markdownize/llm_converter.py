@@ -55,7 +55,7 @@ class LLMConverter(DocumentConverter):
         """Convert a document file to Markdown text using the configured LLM."""
         from langchain_core.messages import HumanMessage
 
-        factory = LlmFactory(llm=self.llm, temperature=self.temperature, **self.extra_params)
+        factory = LlmFactory(llm=self.llm, temperature=self.temperature, **self.extra_params)  # ty: ignore[pydantic-discarded-extra-argument]
         model = self._get_model()
         prompt = self.prompt_template or DEFAULT_SYSTEM_PROMPT
         suffix = path.suffix.lower()

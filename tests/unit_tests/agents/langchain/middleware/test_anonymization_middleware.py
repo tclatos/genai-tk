@@ -6,7 +6,8 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain.agents.middleware.types import AgentState
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
 from genai_tk.agents.langchain.middleware.anonymization_middleware import (
     AnonymizationConfig,
@@ -40,17 +41,12 @@ def _make_runtime(thread_id: str = "thread-1") -> MagicMock:
     return runtime
 
 
-def _make_state(content: str | list[Any], extra_messages: list = []) -> dict[str, Any]:
-    return {"messages": [*extra_messages, HumanMessage(content=content)]}
+def _make_state(content: str | list[Any], extra_messages: list = []) -> AgentState:
+    return AgentState(messages=[*extra_messages, HumanMessage(content=content)])
 
 
-def _make_ai_state(human_content: str, ai_content: str) -> dict[str, Any]:
-    return {
-        "messages": [
-            HumanMessage(content=human_content),
-            AIMessage(content=ai_content),
-        ]
-    }
+def _make_ai_state(human_content: str, ai_content: str) -> AgentState:
+    return AgentState(messages=[HumanMessage(content=human_content), AIMessage(content=ai_content)])
 
 
 # ---------------------------------------------------------------------------
@@ -87,7 +83,7 @@ class TestBeforeModel:
         middleware = AnonymizationMiddleware(config=_minimal_config())
         runtime = _make_runtime()
 
-        result = middleware.before_model({"messages": []}, runtime)
+        result = middleware.before_model(AgentState(messages=[]), runtime)
 
         assert result is None
 
@@ -95,12 +91,12 @@ class TestBeforeModel:
         middleware = AnonymizationMiddleware(config=_minimal_config())
         runtime = _make_runtime()
 
-        messages = [
+        messages: list[AnyMessage] = [
             HumanMessage(content="First: alice@example.com"),
             AIMessage(content="Noted"),
             HumanMessage(content="Second: bob@example.com"),
         ]
-        state = {"messages": messages}
+        state = AgentState(messages=messages)
 
         result = middleware.before_model(state, runtime)
 
@@ -169,7 +165,7 @@ class TestAfterModel:
             pytest.skip("Email not in mapping")
 
         # Now deanonymize — LLM response contains the fake email
-        ai_state = {"messages": [AIMessage(content=f"I'll email {fake_email} now.")]}
+        ai_state = AgentState(messages=[AIMessage(content=f"I'll email {fake_email} now.")])
         after_result = middleware.after_model(ai_state, runtime)
 
         assert after_result is not None
@@ -181,7 +177,7 @@ class TestAfterModel:
         middleware = AnonymizationMiddleware(config=_minimal_config())
         runtime = _make_runtime("empty-thread")
 
-        state = {"messages": [AIMessage(content="Nothing was anonymized")]}
+        state = AgentState(messages=[AIMessage(content="Nothing was anonymized")])
         result = middleware.after_model(state, runtime)
 
         assert result is None
@@ -192,7 +188,7 @@ class TestAfterModel:
         # Inject a mapping manually
         middleware._mapping["thread-1"] = {"alice@example.com": "fake@test.com"}
 
-        state = {"messages": [HumanMessage(content="No AI here")]}
+        state = AgentState(messages=[HumanMessage(content="No AI here")])
         result = middleware.after_model(state, runtime)
 
         assert result is None

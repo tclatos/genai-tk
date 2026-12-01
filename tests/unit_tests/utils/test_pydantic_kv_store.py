@@ -59,7 +59,7 @@ def test_dict_key_deterministic() -> None:
 
 def test_invalid_key_type_raises() -> None:
     with pytest.raises(ValueError):
-        _make_key(123)  # type: ignore[arg-type]
+        _make_key(123)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
 
 async def test_save_and_load(store: PydanticStore, test_model: SampleModel) -> None:
@@ -104,8 +104,8 @@ async def test_multiple_model_types(store: PydanticStore) -> None:
 
     r1 = await store.load_object("k1")
     r2 = await store2.load_object("k2")
-    assert r1.name == "m1"
-    assert r2.title == "m2"
+    assert r1.name == "m1"  # ty: ignore[missing-union-attribute]
+    assert r2.title == "m2"  # ty: ignore[missing-union-attribute]
 
 
 async def test_invalid_store_id_raises(test_model: SampleModel) -> None:

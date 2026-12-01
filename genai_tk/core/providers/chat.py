@@ -60,8 +60,8 @@ def _patch_langchain_openai_client_cache() -> None:
             _loop_clients[key] = _client_utils._build_async_httpx_client(base_url, timeout, socket_options)
         return _loop_clients[key]
 
-    _loop_aware_get_default_async_httpx_client._genai_tk_loop_aware = True  # type: ignore[attr-defined]
-    lc_base._get_default_async_httpx_client = _loop_aware_get_default_async_httpx_client
+    _loop_aware_get_default_async_httpx_client._genai_tk_loop_aware = True  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
+    lc_base._get_default_async_httpx_client = _loop_aware_get_default_async_httpx_client  # ty: ignore[invalid-assignment]
 
 
 _patch_langchain_openai_client_cache()
@@ -314,7 +314,7 @@ class HuggingFaceChat(BaseChatModel):
 
         # HuggingFaceEndpoint derives its required `model` field from `repo_id`
         # via a model validator; passing both raises a ValidationError.
-        endpoint = HuggingFaceEndpoint(
+        endpoint = HuggingFaceEndpoint(  # ty: ignore[missing-argument]
             repo_id=model,
             task="text-generation",
             do_sample=False,

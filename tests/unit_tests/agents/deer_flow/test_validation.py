@@ -81,7 +81,7 @@ def test_validate_mode_invalid():
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
-        DeerFlowProfile(name="test", mode="invalid_mode")  # type: ignore[arg-type]
+        DeerFlowProfile(name="test", mode="invalid_mode")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
 
 def test_validate_mcp_servers_empty():
@@ -136,8 +136,8 @@ def test_validate_mcp_servers_invalid(monkeypatch):
     error = exc_info.value
     assert "invalid_server" in error.invalid_servers
     assert "another_invalid" in error.invalid_servers
-    assert "math" in error.available_servers
-    assert "weather" in error.available_servers
+    assert "math" in error.available_servers  # ty: ignore[unsupported-operator]
+    assert "weather" in error.available_servers  # ty: ignore[unsupported-operator]
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +151,7 @@ def test_validate_and_normalize_sandbox_local():
     assert validate_and_normalize_sandbox("LOCAL") == "local"
     assert validate_and_normalize_sandbox("  local  ") == "local"
     assert validate_and_normalize_sandbox("") == "local"
-    assert validate_and_normalize_sandbox(None) == "local"
+    assert validate_and_normalize_sandbox(None) == "local"  # ty: ignore[invalid-argument-type]
 
 
 def test_validate_and_normalize_sandbox_docker():
@@ -282,7 +282,7 @@ class TestResolveMiddlewares:
         class _MW:
             pass
 
-        mod._MW = _MW  # type: ignore[attr-defined]
+        mod._MW = _MW  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
         sys.modules["_test_mw_mod"] = mod
         monkeypatch.setitem(sys.modules, "_test_mw_mod", mod)
 
@@ -336,8 +336,8 @@ class TestResolveMiddlewares:
             def __init__(self) -> None:
                 call_order.append("MW2")
 
-        mod._MW1 = _MW1  # type: ignore[attr-defined]
-        mod._MW2 = _MW2  # type: ignore[attr-defined]
+        mod._MW1 = _MW1  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
+        mod._MW2 = _MW2  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
         sys.modules["_test_mw_multi"] = mod
         monkeypatch.setitem(sys.modules, "_test_mw_multi", mod)
 

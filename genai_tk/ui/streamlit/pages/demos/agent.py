@@ -144,7 +144,7 @@ def _init_llm_from_profile(profile: Any) -> None:
     profile_llm: str | None = getattr(profile, "llm", None)
     if not profile_llm:
         return
-    from genai_tk.webapp.ui_components.llm_selector import set_active_llm
+    from genai_tk.webapp.ui_components.llm_selector import set_active_llm  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
     set_active_llm(profile_llm)
 

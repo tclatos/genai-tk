@@ -178,7 +178,7 @@ def _resolve_builder_class(type_str: str) -> Any:
     """
     import importlib
 
-    from genai_tk.core.retrievers import ALIASES  # type: ignore[attr-defined]
+    from genai_tk.core.retrievers import ALIASES  # type: ignore[attr-defined]  # ty: ignore[missing-module-member]  # paired: mypy ignores this line too
 
     if not type_str:
         raise ValueError("Retriever config is missing the required 'type' field.")
@@ -768,7 +768,7 @@ class RetrieverFactory:
         # ZeroEntropyRetriever's custom __init__ forwards unknown kwargs (including
         # the `config` pydantic field) to BaseModel via super().__init__(**kwargs).
         return ManagedRetriever(
-            retriever=ZeroEntropyRetriever(config=ze_cfg),  # type: ignore[call-arg]
+            retriever=ZeroEntropyRetriever(config=ze_cfg),  # type: ignore[call-arg]  # ty: ignore[missing-argument]  # paired: mypy ignores this line too
             store=None,
             default_k=cfg.k,
             config_tag=config_tag,
@@ -784,7 +784,7 @@ def _build_compressor(cfg: RerankedRetrieverConfig) -> Any:
     """Build a LangChain document compressor from a RerankedRetrieverConfig."""
     if cfg.reranker == "cohere":
         try:
-            from langchain_cohere import CohereRerank  # type: ignore[import-untyped]
+            from langchain_cohere import CohereRerank  # type: ignore[import-untyped]  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
         except ImportError as exc:
             raise ImportError("langchain-cohere required. Install: uv add langchain-cohere") from exc
         return CohereRerank(model=cfg.reranker_model or "rerank-english-v3.0", top_n=cfg.top_k)
@@ -792,7 +792,7 @@ def _build_compressor(cfg: RerankedRetrieverConfig) -> Any:
     if cfg.reranker == "cross_encoder":
         try:
             from langchain_classic.retrievers.document_compressors import CrossEncoderReranker
-            from langchain_huggingface.cross_encoders import HuggingFaceCrossEncoder
+            from langchain_huggingface.cross_encoders import HuggingFaceCrossEncoder  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
         except ImportError as exc:
             raise ImportError(
                 "langchain-huggingface required for cross-encoder. Install: uv add langchain-huggingface"

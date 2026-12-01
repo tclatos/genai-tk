@@ -270,7 +270,7 @@ def rag_file_ingestion_flow(
                     pass
 
     if cache is not None and manifest_path is not None:
-        Path(manifest_dir).mkdir(parents=True, exist_ok=True)  # type: ignore[arg-type]
+        Path(manifest_dir).mkdir(parents=True, exist_ok=True)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
         cache.save(manifest_path)
 
     logger.info("Completed: {} files, {} chunks", len(files_to_process), total_chunks)

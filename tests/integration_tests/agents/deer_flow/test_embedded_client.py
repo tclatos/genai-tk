@@ -139,7 +139,7 @@ async def test_middleware_is_invoked(deer_flow_config) -> None:
         events.append(_event)
 
     if all(isinstance(e, ErrorEvent) for e in events):
-        errors = "; ".join(e.message or "(empty)" for e in events)
+        errors = "; ".join(e.message or "(empty)" for e in events)  # ty: ignore[missing-union-attribute]
         pytest.skip(f"DeerFlow agent returned only error(s) — likely infrastructure/LLM issue: {errors}")
 
     # At minimum the RecordingMiddleware.calls list should exist (no exception raised).

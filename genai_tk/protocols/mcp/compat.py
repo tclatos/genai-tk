@@ -1,4 +1,9 @@
-"""Compatibility shims for MCP 2.x with legacy consumers."""
+"""Compatibility shims for MCP 2.x with legacy consumers.
+
+Every assignment below intentionally injects attributes/modules that the typed
+mcp package does not declare, so the lines carry blanket ``# type: ignore``
+comments (honored by both mypy and ty).
+"""
 
 from __future__ import annotations
 
@@ -16,12 +21,12 @@ def install_mcp_compat_shims() -> None:
 
     # 1. Alias FastMCP class and error in mcpserver if not present
     if not hasattr(mcpserver, "FastMCP"):
-        mcpserver.FastMCP = mcpserver.MCPServer  # type: ignore[attr-defined]
+        mcpserver.FastMCP = mcpserver.MCPServer  # type: ignore
     try:
         import mcp.server.mcpserver.exceptions as mcp_exc
 
         if not hasattr(mcp_exc, "FastMCPError") and hasattr(mcp_exc, "MCPServerError"):
-            mcp_exc.FastMCPError = mcp_exc.MCPServerError  # type: ignore[attr-defined]
+            mcp_exc.FastMCPError = mcp_exc.MCPServerError  # type: ignore
     except Exception:
         pass
 
@@ -31,14 +36,14 @@ def install_mcp_compat_shims() -> None:
         import mcp.shared.context as shared_context
 
         if not hasattr(shared_context, "RequestContext") and hasattr(server_context, "ServerRequestContext"):
-            shared_context.RequestContext = server_context.ServerRequestContext  # type: ignore[attr-defined]
+            shared_context.RequestContext = server_context.ServerRequestContext  # type: ignore
     except Exception:
         pass
 
     # 3. Session shims
     if "mcp.shared.session" not in sys.modules:
         session_mod = types.ModuleType("mcp.shared.session")
-        session_mod.ProgressFnT = object  # type: ignore[attr-defined]
+        session_mod.ProgressFnT = object  # type: ignore
         sys.modules["mcp.shared.session"] = session_mod
 
     # 4. Version shims
@@ -56,7 +61,7 @@ def install_mcp_compat_shims() -> None:
         import mcp.server.mcpserver.server as server_mod
 
         if not hasattr(server_mod, "FastMCP"):
-            server_mod.FastMCP = server_mod.MCPServer  # type: ignore[attr-defined]
+            server_mod.FastMCP = server_mod.MCPServer  # type: ignore
         sys.modules["mcp.server.fastmcp.server"] = server_mod
     except Exception:
         pass
@@ -110,9 +115,9 @@ def install_mcp_compat_shims() -> None:
 
         if hasattr(mcp, "MCPError"):
             if not hasattr(mcp, "McpError"):
-                mcp.McpError = mcp.MCPError  # type: ignore[attr-defined]
+                mcp.McpError = mcp.MCPError  # type: ignore
             if not hasattr(mcp_types, "McpError"):
-                mcp_types.McpError = mcp.MCPError  # type: ignore[attr-defined]
+                mcp_types.McpError = mcp.MCPError  # type: ignore
     except Exception:
         pass
 
@@ -120,7 +125,7 @@ def install_mcp_compat_shims() -> None:
         import mcp.shared.exceptions as shared_exc
 
         if hasattr(shared_exc, "MCPError") and not hasattr(shared_exc, "McpError"):
-            shared_exc.McpError = shared_exc.MCPError  # type: ignore[attr-defined]
+            shared_exc.McpError = shared_exc.MCPError  # type: ignore
     except Exception:
         pass
 
@@ -129,16 +134,16 @@ def install_mcp_compat_shims() -> None:
         import mcp.types as mcp_types
 
         if hasattr(mcp_types, "Tool") and not hasattr(mcp_types.Tool, "inputSchema"):
-            mcp_types.Tool.inputSchema = property(lambda self: self.input_schema)  # type: ignore[attr-defined]
+            mcp_types.Tool.inputSchema = property(lambda self: self.input_schema)  # type: ignore
         if hasattr(mcp_types, "CallToolResult"):
             if not hasattr(mcp_types.CallToolResult, "isError"):
-                mcp_types.CallToolResult.isError = property(lambda self: self.is_error)  # type: ignore[attr-defined]
+                mcp_types.CallToolResult.isError = property(lambda self: self.is_error)  # type: ignore
             if not hasattr(mcp_types.CallToolResult, "structuredContent"):
-                mcp_types.CallToolResult.structuredContent = property(  # type: ignore[attr-defined]
+                mcp_types.CallToolResult.structuredContent = property(  # type: ignore
                     lambda self: getattr(self, "structured_content", None)
                 )
         if hasattr(mcp_types, "ListToolsResult") and not hasattr(mcp_types.ListToolsResult, "nextCursor"):
-            mcp_types.ListToolsResult.nextCursor = property(lambda self: self.next_cursor)  # type: ignore[attr-defined]
+            mcp_types.ListToolsResult.nextCursor = property(lambda self: self.next_cursor)  # type: ignore
     except Exception:
         pass
 

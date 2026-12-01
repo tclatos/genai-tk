@@ -69,7 +69,7 @@ def _get_clean_schema_model(model: type[T]) -> type[T]:
     """Return a cached subclass of ``model`` whose ``model_json_schema()`` omits ``linkml_meta``."""
     cached = _CLEAN_SCHEMA_MODEL_CACHE.get(model)
     if cached is not None:
-        return cached  # type: ignore[return-value]
+        return cached  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]  # paired: mypy ignores this line too
 
     try:
         has_linkml_meta = "linkml_meta" in json.dumps(model.model_json_schema())
@@ -80,7 +80,8 @@ def _get_clean_schema_model(model: type[T]) -> type[T]:
         _CLEAN_SCHEMA_MODEL_CACHE[model] = model
         return model
 
-    class _CleanSchemaModel(model):  # type: ignore[valid-type, misc]
+    # ty cannot resolve the MRO of a dynamically-parametrized base class.
+    class _CleanSchemaModel(model):  # type: ignore[valid-type, misc]  # ty: ignore[shadowed-type-variable, unsupported-base]
         @classmethod
         def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
             cleaned = clean_json_schema(super().model_json_schema(*args, **kwargs))
@@ -92,7 +93,7 @@ def _get_clean_schema_model(model: type[T]) -> type[T]:
     _CleanSchemaModel.__qualname__ = model.__qualname__
     _CleanSchemaModel.__doc__ = model.__doc__
     _CLEAN_SCHEMA_MODEL_CACHE[model] = _CleanSchemaModel
-    return _CleanSchemaModel  # type: ignore[return-value]
+    return _CleanSchemaModel  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]  # paired: mypy ignores this line too
 
 
 def _format_template_value(value: Any) -> str:

@@ -666,7 +666,7 @@ class AioSandboxBackend(SandboxBackendProtocol, BaseModel):
         result = await self.aglob(pattern, path=path)
         return result.matches or []
 
-    async def aglob(self, pattern: str, path: str = "/"):  # type: ignore[override]
+    async def aglob(self, pattern: str, path: str = "/"):  # type: ignore[override]  # ty: ignore[incompatible-method-override]  # paired: mypy ignores this line too
         """Find files matching a glob pattern.
 
         Args:

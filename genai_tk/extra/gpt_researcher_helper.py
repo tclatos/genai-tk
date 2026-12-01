@@ -15,7 +15,7 @@ from genai_tk.core.factories.llm_factory import LlmFactory
 from genai_tk.core.providers import get_provider_api_key
 
 try:
-    from gpt_researcher import GPTResearcher
+    from gpt_researcher import GPTResearcher  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 except ImportError as ex:
     raise ImportError(f"gpt-researcher package is required: {ex}") from ex
 

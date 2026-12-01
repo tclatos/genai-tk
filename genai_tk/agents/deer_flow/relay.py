@@ -35,7 +35,7 @@ except ImportError:
     NemoRelayMiddleware = object  # type: ignore[misc,assignment]
 
 
-class NemoRelayDeerFlowMiddleware(NemoRelayMiddleware):
+class NemoRelayDeerFlowMiddleware(NemoRelayMiddleware):  # ty: ignore[unsupported-base]
     """Route DeerFlow model/tool calls through NeMo Relay and emit semantic marks.
 
     Inherits LangChain model and tool wrapping from
@@ -80,7 +80,7 @@ class NemoRelayDeerFlowMiddleware(NemoRelayMiddleware):
         try:
             import nemo_relay
 
-            nemo_relay.scope.pop()  # type: ignore[call-arg]
+            nemo_relay.scope.pop()  # type: ignore[call-arg]  # ty: ignore[missing-argument]  # paired: mypy ignores this line too
         except Exception:
             pass
 
@@ -102,7 +102,7 @@ class NemoRelayDeerFlowMiddleware(NemoRelayMiddleware):
         try:
             import nemo_relay
 
-            nemo_relay.scope.pop()  # type: ignore[call-arg]
+            nemo_relay.scope.pop()  # type: ignore[call-arg]  # ty: ignore[missing-argument]  # paired: mypy ignores this line too
         except Exception:
             pass
 

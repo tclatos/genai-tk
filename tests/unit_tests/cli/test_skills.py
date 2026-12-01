@@ -83,7 +83,7 @@ class TestSkillInfoCategory:
         from genai_tk.main.models_skills import SkillInfo
 
         with pytest.raises(ValidationError):
-            SkillInfo(name="x", path=Path("/tmp"), source="custom", category="unknown_invalid_category")
+            SkillInfo(name="x", path=Path("/tmp"), source="custom", category="unknown_invalid_category")  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------

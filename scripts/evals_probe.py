@@ -323,9 +323,9 @@ if _enabled("multiturn"):
 
     def _run_sim():
         return run_multiturn_simulation(
-            app=scripted_app,
-            user=["What is the answer to life?", "Thanks!"],
-            max_turns=2,
+            app=scripted_app,  # ty: ignore[invalid-argument-type]
+            user=["What is the answer to life?", "Thanks!"],  # ty: ignore[invalid-argument-type]
+            max_turns=2,  # ty: ignore[invalid-argument-type]
         )
 
     result = run("2-turn simulation with scripted app", _run_sim)

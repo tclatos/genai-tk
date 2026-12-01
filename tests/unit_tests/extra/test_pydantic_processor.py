@@ -168,7 +168,7 @@ async def test_structured_extract_fast_path() -> None:
     assert isinstance(res, Resume)
     assert res.name == "Jane Doe"
     assert res.email == "jane@example.com"
-    assert "Python" in res.skills
+    assert "Python" in res.skills  # ty: ignore[unsupported-operator]
 
 
 @pytest.mark.asyncio
@@ -191,7 +191,7 @@ async def test_structured_extract_recovery_path_via_json_repair() -> None:
     assert isinstance(res, Resume)
     assert res.name == "John Doe"
     assert res.email == "john@example.com"
-    assert "Rust" in res.skills
+    assert "Rust" in res.skills  # ty: ignore[unsupported-operator]
 
 
 @pytest.mark.asyncio
@@ -206,7 +206,7 @@ async def test_structured_extract_fallback_when_with_structured_output_not_imple
     res = await linkml_extract(llm, "Extract resume", Resume)
     assert isinstance(res, Resume)
     assert res.name == "Sam Smith"
-    assert "Kubernetes" in res.skills
+    assert "Kubernetes" in res.skills  # ty: ignore[unsupported-operator]
 
 
 @pytest.mark.asyncio
@@ -252,7 +252,7 @@ def test_processor_initialization_requires_base_model() -> None:
         pass
 
     with pytest.raises(TypeError):
-        LinkMLProcessor(model_cls=NotAModel)  # type: ignore[arg-type]
+        LinkMLProcessor(model_cls=NotAModel)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # paired: mypy ignores this line too
 
 
 def test_processor_prompt_rendering_with_contract() -> None:

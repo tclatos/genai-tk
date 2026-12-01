@@ -99,7 +99,7 @@ class TestFileDigest:
     def test_all_algorithms_on_same_file(self, tmp_path: Path) -> None:
         f = tmp_path / "test.bin"
         f.write_bytes(b"test")
-        results = {algo: file_digest(f, algorithm=algo) for algo in ("xxh3_64", "xxh3_128", "sha256", "md5")}  # type: ignore
+        results = {algo: file_digest(f, algorithm=algo) for algo in ("xxh3_64", "xxh3_128", "sha256", "md5")}
         # All must be strings and different
         values = list(results.values())
         assert all(isinstance(v, str) for v in values)

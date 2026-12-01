@@ -72,7 +72,7 @@ async def test_tokens_streaming_lifecycle() -> None:
     assert isinstance(events[4], TextMessageEndEvent)
 
     assert isinstance(events[5], RunFinishedEvent)
-    assert events[5].outcome.type == "success"
+    assert events[5].outcome.type == "success"  # ty: ignore[missing-union-attribute]
 
 
 @pytest.mark.unit

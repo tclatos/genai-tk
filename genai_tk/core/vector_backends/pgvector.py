@@ -151,7 +151,7 @@ def _start_pgembed(config: PostgresConfig) -> str:
         asyncpg-compatible connection string for the embedded server.
     """
     try:
-        import pgembed  # type: ignore[import-untyped]
+        import pgembed  # type: ignore[import-untyped]  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
     except ImportError as exc:
         raise ImportError(
             "pgembed is required for embedded PostgreSQL. Install it with: uv add pgembed pgembed-pgvector"

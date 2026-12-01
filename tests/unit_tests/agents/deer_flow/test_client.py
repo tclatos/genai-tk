@@ -39,7 +39,7 @@ def _fake_src_client_module():
     # --- deerflow.client (primary path after package-based refactoring) ---
     fake_df = sys.modules.get("deerflow") or ModuleType("deerflow")
     fake_df_client = ModuleType("deerflow.client")
-    fake_df_client.StreamEvent = _FakeStreamEvent  # type: ignore[attr-defined]
+    fake_df_client.StreamEvent = _FakeStreamEvent  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     prev_df = sys.modules.get("deerflow")
     prev_df_client = sys.modules.get("deerflow.client")
     sys.modules["deerflow"] = fake_df
@@ -48,7 +48,7 @@ def _fake_src_client_module():
     # --- src.client (legacy fallback path) ---
     fake_src = sys.modules.get("src") or ModuleType("src")
     fake_src_client = ModuleType("src.client")
-    fake_src_client.StreamEvent = _FakeStreamEvent  # type: ignore[attr-defined]
+    fake_src_client.StreamEvent = _FakeStreamEvent  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     prev_src = sys.modules.get("src")
     prev_client = sys.modules.get("src.client")
     sys.modules["src"] = fake_src
@@ -85,8 +85,8 @@ def _fake_src_client_module():
 def _make_event(type_: str, data: dict):
     """Create a fake DeerFlow StreamEvent with given type and data."""
     ev = _FakeStreamEvent()
-    ev.type = type_  # type: ignore[attr-defined]
-    ev.data = data  # type: ignore[attr-defined]
+    ev.type = type_  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
+    ev.data = data  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     return ev
 
 
@@ -101,14 +101,14 @@ def fake_deer_flow_env(monkeypatch, tmp_path):
 
     mock_df_client_cls = MagicMock()
     fake_src_client = sys.modules["src.client"]
-    fake_src_client.DeerFlowClient = mock_df_client_cls  # type: ignore[attr-defined]
+    fake_src_client.DeerFlowClient = mock_df_client_cls  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
 
     # Also inject a fake deerflow.client so the modern-layout import path
     # resolves to the same mock (prevents loading the real deer-flow module).
     fake_df = sys.modules.get("deerflow") or ModuleType("deerflow")
     fake_df_client = ModuleType("deerflow.client")
-    fake_df_client.DeerFlowClient = mock_df_client_cls  # type: ignore[attr-defined]
-    fake_df_client.StreamEvent = _FakeStreamEvent  # type: ignore[attr-defined]
+    fake_df_client.DeerFlowClient = mock_df_client_cls  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
+    fake_df_client.StreamEvent = _FakeStreamEvent  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     prev_df = sys.modules.get("deerflow")
     prev_df_client = sys.modules.get("deerflow.client")
     sys.modules["deerflow"] = fake_df
@@ -121,7 +121,7 @@ def fake_deer_flow_env(monkeypatch, tmp_path):
 
     yield {"config_path": fake_config, "mock_cls": mock_df_client_cls}
 
-    _ec._check_deer_flow_compatibility.invalidate()  # type: ignore[attr-defined]  # restore clean state
+    _ec._check_deer_flow_compatibility.invalidate()  # type: ignore[attr-defined]  # restore clean state  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     if prev_df_client is not None:
         sys.modules["deerflow.client"] = prev_df_client
     else:

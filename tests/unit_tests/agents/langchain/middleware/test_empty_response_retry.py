@@ -9,9 +9,12 @@ fake LLM id (``parrot_local@fake``).
 
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
 from typing import Any
 
+from langchain.agents.middleware.types import ModelRequest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 
 from genai_tk.agents.langchain.middleware.empty_response_retry import (
@@ -26,23 +29,26 @@ from genai_tk.agents.langchain.middleware.empty_response_retry import (
 # --------------------------------------------------------------------------- #
 
 
-class _FakeRequest:
+class _FakeRequest(ModelRequest[None]):
     """Stand-in for a ModelRequest that records ``override`` calls."""
 
+    override_calls: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+
     def __init__(self, messages: list[Any] | None = None) -> None:
-        self.override_calls: list[dict[str, Any]] = []
-        self.messages: list[Any] | None = messages
+        object.__setattr__(self, "override_calls", [])
+        object.__setattr__(self, "messages", messages)
 
     def override(self, **kw: Any) -> "_FakeRequest":
         self.override_calls.append(kw)
         next_messages = kw.get("messages", self.messages)
         next_req = _FakeRequest(messages=next_messages)
-        next_req.override_calls = self.override_calls
+        object.__setattr__(next_req, "override_calls", self.override_calls)
         return next_req
 
 
-class _FakeFallbackModel:
-    """Stand-in for a fallback ``BaseChatModel``."""
+def _fake_fallback_model() -> Any:
+    """A real ``BaseChatModel`` stand-in for the fallback-model parameter."""
+    return FakeListChatModel(responses=["fallback"])
 
 
 def _model_response(msg: AIMessage) -> SimpleNamespace:
@@ -167,7 +173,7 @@ async def test_awrap_empty_then_non_empty_retries_until_success() -> None:
     response = await mw.awrap_model_call(_FakeRequest(), handler)
 
     assert _unwrap_ai_message(response) is not None
-    assert _unwrap_ai_message(response).content == "recovered"  # type: ignore[union-attr]
+    assert _unwrap_ai_message(response).content == "recovered"  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
     assert len(calls) == 2
 
 
@@ -177,7 +183,7 @@ async def test_awrap_empty_always_returns_last_empty() -> None:
 
     response = await mw.awrap_model_call(_FakeRequest(), handler)
 
-    assert _is_empty(_unwrap_ai_message(response))  # type: ignore[arg-type]
+    assert _is_empty(_unwrap_ai_message(response))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     # 1 original call + 1 retry.
     assert len(calls) == 2
 
@@ -199,7 +205,7 @@ async def test_awrap_unwrap_none_returns_without_retry() -> None:
 
 
 async def test_awrap_fallback_model_overrides_on_last_attempt() -> None:
-    fallback = _FakeFallbackModel()
+    fallback = _fake_fallback_model()
     mw = EmptyResponseRetryMiddleware(max_retries=1, fallback_model=fallback)
     request = _FakeRequest()
     handler, calls = _async_handler([_empty(), _empty()])
@@ -212,7 +218,7 @@ async def test_awrap_fallback_model_overrides_on_last_attempt() -> None:
 
 
 async def test_awrap_fallback_model_only_on_last_attempt_with_multiple_retries() -> None:
-    fallback = _FakeFallbackModel()
+    fallback = _fake_fallback_model()
     mw = EmptyResponseRetryMiddleware(max_retries=2, fallback_model=fallback)
     request = _FakeRequest()
     handler, calls = _async_handler([_empty(), _empty(), _empty()])
@@ -236,7 +242,7 @@ async def test_awrap_no_fallback_does_not_override() -> None:
 
 
 def test_get_fallback_with_fallback_model_returns_directly() -> None:
-    fallback = _FakeFallbackModel()
+    fallback = _fake_fallback_model()
     mw = EmptyResponseRetryMiddleware(fallback_model=fallback)
 
     assert mw._get_fallback() is fallback
@@ -278,7 +284,7 @@ def test_make_retry_request_last_without_fallback_returns_same_request() -> None
 
 
 def test_make_retry_request_last_with_fallback_overrides() -> None:
-    fallback = _FakeFallbackModel()
+    fallback = _fake_fallback_model()
     mw = EmptyResponseRetryMiddleware(max_retries=1, fallback_model=fallback)
     request = _FakeRequest()
 
@@ -328,7 +334,7 @@ def test_make_retry_request_disabled_recovery_prompt() -> None:
 
 
 def test_make_retry_request_injects_recovery_prompt_and_fallback_model() -> None:
-    fallback = _FakeFallbackModel()
+    fallback = _fake_fallback_model()
     mw = EmptyResponseRetryMiddleware(max_retries=1, fallback_model=fallback)
     request = _FakeRequest(messages=[HumanMessage(content="initial")])
 
@@ -362,7 +368,7 @@ def test_wrap_sync_empty_then_non_empty_retries() -> None:
 
     response = mw.wrap_model_call(_FakeRequest(), handler)
 
-    assert _unwrap_ai_message(response).content == "sync-recovered"  # type: ignore[union-attr]
+    assert _unwrap_ai_message(response).content == "sync-recovered"  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
     assert len(calls) == 2
 
 
@@ -372,12 +378,12 @@ def test_wrap_sync_empty_always_returns_last_empty() -> None:
 
     response = mw.wrap_model_call(_FakeRequest(), handler)
 
-    assert _is_empty(_unwrap_ai_message(response))  # type: ignore[arg-type]
+    assert _is_empty(_unwrap_ai_message(response))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     assert len(calls) == 2
 
 
 def test_wrap_sync_fallback_model_overrides_on_last_attempt() -> None:
-    fallback = _FakeFallbackModel()
+    fallback = _fake_fallback_model()
     mw = EmptyResponseRetryMiddleware(max_retries=1, fallback_model=fallback)
     request = _FakeRequest()
     handler, _ = _sync_handler([_empty(), _empty()])

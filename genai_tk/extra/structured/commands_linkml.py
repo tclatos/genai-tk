@@ -443,7 +443,7 @@ class LinkMLCommands(CliTopCommand):
             try:
                 from genai_graph.kg.schema.kg_annotations_lint import validate_kg_annotations
 
-                kg_report = validate_kg_annotations(schema_paths, external_nodes=list(external_node or []))
+                kg_report = validate_kg_annotations(schema_paths, external_nodes=list(external_node or []))  # ty: ignore[invalid-argument-type]
                 console.print(kg_report.format_text())
                 if (strict and not kg_report.is_strict_valid) or (not kg_report.is_valid):
                     any_failed = True

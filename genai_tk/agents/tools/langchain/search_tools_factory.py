@@ -50,7 +50,7 @@ def create_search_function(verbose: bool = False):
                         query,
                         max_results=max_results,
                         include_raw_content=include_raw_content,
-                        topic=topic,
+                        topic=topic,  # ty: ignore[invalid-argument-type]
                     )
                 except Exception as e:
                     logger.error("Tavily search error: {}", e)
@@ -311,7 +311,7 @@ def create_search_tool(verbose: bool = False):
 
     # Try DuckDuckGo (no API key required)
     try:
-        from duckduckgo_search import DDGS
+        from duckduckgo_search import DDGS  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
         @tool
         def web_search(  # type: ignore[no-redef]

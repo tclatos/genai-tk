@@ -8,7 +8,7 @@ LangChain tools directly).
 from datetime import date
 
 import pandas as pd
-import yfinance as yf
+import yfinance as yf  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 from langchain_core.tools import tool
 from loguru import logger
 

@@ -133,7 +133,7 @@ async def open_mcp_client(server_desc: dict) -> AsyncGenerator[Any]:
         # NOTE: mcp 2.x Client has no ``headers`` kwarg; remote headers need a
         # dedicated transport object. Callers treat this as a failed connection
         # (logged warning), which matches the current runtime behavior.
-        async with Client(target, headers=headers) as client:  # type: ignore[call-arg]
+        async with Client(target, headers=headers) as client:  # type: ignore[call-arg]  # ty: ignore[unknown-argument]  # paired: mypy ignores this line too
             yield client
     else:
         from mcp import ClientSession, StdioServerParameters  # noqa: PLC0415
@@ -145,7 +145,7 @@ async def open_mcp_client(server_desc: dict) -> AsyncGenerator[Any]:
             "env": server_desc.get("env"),
             "cwd": server_desc.get("cwd"),
         }
-        params = StdioServerParameters(**clean_params)
+        params = StdioServerParameters(**clean_params)  # ty: ignore[invalid-argument-type]
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
@@ -366,7 +366,7 @@ async def mcp_agent_runner(
             elif isinstance(s, dict):
                 servers_dict[s.get("name", f"server_{idx}")] = s
 
-    client = MultiServerMCPClient(servers_dict)
+    client = MultiServerMCPClient(servers_dict)  # ty: ignore[invalid-argument-type]
     tools = await client.get_tools()
 
     memory = MemorySaver() if config.get("thread_id") else None

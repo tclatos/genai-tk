@@ -58,8 +58,8 @@ def test_single_turn_simulation_produces_valid_trajectory(deerflow_agent_app) ->
 
     result = run_multiturn_simulation(
         app=deerflow_agent_app,
-        user=["What is the boiling point of water in Celsius?"],
-        max_turns=1,
+        user=["What is the boiling point of water in Celsius?"],  # ty: ignore[invalid-argument-type]
+        max_turns=1,  # ty: ignore[invalid-argument-type]
     )
 
     assert result is not None
@@ -79,14 +79,14 @@ def test_two_turn_simulation_produces_two_agent_responses(deerflow_agent_app) ->
 
     result = run_multiturn_simulation(
         app=deerflow_agent_app,
-        user=[
+        user=[  # ty: ignore[invalid-argument-type]
             "What does 'LLM' stand for in the context of AI?",
             "Give me one sentence example of how an LLM is used.",
         ],
-        max_turns=2,
+        max_turns=2,  # ty: ignore[invalid-argument-type]
     )
 
-    texts = _assistant_texts(result)
+    texts = _assistant_texts(result)  # ty: ignore[invalid-argument-type]
     assert len(texts) >= 2, (
         f"Expected at least 2 assistant responses for a 2-turn simulation, got {len(texts)}: {texts}"
     )
@@ -145,12 +145,12 @@ def test_agent_maintains_context_across_turns(deerflow_agent_app) -> None:
 
     result = run_multiturn_simulation(
         app=deerflow_agent_app,
-        user=[
+        user=[  # ty: ignore[invalid-argument-type]
             f"In one sentence, define {introduced_term} (Retrieval-Augmented Generation).",
             f"How does {introduced_term} improve LLM accuracy?",
         ],
-        max_turns=2,
-        trajectory_evaluators=[check_term_referenced],
+        max_turns=2,  # ty: ignore[invalid-argument-type]
+        trajectory_evaluators=[check_term_referenced],  # ty: ignore[invalid-argument-type]
     )
 
     eval_results = result.get("evaluator_results", [])
@@ -158,7 +158,7 @@ def test_agent_maintains_context_across_turns(deerflow_agent_app) -> None:
     assert any(scores), (
         f"Context continuity evaluator failed.\n"
         f"Evaluator results: {eval_results}\n"
-        f"Assistant texts: {_assistant_texts(result)}"
+        f"Assistant texts: {_assistant_texts(result)}"  # ty: ignore[invalid-argument-type]
     )
 
 
@@ -197,9 +197,9 @@ def test_sequential_math_questions_answered_correctly(deerflow_agent_app) -> Non
 
     result = run_multiturn_simulation(
         app=deerflow_agent_app,
-        user=["What is 5 times 7?", "What is 12 times 12?"],
-        max_turns=2,
-        trajectory_evaluators=[check_math_answers],
+        user=["What is 5 times 7?", "What is 12 times 12?"],  # ty: ignore[invalid-argument-type]
+        max_turns=2,  # ty: ignore[invalid-argument-type]
+        trajectory_evaluators=[check_math_answers],  # ty: ignore[invalid-argument-type]
     )
 
     eval_results = result.get("evaluator_results", [])

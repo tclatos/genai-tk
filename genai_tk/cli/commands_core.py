@@ -162,7 +162,7 @@ class CoreCommands(CliTopCommand):
 
                     callbacks = get_monitoring_callbacks()
                     chain = llm_model | StrOutputParser()
-                    invoke_cfg: RunnableConfig = cast(
+                    invoke_cfg: RunnableConfig = cast(  # ty: ignore[redundant-cast]
                         "RunnableConfig", {"callbacks": callbacks} if callbacks else {}
                     )
                     if stream:
@@ -465,7 +465,7 @@ class CoreCommands(CliTopCommand):
             # Try to parse state as JSON if applicable
             # NOTE: state_text can still be None here (interactive tty without --demo);
             # the decision model validation reports that path.
-            parsed_state: DecisionState = state_text  # type: ignore[assignment]
+            parsed_state: DecisionState = state_text  # type: ignore[assignment]  # ty: ignore[invalid-assignment]  # paired: mypy ignores this line too
             if state_text and state_text.startswith(("{", "[")):
                 try:
                     parsed_state = json.loads(state_text)

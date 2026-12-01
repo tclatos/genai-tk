@@ -142,14 +142,14 @@ def _install_fake_tui(client_cls: type) -> dict[str, ModuleType | None]:
     """Inject fake deerflow.client + deerflow.tui.* modules into sys.modules."""
     fake_df = ModuleType("deerflow")
     fake_df_client = ModuleType("deerflow.client")
-    fake_df_client.DeerFlowClient = client_cls  # type: ignore[attr-defined]
+    fake_df_client.DeerFlowClient = client_cls  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     fake_tui = ModuleType("deerflow.tui")
     fake_tui_app = ModuleType("deerflow.tui.app")
-    fake_tui_app.DeerFlowTUI = _FakeTUIApp  # type: ignore[attr-defined]
+    fake_tui_app.DeerFlowTUI = _FakeTUIApp  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     fake_tui_session = ModuleType("deerflow.tui.session")
-    fake_tui_session.Session = _FakeSession  # type: ignore[attr-defined]
+    fake_tui_session.Session = _FakeSession  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     fake_tui_cli = ModuleType("deerflow.tui.cli")
-    fake_tui_cli.LaunchPlan = _FakeLaunchPlan  # type: ignore[attr-defined]
+    fake_tui_cli.LaunchPlan = _FakeLaunchPlan  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
 
     prev = {k: sys.modules.get(k) for k in _TUI_MODULES}
     sys.modules["deerflow"] = fake_df

@@ -77,12 +77,12 @@ class PydanticModelFactory:
         if yaml_type.lower().startswith(("list[", "dict[")):
             if yaml_type.lower().startswith("list["):
                 inner_type = yaml_type[5:-1]
-                return List[self.yaml_type_to_python_type(inner_type)]  # type: ignore[misc]
+                return List[self.yaml_type_to_python_type(inner_type)]  # type: ignore[misc]  # ty: ignore[invalid-type-form]  # paired: mypy ignores this line too
             else:  # dict[
                 inner_types = yaml_type[5:-1].split(",")
                 key_type = self.yaml_type_to_python_type(inner_types[0].strip())
                 value_type = self.yaml_type_to_python_type(inner_types[1].strip())
-                return Dict[key_type, value_type]  # type: ignore[valid-type]
+                return Dict[key_type, value_type]  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]  # paired: mypy ignores this line too
 
         return type_mapping.get(yaml_type, str)
 
@@ -199,7 +199,7 @@ class PydanticModelFactory:
                         if inner_type not in self.created_classes or self.created_classes[inner_type] is None:
                             self._create_class(inner_type, yaml_data[inner_type], yaml_data)
                         inner_cls = cast("Type[BaseModel]", self.created_classes[inner_type])
-                        field_type: Any = List[inner_cls]  # type: ignore[valid-type]
+                        field_type: Any = List[inner_cls]  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]  # paired: mypy ignores this line too
                     else:
                         field_type = self.yaml_type_to_python_type(yaml_type)
                 elif yaml_type in yaml_data:
@@ -217,7 +217,7 @@ class PydanticModelFactory:
                 if is_required:
                     fields[field_name] = (field_type, Field(..., **field_info))
                 else:
-                    fields[field_name] = (Union[field_type, None], Field(None, **field_info))
+                    fields[field_name] = (Union[field_type, None], Field(None, **field_info))  # ty: ignore[invalid-type-form]
 
         new_class = self._create_model(class_name, description, fields)
         self.created_classes[class_name] = new_class
@@ -296,7 +296,7 @@ def test1() -> None:
 
     # Test validation
     try:
-        _ = PersonClass(name="Jane")
+        _ = PersonClass(name="Jane")  # ty: ignore[pydantic-discarded-extra-argument]
     except Exception as e:
         print("Validation error (expected):", str(e))
 
@@ -304,7 +304,7 @@ def test1() -> None:
 
 
 def test2() -> None:
-    from genai_tk.demos.ekg.struct_rag_doc_processing import get_schema
+    from genai_tk.demos.ekg.struct_rag_doc_processing import get_schema  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
     demo = get_schema("test")
     assert demo
@@ -327,7 +327,7 @@ def test2() -> None:
 
 
 def test3() -> None:
-    from genai_tk.demos.ekg.struct_rag_doc_processing import get_schema
+    from genai_tk.demos.ekg.struct_rag_doc_processing import get_schema  # ty: ignore[import-not-found]  # optional dep, not installed in dev env
 
     demo = get_schema("test")
     assert demo

@@ -11,6 +11,7 @@ Provides:
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 
 # Disable LangSmith tracing for all eval tests — avoids noisy rate-limit log
 # messages and unnecessary network calls to the LangSmith API.
@@ -35,7 +36,7 @@ def calculator(expression: str) -> str:
     import ast
     import operator as op
 
-    ops = {
+    ops: dict[type, Callable[..., float]] = {
         ast.Add: op.add,
         ast.Sub: op.sub,
         ast.Mult: op.mul,

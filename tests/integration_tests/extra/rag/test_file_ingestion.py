@@ -25,7 +25,7 @@ class TestRagFileIngestionFlowChunkers:
     """Integration tests for RAG file ingestion with different chunkers."""
 
     @pytest.fixture
-    def temp_docs_dir(self) -> Path:
+    def temp_docs_dir(self) -> Path:  # ty: ignore[invalid-generator-return-type]
         """Create a temporary directory with test documents."""
         with tempfile.TemporaryDirectory() as tmpdir:
             base_path = Path(tmpdir)

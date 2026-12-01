@@ -28,7 +28,7 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import AIMessage, SystemMessage
 from loguru import logger
 
 DEFAULT_CACHE_CONTROL: dict[str, Any] = {"type": "ephemeral"}
@@ -88,15 +88,17 @@ class PromptCacheMiddleware(AgentMiddleware):
     def wrap_model_call(
         self,
         request: ModelRequest,
-        handler: Callable[[ModelRequest], ModelResponse],
-    ) -> ModelResponse:
+        # The middleware passes the response through, so handlers may return a
+        # bare ``AIMessage`` (the base class permits returning one too).
+        handler: Callable[[ModelRequest], ModelResponse | AIMessage],
+    ) -> ModelResponse | AIMessage:
         """Sync variant — tag the cacheable prefix, then call the model."""
         return handler(self._tag(request))
 
     async def awrap_model_call(
         self,
         request: ModelRequest,
-        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
-    ) -> ModelResponse:
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse | AIMessage]],
+    ) -> ModelResponse | AIMessage:
         """Async variant — same logic as sync."""
         return await handler(self._tag(request))

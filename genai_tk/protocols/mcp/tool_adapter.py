@@ -148,7 +148,7 @@ def _make_mcp_wrapper(lc_tool: BaseTool) -> Callable[..., Any]:
         async def wrapper(**kwargs: Any) -> str:
             return _str_result(await tool_ref.ainvoke(kwargs))
 
-        wrapper.__signature__ = inspect.Signature(params, return_annotation=str)  # type: ignore[attr-defined]
+        wrapper.__signature__ = inspect.Signature(params, return_annotation=str)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
     else:
         # Fallback: single-string input.  FastMCP will call ``wrapper(input=x)``.
         # Use an explicit __signature__ so FastMCP sees the real ``str`` class
@@ -160,7 +160,7 @@ def _make_mcp_wrapper(lc_tool: BaseTool) -> Callable[..., Any]:
             return _str_result(await tool_ref.ainvoke(str(value)))
 
         _str_param = inspect.Parameter("input", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=str)
-        wrapper.__signature__ = inspect.Signature([_str_param], return_annotation=str)  # type: ignore[attr-defined]
+        wrapper.__signature__ = inspect.Signature([_str_param], return_annotation=str)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # paired: mypy ignores this line too
 
     wrapper.__name__ = _safe_name(lc_tool.name)
     wrapper.__doc__ = lc_tool.description
