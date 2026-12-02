@@ -7,6 +7,8 @@ Usage:
     uv run cli linkml generate schema.yaml --out generated.py
     uv run cli linkml validate-drift schema.yaml generated.py
     uv run cli linkml validate schema.yaml --external-node Opportunity --external-node MarkdownSection
+    uv run cli linkml check-alignment app.yaml --reference railml.enriched.yaml
+    uv run cli linkml check-alignment app.yaml --reference railml.enriched.yaml --strict
     uv run cli linkml show-docs schema.yaml
     uv run cli linkml show-glossary schema.yaml
 """
@@ -372,10 +374,22 @@ class LinkMLCommands(CliTopCommand):
                 int,
                 typer.Option("--max-enum-values", help="Warn when a static enum exceeds this many values"),
             ] = 50,
+            reference: Annotated[
+                str | None,
+                typer.Option("--reference", "-r", help="Reference ontology schema for CURIE alignment checking"),
+            ] = None,
         ) -> None:
             """Preflight-check a LinkML schema for Pydantic v2, LLM structured output, and kg_* annotations."""
             console = Console()
             kg_failed = False
+
+            if reference:
+                from genai_tk.extra.structured.linkml_alignment import validate_alignment
+
+                align_report = validate_alignment(schema_path, reference)
+                console.print(align_report.format_text())
+                if not align_report.is_valid:
+                    kg_failed = True
 
             try:
                 from genai_graph.kg.schema.kg_annotations_lint import (
@@ -435,10 +449,22 @@ class LinkMLCommands(CliTopCommand):
                 bool,
                 typer.Option("--no-pydantic", help="Skip in-memory Pydantic compilation and JSON Schema check"),
             ] = False,
+            reference: Annotated[
+                str | None,
+                typer.Option("--reference", "-r", help="Reference ontology schema for CURIE alignment checking"),
+            ] = None,
         ) -> None:
             """Validate LinkML schema(s) and static `kg_*` Knowledge Graph annotations (`kg_annotations_lint`)."""
             console = Console()
             any_failed = False
+
+            if reference:
+                from genai_tk.extra.structured.linkml_alignment import validate_alignment
+
+                align_report = validate_alignment(schema_paths, reference)
+                console.print(align_report.format_text())
+                if (strict and not align_report.is_strict_valid) or (not align_report.is_valid):
+                    any_failed = True
 
             try:
                 from genai_graph.kg.schema.kg_annotations_lint import validate_kg_annotations
@@ -467,4 +493,33 @@ class LinkMLCommands(CliTopCommand):
                     any_failed = True
 
             if any_failed:
+                raise typer.Exit(1)
+
+        @cli_app.command("check-alignment")
+        def check_alignment(
+            schema_paths: Annotated[
+                list[str],
+                typer.Argument(help="One or more application LinkML YAML schemas carrying ontology CURIEs"),
+            ],
+            reference: Annotated[
+                str,
+                typer.Option("--reference", "-r", help="Reference ontology LinkML schema used as resolution authority"),
+            ],
+            strict: Annotated[
+                bool,
+                typer.Option("--strict", help="Fail on warnings as well as errors"),
+            ] = False,
+        ) -> None:
+            """Check that every ontology CURIE in application schemas resolves in a reference ontology."""
+            from genai_tk.extra.structured.linkml_alignment import validate_alignment
+
+            console = Console()
+            try:
+                report = validate_alignment(schema_paths, reference)
+            except Exception as exc:
+                console.print(f"[red]Alignment check failed: {exc}[/red]")
+                raise typer.Exit(1) from exc
+            console.print(report.format_text())
+            failed = (not report.is_strict_valid) if strict else (not report.is_valid)
+            if failed:
                 raise typer.Exit(1)

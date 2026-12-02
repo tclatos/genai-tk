@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ### Added
 
+- **LinkML Cross-Schema CURIE Alignment Lint (`cli linkml check-alignment`)**:
+  - Added [genai_tk/extra/structured/linkml_alignment.py](genai_tk/extra/structured/linkml_alignment.py) with `validate_alignment()`, resolving every ontology CURIE in application schemas (`class_uri`, `slot_uri`, `*_mappings`, permissible-value `meaning`, and `ontology_counterpart` annotations) against a reference ontology `SchemaView`. Detects unknown targets (with fuzzy suggestions), prefixes declared in the reference but missing from the application schema, citations under a sibling namespace (`KG_ALIGN_PREFIX_MISMATCH` warning), deprecated reference targets, and malformed CURIEs; well-known vocabulary prefixes and local extension namespaces are skipped.
+  - Added the `cli linkml check-alignment` command and an optional `--reference/-r` flag on `cli linkml check` and `cli linkml validate` in [genai_tk/extra/structured/commands_linkml.py](genai_tk/extra/structured/commands_linkml.py).
 - **Excel Binary Workbook (`.xlsb`) & Macro Workbook (`.xlsm`) Markdownize Support**:
   - Added `pyxlsb>=1.0.10` dependency to [pyproject.toml](pyproject.toml) to support fast reading and conversion of complex financial and presales workbooks (such as `GPA Solution *.xlsb`).
   - Updated [config/markdownize.yaml](config/markdownize.yaml) route rules across `fast`, `medium`, and `best` profiles to map `**/*.{xlsx,xls,ods,xlsb,xlsm}` directly to `messy_xls` and `via_pdf` converters.
