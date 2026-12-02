@@ -142,15 +142,46 @@ classes:
 After writing or editing a LinkML schema, always run all four steps:
 
 ```bash
-# 1. Preflight-check for PydanticGenerator & LLM structured-output pitfalls (fails on errors)
+# 1. Preflight-check for PydanticGenerator, LLM structured-output & (optionally) reference CURIEs
 uv run cli linkml check schema/my_schema.yaml --strict
+uv run cli linkml check schema/my_schema.yaml --reference ontology/standard.yaml --strict
 
-# 2. Preview the exact OntoGPT guidance + scoped enum glossary sent to the LLM
+# 2. Validate kg_* Property Graph annotations (when targeting genai-graph / Ladybug)
+uv run cli linkml validate schema/my_schema.yaml --external-node Document --reference ontology/standard.yaml --strict
+
+# 3. Preview the exact OntoGPT guidance + scoped enum glossary sent to the LLM
 uv run cli linkml show-prompt schema/my_schema.yaml
 
-# 3. Generate Pydantic v2 models at build time (never hand-edit generated files)
+# 4. Generate Pydantic v2 models at build time (never hand-edit generated files)
 uv run cli linkml generate schema/my_schema.yaml --out my_pkg/generated/my_schema.py
 
-# 4. Verify zero drift between YAML schema and generated Python
+# 5. Verify zero drift between YAML schema and generated Python
 uv run cli linkml validate-drift schema/my_schema.yaml my_pkg/generated/my_schema.py
+
+# 6. Validate any linkml-map TransformationSpecification (when reshaping or aligning IDs)
+uv run cli linkml map-check schema/transforms/my_transform.map.yaml --strict
 ```
+
+---
+
+## 6. Ontology Alignment & `kg_*` Property Graph Annotations (Diamond Architecture)
+
+When a schema participates in a Knowledge Graph (`genai-graph` `LinkMLSchemaCompiler`), weave ontology grounding and Property Graph projection directly into the same LinkML YAML—`LinkMLProcessor.clean_json_schema()` strips `linkml_meta` automatically before LLM calls, so these layers cost **zero prompt tokens**:
+
+1. **Ontology Grounding (`class_uri`, `slot_uri`, `*_mappings`, enum `meaning`):**
+   - Declare standard prefixes (`railml:`, `cim:`, `skos:`, `prov:`) under `prefixes:`.
+   - Use `exact_mappings`, `close_mappings`, `narrow_mappings`, `broad_mappings`, and `related_mappings` on classes/slots, and `meaning:` + `annotations: { ontology_counterpart: ... }` on enum `permissible_values`.
+   - Tag provenance/observation classes with `annotations: { ontology_layer: epistemic }`, or import `genai_graph.kg.schema.epistemic_schema_path()` (`epistemic.yaml`).
+   - Verify every CURIE against the compiled reference ontology in CI:
+     ```bash
+     uv run cli linkml check-alignment schema/my_schema.yaml --reference ontology/standard.yaml --strict
+     ```
+2. **Property Graph Projection (`kg_*` annotations):**
+   - **Scalar-only `annotations:` rule:** LinkML's `yaml_loader` rejects nested YAML dicts/lists under `annotations:` (`TypeError: Annotation.__init__()`). Always write structured `kg_*` values (`kg_context_links`, `kg_dispatch_targets`, `kg_extra_columns`, `kg_prop_map`, `kg_aux_relations`) as YAML `|` block scalars or quoted flow strings.
+   - Common class tags: `kg_role` (`node | edge | view_root | embedded | json | external | ignore`), `kg_table`, `kg_key_from` / `kg_key_template`, `kg_name_from` / `kg_name_template`, `kg_merge_policy: prefer_specific_enum`, `kg_project_grounding`.
+   - Common slot tags: `kg_relation`, `kg_target` (supports polymorphic `"TypeA, TypeB"`), `kg_storage: json`, `kg_json_shape: kv_dict`.
+   - Lint statically with `cli linkml validate schema/my_schema.yaml` (see `genai-graph`'s `kg-schema` skill and `docs/design/08_linkml_metamodels_and_kg_factory.md`).
+3. **Declarative Reshaping & Canonical ID Alignment (`linkml-map`):**
+   - For same-schema canonicalization or profile mapping, add `copy_directives: { "*": { copy_all: true } }` so unchanged slots pass through automatically.
+   - For `inlined_as_list` slots, declare element `class_derivations` at **top level** under `class_derivations:` (not nested inside slot derivations).
+   - Validate specs with `cli linkml map-check <spec.yaml> --strict` and test with `cli linkml map-data <spec.yaml> <input.json> -s Source -t Target`.

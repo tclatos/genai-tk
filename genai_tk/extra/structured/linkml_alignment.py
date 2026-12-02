@@ -129,6 +129,7 @@ class RefTarget(BaseModel):
     kind: Literal["class", "slot", "enum", "permissible_value"]
     name: str
     deprecated: str = ""
+    kinds: set[str] = Field(default_factory=set)
 
 
 def _annotation_value(annotations: Any, key: str) -> Any:
@@ -200,9 +201,11 @@ class _ReferenceIndex:
 
     def _register(self, target: RefTarget, curie: str | None, uri: str | None) -> None:
         if uri:
-            self.by_uri.setdefault(uri, target)
+            existing_uri = self.by_uri.setdefault(uri, target)
+            existing_uri.kinds.add(target.kind)
         if curie:
-            self.by_curie.setdefault(curie, target)
+            existing_curie = self.by_curie.setdefault(curie, target)
+            existing_curie.kinds.add(target.kind)
             parts = _split_curie(curie)
             if parts and parts[0] in self.namespaces:
                 self.local_names.setdefault(parts[0], []).append(parts[1])
@@ -231,7 +234,7 @@ class _ReferenceIndex:
 
     def _register_element(self, sv: SchemaView, name: str, kind: str, element: Any, uri_field: str) -> RefTarget:
         deprecated = str(getattr(element, "deprecated", "") or "")
-        target = RefTarget(kind=kind, name=name, deprecated=deprecated)  # ty: ignore[invalid-argument-type]
+        target = RefTarget(kind=kind, name=name, deprecated=deprecated, kinds={kind})  # ty: ignore[invalid-argument-type]
         curies, uris = self._element_forms(sv, name, element, uri_field)
         for curie in curies:
             self._register(target, curie, None)
@@ -261,7 +264,12 @@ class _ReferenceIndex:
             enum_curies, enum_uris = self._element_forms(sv, enum_name, enum_def, "enum_uri")
             for pv_text, pv_def in (enum_def.permissible_values or {}).items():
                 pv_deprecated = str(getattr(pv_def, "deprecated", "") or "")
-                pv_target = RefTarget(kind="permissible_value", name=f"{enum_name}:{pv_text}", deprecated=pv_deprecated)
+                pv_target = RefTarget(
+                    kind="permissible_value",
+                    name=f"{enum_name}:{pv_text}",
+                    deprecated=pv_deprecated,
+                    kinds={"permissible_value"},
+                )
                 meaning = str(getattr(pv_def, "meaning", "") or "")
                 pv_curies: list[str] = []
                 pv_uris: list[str] = []
@@ -462,7 +470,7 @@ def validate_alignment(
                 target = index.by_uri.get(curie)
                 if target is not None:
                     report.checked_curies += 1
-                    _record_deprecated(report, sp_str, element_path, field, curie, target)
+                    _record_target_checks(report, sp_str, element_path, field, curie, target)
                 elif any(curie.startswith(exp) for exp in index.prefix_map.values() if exp):
                     report.checked_curies += 1
                     report.issues.append(
@@ -530,7 +538,7 @@ def validate_alignment(
                             suggestion=f"Use '{alt_curie}' instead of '{curie}'.",
                         )
                     )
-                    _record_deprecated(report, sp_str, element_path, field, alt_curie, alt_target)
+                    _record_target_checks(report, sp_str, element_path, field, alt_curie, alt_target)
                     continue
                 report.issues.append(
                     AlignmentIssue(
@@ -543,12 +551,12 @@ def validate_alignment(
                     )
                 )
                 continue
-            _record_deprecated(report, sp_str, element_path, field, curie, target)
+            _record_target_checks(report, sp_str, element_path, field, curie, target)
 
     return report
 
 
-def _record_deprecated(
+def _record_target_checks(
     report: LinkMLAlignmentReport,
     schema_path: str,
     element_path: str,
@@ -556,6 +564,33 @@ def _record_deprecated(
     curie: str,
     target: RefTarget,
 ) -> None:
+    kinds = target.kinds or {target.kind}
+    if field == "class_uri" and "class" not in kinds:
+        report.issues.append(
+            AlignmentIssue(
+                code="KG_ALIGN_KIND_MISMATCH",
+                severity=ValidationSeverity.WARNING,
+                schema_path=schema_path,
+                element=element_path,
+                message=(
+                    f"class_uri references '{curie}', which resolves to {target.kind} "
+                    f"'{target.name}' rather than a class in the reference ontology."
+                ),
+            )
+        )
+    elif field == "slot_uri" and "slot" not in kinds:
+        report.issues.append(
+            AlignmentIssue(
+                code="KG_ALIGN_KIND_MISMATCH",
+                severity=ValidationSeverity.WARNING,
+                schema_path=schema_path,
+                element=element_path,
+                message=(
+                    f"slot_uri references '{curie}', which resolves to {target.kind} "
+                    f"'{target.name}' rather than a slot in the reference ontology."
+                ),
+            )
+        )
     if target.deprecated:
         report.issues.append(
             AlignmentIssue(

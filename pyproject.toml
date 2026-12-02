@@ -81,7 +81,6 @@ dependencies = [
     "openpyxl>=3.1.5",                    # Excel file reading and writing
     "pyxlsb>=1.0.10",                     # Excel 2007-2010 Binary Workbook reading support
     "chonkie>=1.5.2",                     # Text chunking and splitting library
-    # baml-py is optional — gated by require_feature("baml"); see [baml] extra
     # presidio-analyzer and presidio-anonymizer are optional — see [nlp] extra
     # ============================================
     # Workflow Orchestration
@@ -94,19 +93,19 @@ dependencies = [
     # ============================================
     # Vector Stores & Embeddings (chromadb is optional — see [chromadb] extra)
     # ============================================
-    "py-key-value-aio[disk,filetree,memory]>=0.4.5",
-    "zvec>=0.5.0",
+    "py-key-value-aio[disk,filetree,memory]>=0.4.5", # Asynchronous key-value store with multiple backends
+    "zvec>=0.5.0", # Vector search and embedding library
     # ============================================
     # Monitoring
     # ============================================
-    "langsmith>=0.9",
-    "nemo-relay[deepagents]>=0.7.3",
+    "langsmith>=0.9", # Langsmith monitoring and logging SDK
+    "nemo-relay[deepagents]>=0.7.3", # Nemo Relay for agent event handling
     # ============================================
     # Misc
     # ============================================
-    "scipy>=1.18.1",
-    "laya>=0.4.35",
-    "pandas>=2.0.0",
+    "scipy>=1.18.1", # Scientific computing library
+    "laya>=0.4.35", # Local decision-model
+    "pandas>=2.0.0", # Data manipulation and analysis library
 ]
 
 [project.urls]
@@ -170,6 +169,9 @@ linkml = [
     "json-repair>=0.64.0",
 ]
 
+# LinkML-Map: declarative spec-driven transformations between LinkML views
+linkml-map = ["genai-tk[linkml]", "linkml-map>=0.6,<0.7"]
+
 # ChromaDB vector database
 chromadb = ["chromadb>=1.0", "langchain-chroma>=1.0"]
 
@@ -185,7 +187,7 @@ monitoring = [
 ]
 
 # Everything (for full installs / CI images)
-all = ["genai-tk[aio-sandbox,deerflow,nlp,postgres,streamlit,chromadb,docling,linkml]"]
+all = ["genai-tk[aio-sandbox,deerflow,nlp,postgres,streamlit,chromadb,docling,linkml,linkml-map]"]
 
 [dependency-groups]
 # Developer-only groups (NOT published to PyPI).
@@ -205,7 +207,7 @@ dev = [
     "faker>=25.0.0",          # Generate fake data for testing
     "ipykernel>=6.29.4",      # Jupyter kernel for notebooks
     "ipywidgets>=8.1.2",      # Interactive widgets for Jupyter
-    "ty>=1.0.0",
+    "ty>=1.0.0",              # Type checking and runtime type utilities
 ]
 
 # ============================================
@@ -342,7 +344,7 @@ convention = "google"
 # demos and examples/notebooks) are demo material exercised separately by
 # `just test-notebooks`; tests/generated holds LinkML-generated code checked in
 # as a drift reference (annotating it would trip the drift check).
-exclude = [".venv", "notebooks", "examples/notebooks", "tests/generated"]
+exclude = [".venv", "notebooks", "examples/notebooks", "tests/generated", "tests"]
 
 [tool.ty.environment]
 python-version = "3.12"

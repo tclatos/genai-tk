@@ -1,21 +1,47 @@
 ---
 name: kg-schema
-description: Define and compile a genai-graph GraphSchema — GraphNode/GraphRelation, name_from/key_from/table_name, AUTO_ID, field-path auto-deduction, p_ edge-property exclusion, coherence warnings, ResolvedSchema rendering, and embedding index_fields. Use when authoring or debugging a Knowledge Graph schema (genai_graph/kg/schema) or when a kg create / factory build emits schema warnings.
+description: Define and compile a genai-graph GraphSchema — both declaratively via LinkML + kg_* annotations (LinkMLSchemaCompiler, epistemic.yaml, kg_annotations_lint) and programmatically via GraphNode/GraphRelation, AUTO_ID, field-path deduction, p_ edge-property exclusion, ResolvedSchema rendering, and embedding index_fields. Use when authoring or debugging a Knowledge Graph schema (genai_graph/kg/schema) or when a kg create / factory build emits schema warnings.
 ---
 
 # GenAI Graph Schema Definition
 
 ## Read First
 
+- `docs/design/08_linkml_metamodels_and_kg_factory.md` — **Primary**: LinkML 3-layer metamodel (`kg_annotations.yaml`, `LinkMLSchemaCompiler`, `epistemic.yaml`, ontology grounding, `ResolvedSchema` v2)
 - `docs/graph-definition-guide.md` — 5-minute guide: models → GraphNode → schema → ingest → query
 - `docs/schema-compilation.md` — field-path deduction, `table_name`, exclusion mechanics, compiler functions
+- `genai_graph/kg/schema/kg_annotations.yaml` — formal `kg_*` metamodel vocabulary
+- `genai_graph/kg/schema/kg_annotations_lint.py` — static validator (`cli linkml validate`)
+- `genai_graph/kg/schema/epistemic.yaml` — reusable epistemic mixin (`epistemic_schema_path()`)
 - `genai_graph/kg/schema/core.py` — `GraphNode`, `GraphRelation`, `GraphSchema`
 - `genai_graph/kg/schema/compiler.py` — `compile_schema`, `deduce_*`, `compute_excluded_fields`, `validate_schema_coherence`
 - `genai_graph/kg/schema/resolved.py` — `ResolvedSchema`, `VectorIndexInfo`
 - `genai_graph/kg/schema/registry.py` — `GraphRegistry` (multi-graph merge)
 - `genai_graph/kg/schema/__init__.py` — public exports
 
-## Public API
+## Declarative LinkML + `kg_*` Metamodel (Recommended)
+
+Prefer authoring schemas in LinkML YAML with `kg_*` annotations and compiling via `LinkMLSchemaCompiler` (`LinkMLGraphFactory`):
+
+- **Class annotations:**
+  - `kg_role`: `node | edge | view_root | embedded | json | external | ignore` (inferred automatically from `tree_root`, `identifier`/`id`, or `ontology_layer: epistemic` when omitted).
+  - `kg_table`: canonical Ladybug `NODE TABLE` name (multiple classes sharing `kg_table` union their columns automatically).
+  - `kg_key_from` / `kg_key_template`: PK column or deterministic template (`"{context.opportunity_id}_{slug:name}_{sha256_8}"`).
+  - `kg_name_from` / `kg_name_template`: display `name` column or template (`"{type} {identifiant}"`).
+  - `kg_merge_policy`: `default | prefer_specific_enum` (prevents generic `UNKNOWN` tokens from overwriting specific subtypes across views).
+  - `kg_project_grounding`: projects `_ontology_curie`, `_ontology_uri`, `_ontology_counterpart`, `_ontology_subschema`.
+  - `kg_extra_columns`, `kg_context_links`, `kg_anchor_slot`, `kg_discriminator_path` / `kg_discriminator_values`.
+- **Slot & Edge annotations:**
+  - `kg_relation` + `kg_target`: turns inlined child slots or `*_id`/`*_ids` FKs into `CREATE REL TABLE` (supports polymorphic `"TypeA, TypeB"`).
+  - `kg_edge: true` (`kg_from_slot`, `kg_to_slot`, `kg_dispatch_targets`, `kg_aux_relations`, `kg_prop_map`): reified relationship classes with edge properties, XOR dispatch, and hyper-edges.
+  - `kg_storage: json` + `kg_json_shape: kv_dict`: stores structured sub-lists as JSON string columns.
+- **YAML syntax rule:** LinkML rejects nested dicts/lists under `annotations:`. Always wrap structured `kg_*` values (`kg_context_links`, `kg_dispatch_targets`, `kg_extra_columns`, `kg_prop_map`, `kg_aux_relations`) in `|` block scalars or quoted flow strings.
+- **Static CI checks:**
+  ```bash
+  uv run cli linkml validate schema/my_schema.yaml --external-node MarkdownSection --reference ontology/standard.yaml --strict
+  ```
+
+## Programmatic Public API (`GraphSchema`)
 
 ```python
 from genai_graph.kg.schema import (

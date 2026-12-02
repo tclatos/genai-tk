@@ -86,6 +86,12 @@ FEATURES: dict[str, FeatureInfo] = {
         check_modules=["linkml", "linkml_runtime", "json_repair"],
         install_cmd='uv sync --extra linkml  # or: uv add "genai-tk[linkml]"',
     ),
+    "linkml-map": FeatureInfo(
+        description="Declarative spec-driven transformations between LinkML views (linkml-map)",
+        packages=["linkml-map"],
+        check_modules=["linkml_map"],
+        install_cmd='uv sync --extra linkml-map  # or: uv add "genai-tk[linkml-map]"',
+    ),
     "chromadb": FeatureInfo(
         description="ChromaDB vector database",
         packages=["chromadb", "langchain-chroma"],

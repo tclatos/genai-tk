@@ -411,3 +411,38 @@ classes:
 
 def test_severity_enum_reexported(tmp_path: Path) -> None:
     assert ValidationSeverity.ERROR.value == "error"
+
+
+def test_kind_mismatch_on_class_uri_and_slot_uri_warns(tmp_path: Path) -> None:
+    ref = _reference(tmp_path)
+    app = _write(
+        tmp_path,
+        "app_kind.yaml",
+        """
+id: https://example.org/app_kind
+name: app_kind
+default_prefix: app
+default_range: string
+prefixes:
+  app: http://example.org/app#
+  ex: http://example.org/ref#
+imports:
+  - linkml:types
+
+classes:
+  WrongClass:
+    class_uri: ex:isLocatedBy
+    attributes:
+      id:
+        identifier: true
+      wrong_slot:
+        slot_uri: ex:SwitchIS
+""",
+    )
+    report = validate_alignment(app, ref)
+    assert report.is_valid
+    assert not report.is_strict_valid
+    kind_warns = [i for i in report.warnings if i.code == "KG_ALIGN_KIND_MISMATCH"]
+    elements = {i.element for i in kind_warns}
+    assert {"class WrongClass", "slot WrongClass.wrong_slot"} <= elements
+

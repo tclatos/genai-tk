@@ -118,6 +118,24 @@ model is dead code — remove it.
 
 ---
 
+## Procedure 5 — Maintain LinkML `kg_*` Schemas, Ontology Alignment & `linkml-map` Specs
+
+1. **Edit the LinkML `.yaml` schema** (`classes`, `slots`, `enums`, `kg_*` annotations, `*_mappings`, `meaning`). Keep structured `kg_*` annotations as YAML `|` block scalars (`KG_NON_SCALAR_ANNOTATION`).
+2. **Validate schema + `kg_*` annotations + reference ontology CURIEs:**
+   ```bash
+   uv run cli linkml validate schema/my_schema.yaml --reference ontology/standard.yaml --strict
+   ```
+3. **Regenerate Pydantic v2 models & check zero drift:**
+   ```bash
+   uv run cli linkml generate schema/my_schema.yaml --out my_pkg/schema/generated/my_schema.py
+   uv run cli linkml validate-drift schema/my_schema.yaml my_pkg/schema/generated/my_schema.py
+   ```
+4. **Validate any `linkml-map` `transform_specs`:**
+   ```bash
+   uv run cli linkml map-check schema/transforms/my_transform.map.yaml --strict
+   ```
+5. **Re-ingest** (or clear Parquet cache if `closure_hashes` or `transform_specs` changed—`LinkMLGraphFactory.is_parquet_cache_valid()` invalidates automatically on both).
+
 ## Procedure 5 — Diagnose schema warnings
 
 Run `validate_schema_coherence(schema)` / `schema.get_warnings()`, or read the consolidated

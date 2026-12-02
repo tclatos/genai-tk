@@ -61,8 +61,11 @@ The `cli linkml` command group provides end-to-end tooling for schema inspection
 |---|---|---|
 | `cli linkml run` | `linkml_run` | Extract structured data from a single text input or file |
 | `cli linkml extract` | `linkml_extract` | Batch-process a directory of Markdown/PDF/image files with manifest caching |
-| `cli linkml check` | — | Preflight-check a LinkML schema for Pydantic v2 + LLM structured-output pitfalls |
-| `cli linkml validate` | — | Validate 1..N LinkML schemas **plus** static `kg_*` Knowledge Graph annotations (`--external-node`) |
+| `cli linkml check` | — | Preflight-check a LinkML schema for Pydantic v2 + LLM structured-output pitfalls (optional `--reference`) |
+| `cli linkml validate` | — | Validate 1..N LinkML schemas **plus** static `kg_*` Knowledge Graph annotations (`--external-node`, `--reference`) |
+| `cli linkml check-alignment` | — | Verify every ontology CURIE (`class_uri`, `slot_uri`, `*_mappings`, `meaning`) resolves in a `--reference` ontology |
+| `cli linkml map-check` | — | Statically validate a `linkml-map` YAML transformation specification against source & target schemas |
+| `cli linkml map-data` | — | Transform JSON/YAML payloads from a source class to a target class via a `linkml-map` specification |
 | `cli linkml generate` | — | Generate Pydantic v2 models at build time |
 | `cli linkml validate-drift` | — | CI drift check between LinkML YAML schema and generated Python module |
 | `cli linkml show-docs` | — | Display neutral schema documentation (`SchemaDocumentation`: classes, fields, enums) |

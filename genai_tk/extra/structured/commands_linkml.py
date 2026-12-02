@@ -9,6 +9,8 @@ Usage:
     uv run cli linkml validate schema.yaml --external-node Opportunity --external-node MarkdownSection
     uv run cli linkml check-alignment app.yaml --reference railml.enriched.yaml
     uv run cli linkml check-alignment app.yaml --reference railml.enriched.yaml --strict
+    uv run cli linkml map-check transform/my.transform.yaml
+    uv run cli linkml map-data transform/my.transform.yaml data.json -s Source -t Target --out out.json
     uv run cli linkml show-docs schema.yaml
     uv run cli linkml show-glossary schema.yaml
 """
@@ -388,7 +390,7 @@ class LinkMLCommands(CliTopCommand):
 
                 align_report = validate_alignment(schema_path, reference)
                 console.print(align_report.format_text())
-                if not align_report.is_valid:
+                if (strict and not align_report.is_strict_valid) or (not align_report.is_valid):
                     kg_failed = True
 
             try:
@@ -403,9 +405,9 @@ class LinkMLCommands(CliTopCommand):
                         external_nodes=list(external_node or []),
                         verify_targets=external_node is not None,
                     )
-                    if not kg_report.is_valid or external_node:
+                    if not kg_report.is_valid or external_node or (strict and not kg_report.is_strict_valid):
                         console.print(kg_report.format_text())
-                    if not kg_report.is_valid:
+                    if (strict and not kg_report.is_strict_valid) or (not kg_report.is_valid):
                         kg_failed = True
             except ImportError:
                 pass
@@ -523,3 +525,134 @@ class LinkMLCommands(CliTopCommand):
             failed = (not report.is_strict_valid) if strict else (not report.is_valid)
             if failed:
                 raise typer.Exit(1)
+
+        @cli_app.command("map-check")
+        def map_check(
+            spec_path: Annotated[
+                str,
+                typer.Argument(help="LinkML-Map transformation specification YAML file"),
+            ],
+            source_schema: Annotated[
+                str | None,
+                typer.Option("--source-schema", help="Override source LinkML schema path"),
+            ] = None,
+            target_schema: Annotated[
+                str | None,
+                typer.Option("--target-schema", help="Override target LinkML schema path"),
+            ] = None,
+            strict: Annotated[
+                bool,
+                typer.Option("--strict", help="Fail on warnings as well as errors"),
+            ] = False,
+        ) -> None:
+            """Validate a linkml-map transformation specification (structural + semantic).
+
+            Cross-references class/slot derivations against the source and target
+            schemas declared in the spec (resolved relative to the spec file).
+            """
+            require_feature("linkml-map", context="cli linkml map-check")
+
+            from genai_tk.extra.structured.linkml_map_adapter import validate_map_spec_file
+
+            console = Console()
+            if not Path(spec_path).exists():
+                console.print(f"[red]specification file not found: {spec_path}[/red]")
+                raise typer.Exit(1)
+
+            try:
+                messages = validate_map_spec_file(
+                    spec_path,
+                    source_schema=source_schema,
+                    target_schema=target_schema,
+                    strict=strict,
+                )
+            except Exception as exc:
+                console.print(f"[red]spec validation crashed: {exc}[/red]")
+                logger.exception("linkml-map spec validation error")
+                raise typer.Exit(1) from exc
+
+            errors = [m for m in messages if m.severity == "error"]
+            warnings = [m for m in messages if m.severity == "warning"]
+            infos = [m for m in messages if m.severity == "info"]
+            for m in errors:
+                console.print(f"[red]ERROR  {m}[/red]")
+            for m in warnings:
+                console.print(f"[yellow]WARN   {m}[/yellow]")
+            for m in infos:
+                console.print(f"[dim]INFO   {m}[/dim]")
+
+            if errors or (strict and warnings):
+                console.print(f"[red]spec FAILED: {len(errors)} error(s), {len(warnings)} warning(s)[/red]")
+                raise typer.Exit(1)
+            console.print(f"[green]spec OK:[/green] {spec_path} ({len(warnings)} warning(s), {len(infos)} info)")
+
+        @cli_app.command("map-data")
+        def map_data(
+            spec_path: Annotated[
+                str,
+                typer.Argument(help="LinkML-Map transformation specification YAML file"),
+            ],
+            input_file: Annotated[
+                str,
+                typer.Argument(help="Input data file (JSON or YAML); a single object or a list of objects"),
+            ],
+            source_type: Annotated[
+                str,
+                typer.Option("--source-type", "-s", help="Source class name"),
+            ],
+            target_type: Annotated[
+                str,
+                typer.Option("--target-type", "-t", help="Target class name"),
+            ],
+            output_file: Annotated[
+                str | None,
+                typer.Option("--out", "-o", help="Output JSON file (default: stdout)"),
+            ] = None,
+            strict: Annotated[
+                bool,
+                typer.Option("--strict", help="Raise on unresolved expression references and enum mismatches"),
+            ] = False,
+        ) -> None:
+            """Transform a JSON/YAML data object (or list) according to a mapping specification."""
+            require_feature("linkml-map", context="cli linkml map-data")
+
+            import json
+
+            import yaml
+            from linkml_map.transformer.errors import TransformationError
+
+            from genai_tk.extra.structured.linkml_map_adapter import build_object_transformer
+
+            console = Console()
+            in_p = Path(input_file)
+            if not in_p.exists():
+                console.print(f"[red]input file not found: {input_file}[/red]")
+                raise typer.Exit(1)
+
+            raw = in_p.read_text(encoding="utf-8")
+            data = json.loads(raw) if in_p.suffix == ".json" else yaml.safe_load(raw)
+
+            try:
+                transformer = build_object_transformer(spec_path, strict=strict)
+                if isinstance(data, list):
+                    result: object = [
+                        transformer.map_object(item, source_type=source_type, target_type=target_type) for item in data
+                    ]
+                else:
+                    result = transformer.map_object(data, source_type=source_type, target_type=target_type)
+            except TransformationError as exc:
+                console.print(f"[red]transformation FAILED: {exc}[/red]")
+                raise typer.Exit(1) from exc
+            except Exception as exc:
+                console.print(f"[red]transformation FAILED: {exc}[/red]")
+                logger.exception("linkml-map transformation error")
+                raise typer.Exit(1) from exc
+
+            payload = json.dumps(result, indent=2, ensure_ascii=False, default=str)
+            if output_file:
+                out_p = Path(output_file)
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                out_p.write_text(payload, encoding="utf-8")
+                console.print(f"[green]Transformed data written to:[/green] {out_p}")
+            else:
+                typer.echo(payload)

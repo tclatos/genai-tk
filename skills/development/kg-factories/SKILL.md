@@ -1,17 +1,19 @@
 ---
 name: kg-factories
-description: Author genai-graph factories that turn a data source into graph nodes — JsonFileBackedFactory, TableBackedFactory, DocumentGraphFactory, MarkdownBamlFactory (inline BAML entity extraction), DocumentDirectoryFactory, Neo4jImportFactory, SimilarityFactory, canonical node reuse, and GraphRegistry multi-source merge. Use when adding a new data source to a Knowledge Graph, writing a factory subclass, or editing genai_graph/kg/factories.
+description: Author genai-graph factories that turn a data source into graph nodes — LinkMLGraphFactory (recommended declarative 4-stage pipeline with linkml-map and Stage-4 Reconcilers), JsonFileBackedFactory, TableBackedFactory, DocumentGraphFactory, DocumentDirectoryFactory, Neo4jImportFactory, SimilarityFactory, canonical node reuse, and GraphRegistry multi-source merge. Use when adding a new data source to a Knowledge Graph, writing a factory subclass, or editing genai_graph/kg/factories.
 ---
 
 # GenAI Graph Factories
 
 ## Read First
 
-- `docs/graph-authoring-patterns.md` — pattern catalog (JSON, tables, Neo4j, documents, inline BAML, similarity, canonical reuse, registry merge)
+- `docs/design/08_linkml_metamodels_and_kg_factory.md` — **Primary**: `LinkMLGraphFactory`, `kg_*` metamodel, `linkml-map` Stage 2a, Diamond ontology alignment & Stage-4 reconcilers
+- `docs/graph-authoring-patterns.md` — pattern catalog (JSON, tables, Neo4j, documents, similarity, canonical reuse, registry merge)
 - `docs/graph-definition-guide.md` — steps 5–6 (factory + ingest)
 - `docs/graph_construction.md` — factories, canonical types, schema merging, CLI reference
-- `docs/baml_extraction_guide.md` — BAML schema → entity graph factory patterns
 - `genai_graph/kg/factories/__init__.py` — public exports
+- `genai_graph/kg/factories/linkml_factory.py` — `LinkMLGraphFactory`, `LinkMLSchemaCompiler`, `IngestContext`, `RecordEnvelope`, `remap_view_foreign_keys`
+- `genai_graph/kg/reconcile/` — `Reconciler`, `RegistryReconciler`, `ConceptGrounder`
 - `genai_graph/kg/factories/base.py` — `KgFactory` abstract base
 - `genai_graph/kg/factories/document_mixin.py` — `DocumentMixin` (provenance `Document` node)
 
@@ -20,12 +22,16 @@ description: Author genai-graph factories that turn a data source into graph nod
 ```python
 from genai_graph.kg.factories import (
     KgFactory,
+    LinkMLGraphFactory,
+    LinkMLSchemaCompiler,
+    IngestContext,
+    RecordEnvelope,
+    LinkMLIngestResult,
     JsonFileBackedFactory,
     TableBackedFactory,
     DocumentDirectoryFactory,
     DocumentGraphFactory,
     DocumentGraphBundle,
-    MarkdownBamlFactory,
     DocumentMixin,
     Neo4jFactory,
     Neo4jImportFactory,
@@ -35,19 +41,73 @@ from genai_graph.kg.factories import (
     SimilaritySpec,
     SimilarityResult,
 )
+from genai_graph.kg.reconcile import ConceptGrounder, ConceptGrounderConfig, RegistryReconciler, RegistryReconcilerConfig
 ```
 
 ## Choosing a factory
 
 | Data source | Factory | Notes |
 |---|---|---|
-| JSON files (one dir per model, or a list of objects) | `JsonFileBackedFactory` | Most common. `data_root` + `source_model`. |
+| **LinkML-backed JSON/YAML/in-memory views (Recommended)** | **`LinkMLGraphFactory`** | Compiles `1..N` LinkML schemas + `kg_*` annotations; supports `linkml-map` `transform_specs`, ontology grounding, `prefer_specific_enum` fusion, vectorized PyArrow `LOAD FROM`, and Stage-4 `reconcilers`. |
+| Plain Pydantic JSON files (legacy/simple) | `JsonFileBackedFactory` | `data_root` + `source_model` (`<ModelName>/*.json`). |
 | Excel / CSV / SQL tables | `TableBackedFactory` | Load a DataFrame → Pydantic rows. |
 | Neo4j JSONL export | `Neo4jImportFactory` (+ `Neo4jNodeMapping`/`Neo4jRelationMapping`) | See `kg-neo4j-import`. |
 | Markdown corpus, navigable TOC | `DocumentGraphFactory` | `Folder → Document → MarkdownSection`. See `kg-document-graph`. |
 | File-level provenance only | `DocumentDirectoryFactory` | Plain `Document` nodes, no sections. |
-| LLM entity extraction from Markdown (inline) | `MarkdownBamlFactory` | Calls a BAML function per file; result cached as JSON. |
 | Semantic similarity relations | `SimilarityFactory` (+ `SimilaritySpec`) | Computes embedding-similarity edges between node fields. |
+
+## Pattern — `LinkMLGraphFactory` (Declarative 4-Stage Pipeline)
+
+Prefer `LinkMLGraphFactory` for all new Knowledge Graphs. Declare `kg_*` annotations in your LinkML YAML (see `kg-schema` and `genai-tk/linkml-schema-authoring`) and configure the factory declaratively:
+
+```python
+from pathlib import Path
+from pydantic import Field
+from genai_graph.kg.factories.linkml_factory import IngestContext, LinkMLGraphFactory
+from genai_graph.kg.reconcile import ConceptGrounderConfig, RegistryReconcilerConfig
+
+
+class MyDomainGraphFactory(LinkMLGraphFactory):
+    schema_paths: list[str | Path] = Field(default_factory=lambda: ["schema/my_domain.yaml"])
+    generated_modules: dict[str, Any] | str | Any = "my_pkg.schema.generated.my_domain"
+    data_root: str | None = "data/extracted"
+
+    # Stage 2a: declarative linkml-map specs (accepts BaseModel instances or raw JSON/YAML dicts)
+    transform_specs: dict[str, str | Path] = Field(
+        default_factory=lambda: {"MyView": "schema/transforms/canonical_ids.map.yaml"}
+    )
+
+    # Stage 4: pluggable post-ingest reconcilers
+    reconcilers: list[ReconcilerConfig | Reconciler] = Field(
+        default_factory=lambda: [
+            RegistryReconcilerConfig(
+                pairs=[
+                    {
+                        "observation_label": "UnresolvedObservation",
+                        "registry_labels": ["CanonicalAsset"],
+                        "match_fields": [{"observation_field": "label", "registry_field": "identifiant"}],
+                        "status_field": "resolution_status",
+                    }
+                ]
+            ),
+            ConceptGrounderConfig(
+                reference_schema="ontology/standard.enriched.yaml",
+                pairs=[{"node_label": "UnresolvedObservation", "mention_field": "label"}],
+            ),
+        ]
+    )
+```
+
+### 4-Stage Pipeline Hooks (Override Only When Needed)
+
+1. **Stage 1 (Acquisition):** `ingest_models(backend, models, context=IngestContext(...))` or `ingest_into_backend(backend)`. Raw payloads can be cleaned in `preprocess_raw_payload(payload, file_path)`.
+2. **Stage 2a (`apply_transform_spec` + `normalize_envelope`):**
+   - `transform_specs` runs `linkml-map` (`ObjectTransformer` with `ctx(...)` bound via `get_transform_functions()`).
+   - Whenever node PKs change, `remap_view_foreign_keys()` automatically rewrites intra-view `*_id` / `*_ids` and reified edge endpoints from `CompiledLinkMLPlan` metadata.
+   - Use `normalize_envelope()` only for post-map indexed edge IDs or multi-list fan-in.
+3. **Stage 2b (`validate_envelope`):** Return a Tier-2 deterministic validation report before DB writes.
+4. **Stage 3 (`extract_graph_data_v2` + PyArrow `LOAD FROM`):** Projects `_ontology_*` columns, merges `prefer_specific_enum`, resolves co-habiting DB keys (`resolve_existing_db_targets`), and executes chunked vectorized `MERGE`.
+5. **Stage 4 (`reconcile_graph`):** Runs `self.reconcilers` (`RegistryReconciler`, `ConceptGrounder`, or custom `Reconciler` models), then `reconcile_graph_extra(backend, result)` (e.g., Tier-3 Cypher coherence checks).
 
 ## Pattern — JSON files
 

@@ -13,6 +13,8 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
 - `skills/development/linkml-schema-authoring/SKILL.md` (how to write LLM-safe LinkML schemas)
 - `genai_tk/extra/structured/linkml_contract.py`
 - `genai_tk/extra/structured/linkml_validator.py`
+- `genai_tk/extra/structured/linkml_alignment.py`
+- `genai_tk/extra/structured/linkml_map_adapter.py`
 - `genai_tk/extra/structured/linkml_processor.py`
 - `genai_tk/extra/structured/commands_linkml.py`
 - `genai_tk/workflow/prefect/flows/linkml_flow.py`
@@ -22,11 +24,14 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
 | Concern | Paths |
 |---|---|
 | Contract & SchemaView | `genai_tk/extra/structured/linkml_contract.py` |
+| Static Validator | `genai_tk/extra/structured/linkml_validator.py` |
+| Cross-Schema CURIE Alignment | `genai_tk/extra/structured/linkml_alignment.py` |
+| `linkml-map` Adapter & Validator | `genai_tk/extra/structured/linkml_map_adapter.py` |
 | Processor & Recovery | `genai_tk/extra/structured/linkml_processor.py` |
 | Configuration Model | `genai_tk/extra/structured/config.py` |
 | CLI Commands (`cli linkml`) | `genai_tk/extra/structured/commands_linkml.py` |
 | Workflow Flow | `genai_tk/workflow/prefect/flows/linkml_flow.py` |
-| Unit Tests | `tests/unit_tests/extra/test_linkml_contract.py`, `tests/unit_tests/extra/test_pydantic_processor.py`, `tests/unit_tests/workflow/prefect/flows/test_structured_flow.py` |
+| Unit Tests | `tests/unit_tests/extra/test_linkml_contract.py`, `tests/unit_tests/extra/test_linkml_alignment.py`, `tests/unit_tests/extra/test_linkml_map_commands.py`, `tests/unit_tests/extra/test_pydantic_processor.py`, `tests/unit_tests/workflow/prefect/flows/test_structured_flow.py` |
 | Integration Tests | `tests/integration_tests/test_commands_structured.py` |
 
 ## Key Patterns
@@ -47,6 +52,10 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
    `LinkMLContract` extracts `SchemaDocumentation` and formats compact enum glossaries (`get_enum_glossary()`) for prompts so permissible-value descriptions are never lost.
 6. **Manifest Caching**:
    `ManifestCache` checks source file content hash, schema/import closure hash, prompt template hash, model ID, and pipeline version.
+7. **Cross-Schema CURIE Alignment (`linkml_alignment.py`)**:
+   `validate_alignment(app_schemas, reference_schema)` verifies `class_uri`, `slot_uri`, `*_mappings`, enum `meaning`, and `ontology_counterpart` against a compiled reference ontology (`cli linkml check-alignment` or `--reference/-r` on `check` / `validate`).
+8. **Declarative Transformations (`linkml_map_adapter.py`)**:
+   `build_object_transformer()` and `validate_map_spec_file()` wrap `linkml-map`'s `ObjectTransformer`, resolving relative `source_schema`/`target_schema` paths, materializing `copy_directives` (`copy_all`, `include`, `exclude`), and registering `ctx` as a safe expression function (`cli linkml map-check` / `map-data`).
 
 ## Commands
 
@@ -57,17 +66,23 @@ uv run cli linkml run resume -i "John Smith; SW engineer"
 # Batch extract from files
 uv run cli linkml extract ./docs ./output --config resume
 
-# Code generation & drift check
+# Code generation, preflight, alignment & drift check
+uv run cli linkml check schema.yaml --reference standard.yaml --strict
+uv run cli linkml check-alignment schema.yaml --reference standard.yaml --strict
 uv run cli linkml generate schema.yaml --out generated.py
 uv run cli linkml validate-drift schema.yaml generated.py
-just linkml-validate-drift schema.yaml generated.py
 
-# Inspect schema documentation and enum glossary
+# Validate & test linkml-map specs
+uv run cli linkml map-check transform.map.yaml --strict
+uv run cli linkml map-data transform.map.yaml data.json -s Source -t Target --out out.json
+
+# Inspect schema documentation, glossary & prompt guidance
 uv run cli linkml show-docs schema.yaml
 uv run cli linkml show-glossary schema.yaml
+uv run cli linkml show-prompt schema.yaml
 
 # Run tests
-uv run pytest tests/unit_tests/extra/test_linkml_contract.py tests/unit_tests/extra/test_pydantic_processor.py
+uv run pytest tests/unit_tests/extra/test_linkml_contract.py tests/unit_tests/extra/test_linkml_alignment.py tests/unit_tests/extra/test_linkml_map_commands.py tests/unit_tests/extra/test_pydantic_processor.py
 ```
 
 ## Avoid
