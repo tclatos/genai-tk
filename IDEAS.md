@@ -1,4 +1,13 @@
+
+Install https://github.com/NVIDIA/SkillEvaluator 
+
+
+
 Kuzu  -> LadybugDb
+Check PEP 695
+
+Replace sha256 and redundant heper functions   by buffer_digest / xxh3_64
+
 
 Review config_file  in ConfigModel 
 

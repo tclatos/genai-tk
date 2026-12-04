@@ -319,6 +319,50 @@ async def linkml_extract(
 structured_extract = linkml_extract
 
 
+def sync_linkml_extract[ModelT: BaseModel](
+    llm: Any,
+    prompt_messages: Any,
+    model: type[ModelT],
+    max_retries: int = 2,
+    fallback_prompt: str | None = None,
+) -> ModelT:
+    """Synchronously extract structured data using linkml_extract, safely handling running event loops."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        # No running event loop in current thread
+        return asyncio.run(
+            linkml_extract(
+                llm=llm,
+                prompt_messages=prompt_messages,
+                model=model,
+                max_retries=max_retries,
+                fallback_prompt=fallback_prompt,
+            )
+        )
+
+    # Event loop is running in current thread: delegate to worker thread to avoid loop conflict
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(
+            lambda: asyncio.run(
+                linkml_extract(
+                    llm=llm,
+                    prompt_messages=prompt_messages,
+                    model=model,
+                    max_retries=max_retries,
+                    fallback_prompt=fallback_prompt,
+                )
+            )
+        ).result()
+
+
+run_structured_extract = sync_linkml_extract
+run_linkml_extract = sync_linkml_extract
+sync_structured_extract = sync_linkml_extract
+
+
 # ---------------------------------------------------------------------------
 # High-Level Processor
 # ---------------------------------------------------------------------------
@@ -447,9 +491,9 @@ class LinkMLProcessor(Generic[T]):
         if self.kvstore_id and not self.force:
             # NOTE: the pydantic-mypy plugin discards the generic parameter,
             # so ``load_object`` is seen as returning ``None``.
-            cached: T | None = await PydanticStore(
-                kvstore_id=self.kvstore_id, model=self.model_cls
-            ).load_object(cache_key)  # type: ignore[func-returns-value]
+            cached: T | None = await PydanticStore(kvstore_id=self.kvstore_id, model=self.model_cls).load_object(
+                cache_key
+            )  # type: ignore[func-returns-value]
             if cached is not None:
                 logger.debug("Loaded cached extraction for '{}'", cache_key)
                 return cached
@@ -576,6 +620,10 @@ __all__ = [
     "PydanticStructuredProcessor",
     "linkml_extract",
     "structured_extract",
+    "sync_linkml_extract",
+    "sync_structured_extract",
+    "run_linkml_extract",
+    "run_structured_extract",
     "clean_json_schema",
     "validate_model_capabilities",
     "extract_json_from_raw",

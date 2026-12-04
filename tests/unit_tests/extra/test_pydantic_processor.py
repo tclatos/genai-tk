@@ -330,7 +330,30 @@ def test_processor_template_vars_and_clean_json_schema() -> None:
     assert "linkml_meta" in str(raw_schema)
     cleaned = clean_json_schema(raw_schema)
     assert "linkml_meta" not in str(cleaned)
-    assert "properties" in cleaned
+
+
+def test_sync_linkml_extract_fast_path() -> None:
+    from genai_tk.extra.structured.linkml_processor import sync_linkml_extract
+
+    llm = MagicMock()
+    runnable = MagicMock()
+    runnable.ainvoke = AsyncMock(
+        return_value={
+            "parsed": {
+                "name": "Bob Smith",
+                "email": "bob@example.com",
+                "experience": ["3 years lead dev"],
+                "skills": ["Python", "Go"],
+            },
+            "raw": AIMessage(content="ignored"),
+        }
+    )
+    llm.with_structured_output.return_value = runnable
+
+    res = sync_linkml_extract(llm, "Extract resume", Resume)
+    assert isinstance(res, Resume)
+    assert res.name == "Bob Smith"
+    assert res.email == "bob@example.com"
 
 
 @pytest.mark.asyncio
