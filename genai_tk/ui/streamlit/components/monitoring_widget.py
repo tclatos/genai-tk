@@ -125,6 +125,6 @@ def monitoring_backend_pills(w: DeltaGenerator | None = None) -> list[str]:
             url_fn = _BACKEND_URL_FN.get(b)
             if url_fn:
                 icon, name = _BACKEND_META[b][1], _BACKEND_META[b][0]
-                container.link_button(f"{icon} Open {name} traces", url_fn(), use_container_width=True)
+                container.link_button(f"{icon} Open {name} traces", url_fn(), width="stretch")
 
     return list(selected)

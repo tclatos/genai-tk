@@ -284,7 +284,7 @@ def main() -> None:
                 for ex in examples:
                     st.code(ex, language="")
 
-        if st.button("⚙️ Profile Config", use_container_width=True):
+        if st.button("⚙️ Profile Config", width="stretch"):
             _show_profile_config_dialog(profile)
 
         # DeerFlow mode selector (only for deerflow profiles).

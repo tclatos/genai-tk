@@ -431,6 +431,6 @@ def render_artifact_gallery(artifacts: list[Artifact], *, key_prefix: str = "tra
         return
     st.markdown("**Outputs from this run** — click to open:")
     for idx, art in enumerate(artifacts):
-        if st.button(art.title, key=f"{key_prefix}_gallery_{idx}", use_container_width=True):
+        if st.button(art.title, key=f"{key_prefix}_gallery_{idx}", width="stretch"):
             sss[f"{key_prefix}_selected_artifact"] = art
             st.rerun()

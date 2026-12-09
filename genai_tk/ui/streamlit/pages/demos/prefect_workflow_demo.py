@@ -149,11 +149,11 @@ with st.sidebar:
         else:
             st.info("Workflow is running…")
     elif runner.completed:
-        if st.button("🔄 Run again", use_container_width=True):
+        if st.button("🔄 Run again", width="stretch"):
             runner.reset()
             st.rerun()
     elif runner.failed:
-        if st.button("🔄 Retry", use_container_width=True, type="primary"):
+        if st.button("🔄 Retry", width="stretch", type="primary"):
             runner.reset()
             st.rerun()
 
