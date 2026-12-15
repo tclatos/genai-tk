@@ -76,6 +76,19 @@ cli agents run my_agent "use my-skill to do X"
 cli skills validate my-skill-name
 ```
 
+`cli skills list` and `cli skills validate --all` also discover explicit
+additional roots from top-level `skills.directories` in the merged config.
+Each configured root contains skill directories directly; entries may use
+`${paths.*}` references or `package:<distribution>/<subpath>`. The toolkit only
+walks the roots named in this setting.
+
+```yaml
+skills:
+  directories:
+    - ${paths.project}/../my_package/skills
+    - package:my_package/agent/skills
+```
+
 ### Step 4: Wire to an agent profile
 
 **Important:** skills are only honored at runtime by `harness: langchain,

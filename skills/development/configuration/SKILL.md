@@ -14,7 +14,14 @@ description: Work on genai-tk OmegaConf configuration, profiles, overrides, env 
 
 ## Core Model
 
-Configuration starts from `config/app_conf.yaml`, then auto-scans YAML files under `config/`, applies `config/profiles/<profile>/`, and finally applies `config/overrides.yaml` when present.
+Configuration starts from `config/app_conf.yaml`, merges YAML files selected by its `:merge:` patterns, and applies the active inline `:profiles:` overlay last. Patterns scan under the app config directory; an explicitly named `.yaml` file may also be included from outside it. Such external includes are resolved relative to the directory containing `app_conf.yaml` and are never recursively scanned.
+
+The standard agent-profile loader reads `agents:` and `agent_defaults:` from this merged configuration. The CLI also discovers explicitly configured skill roots under top-level `skills.directories`; those roots may use `${paths.*}` or `package:<importable-package>/<subpath>` references.
+
+`resolve_config_path()` expands `${section.key}` references and resolves
+`package:<importable-package>/<resource-path>` to an absolute package resource
+path. Use package references for CWD-independent schema and prompt assets;
+ordinary relative paths are not anchored to the source YAML file.
 
 Use these paths as the source of truth:
 

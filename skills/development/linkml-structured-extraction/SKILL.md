@@ -44,6 +44,9 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
    Verify generated code matches schema via `cli linkml validate-drift <schema.yaml> <target.py>` or `just linkml-validate-drift`.
 4. **LinkML Processor**:
    - `LinkMLProcessor` invokes LangChain chat models via `llm.with_structured_output(model, include_raw=True)`.
+   - Configure package-local schemas and prompts as `package:<importable-package>/<resource-path>`; `resolve_linkml_contract()` and `LinkMLContract` resolve these independently of CWD.
+   - Set `use_configured_llm_cache=True` to pass the merged `llm.cache` method explicitly to `LlmFactory`; default behavior continues to use the global cache.
+   - Leave `kvstore_id` disabled for mutable document/section inputs unless its cache key is extended to fingerprint content, prompt, model, and schema.
    - Fast path returns validated parsed model.
    - Recovery path uses `json_repair` in schema mode on malformed or truncated raw JSON.
    - Strict fallback prompts with JSON Schema for models without native structured output.

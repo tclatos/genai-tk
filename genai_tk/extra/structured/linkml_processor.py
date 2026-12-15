@@ -379,6 +379,7 @@ class LinkMLProcessor(Generic[T]):
         force: Whether to bypass cache.
         max_retries: Bounded retries on malformed or unparseable output.
         contract: Optional LinkMLContract to enrich prompts with enum glossaries and slot guidance.
+        use_configured_llm_cache: Whether to apply the configured ``llm.cache`` method to model calls.
     """
 
     def __init__(
@@ -390,6 +391,7 @@ class LinkMLProcessor(Generic[T]):
         force: bool = False,
         max_retries: int = 2,
         contract: LinkMLContract | None = None,
+        use_configured_llm_cache: bool = False,
     ) -> None:
         if not (isinstance(model_cls, type) and issubclass(model_cls, BaseModel)):
             raise TypeError(f"model_cls must be a Pydantic BaseModel subclass, got {model_cls}")
@@ -400,6 +402,7 @@ class LinkMLProcessor(Generic[T]):
         self.force = force
         self.max_retries = max_retries
         self.contract = contract
+        self.use_configured_llm_cache = use_configured_llm_cache
 
         self._prompt_template = self._load_prompt_template(prompt)
 
@@ -409,7 +412,12 @@ class LinkMLProcessor(Generic[T]):
             return ""
         if isinstance(prompt, Path) or (isinstance(prompt, str) and "\n" not in prompt and len(prompt) < 1024):
             try:
-                p = Path(prompt).expanduser()
+                prompt_path = str(prompt)
+                if prompt_path.startswith("package:") or "${" in prompt_path:
+                    from genai_tk.config_mgmt.file_patterns import resolve_config_path
+
+                    prompt_path = resolve_config_path(prompt_path)
+                p = Path(prompt_path).expanduser()
                 if p.is_file():
                     return p.read_text(encoding="utf-8")
             except OSError:
@@ -498,7 +506,12 @@ class LinkMLProcessor(Generic[T]):
                 logger.debug("Loaded cached extraction for '{}'", cache_key)
                 return cached
 
-        factory = LlmFactory(llm=self.llm)
+        cache_method = None
+        if self.use_configured_llm_cache:
+            from genai_tk.config_mgmt.config_mngr import global_config
+
+            cache_method = global_config().get_str("llm.cache", "no_cache") or "no_cache"
+        factory = LlmFactory(llm=self.llm, cache=cache_method)
 
         if is_pdf:
             factory.validate_capabilities(requires_pdf=True)

@@ -127,8 +127,30 @@ def discover_skills(roots: list[Path], source: str = "custom", category: str = "
     return skills
 
 
-def discover_all_skills(project_dir: Path) -> list[SkillInfo]:
-    """Discover all skills in a project: bundled, custom, git/skillssh (from manifest)."""
+def _configured_skill_roots(project_dir: Path) -> list[Path]:
+    """Resolve explicitly configured skill roots without walking package trees."""
+    from genai_tk.agents.skill_sources import resolve_skill_sources
+    from genai_tk.config_mgmt.config_mngr import global_config, paths_config
+    from genai_tk.config_mgmt.file_patterns import resolve_config_path
+
+    try:
+        entries = global_config().get_list("skills.directories", default=[], value_type=str)
+        project_root = paths_config().project
+    except Exception as exc:
+        logger.debug("Could not read configured skill roots: {}", exc)
+        return []
+
+    roots: list[Path] = []
+    for entry in resolve_skill_sources(entries):
+        resolved = Path(resolve_config_path(entry)).expanduser()
+        if not resolved.is_absolute():
+            resolved = project_root / resolved
+        roots.append(resolved.resolve())
+    return list(dict.fromkeys(roots))
+
+
+def discover_all_skills(project_dir: Path, additional_roots: list[Path] | None = None) -> list[SkillInfo]:
+    """Discover bundled, project-local, and explicitly configured skills."""
     from importlib.resources import files as pkg_files
 
     skills_by_name: dict[str, SkillInfo] = {}
@@ -165,9 +187,14 @@ def discover_all_skills(project_dir: Path) -> list[SkillInfo]:
                 # Local skills take precedence / overwrite bundled entries
                 skills_by_name[s.name] = s
 
+    # 3. Explicit roots support colocated package skills without scanning arbitrary packages.
+    configured_roots = additional_roots if additional_roots is not None else _configured_skill_roots(project_dir)
+    for skill in discover_skills(configured_roots, source="custom", category="custom"):
+        skills_by_name[skill.name] = skill
+
     skills = list(skills_by_name.values())
 
-    # 3. Manifest-tracked git/skillssh skills fill in the rest (already covered above,
+    # 4. Manifest-tracked git/skillssh skills fill in the rest (already covered above,
     #    but we enrich with git_ref from the manifest).
     manifest = load_manifest(project_dir)
     for entry in manifest.skills:

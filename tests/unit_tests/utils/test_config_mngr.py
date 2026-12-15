@@ -248,6 +248,39 @@ def test_merge_with_additional_config(test_env_config, tmp_path) -> None:
     assert test_env_config.get("additional_env.new_setting") == "from_additional"
 
 
+def test_explicit_external_merge_paths_keep_provenance_and_profile_precedence(tmp_path, monkeypatch) -> None:
+    """Explicit external YAML includes use the normal merge, provenance, and profile overlay pipeline."""
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (tmp_path / "shared.yaml").write_text("agents:\n  shared:\n    llm: from-include\n")
+    (tmp_path / "local.yaml").write_text("agents:\n  local:\n    llm: from-profile-include\n")
+    (tmp_path / "ignored.yaml").write_text("ignored_external: true\n")
+    app_conf = config_dir / "app_conf.yaml"
+    app_conf.write_text(
+        "profile: local\n"
+        ":merge:\n"
+        "  - ../shared.yaml\n"
+        "  - ../ignored.yaml\n"
+        "  - '!../ignored.yaml'\n"
+        ":profiles:\n"
+        "  local:\n"
+        "    :merge:\n"
+        "      - ../local.yaml\n"
+        "    agents:\n"
+        "      shared:\n"
+        "        llm: from-inline-profile\n"
+    )
+    monkeypatch.setenv("GENAITK_PROFILE", "local")
+
+    config = OmegaConfig.create(app_conf)
+
+    assert config.get("agents.shared.llm") == "from-inline-profile"
+    assert config.get("agents.local.llm") == "from-profile-include"
+    assert config.get("ignored_external", default=None) is None
+    assert (tmp_path / "shared.yaml").resolve() in config.provenance["agents"]
+    assert (tmp_path / "local.yaml").resolve() in config.provenance["agents"]
+
+
 # ---------------------------------------------------------------------------
 # DSN / interpolation
 # ---------------------------------------------------------------------------

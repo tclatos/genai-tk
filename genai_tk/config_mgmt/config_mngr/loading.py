@@ -44,12 +44,33 @@ def build_gitignore_matcher(patterns: list[str]) -> Callable[[str], bool]:
         return _match
 
 
+def _explicit_path_matches_patterns(path: Path, base_dir: Path, patterns: list[str]) -> bool:
+    """Apply ordered merge include/exclude patterns to one explicitly named external path."""
+    relative_path = os.path.relpath(path, base_dir).replace(os.sep, "/")
+    included = False
+    for raw_pattern in patterns:
+        negated = raw_pattern.startswith("!")
+        pattern = raw_pattern[1:] if negated else raw_pattern
+        if any(char in pattern for char in "*?["):
+            matches = build_gitignore_matcher([pattern])(relative_path)
+        else:
+            explicit = Path(pattern).expanduser()
+            if not explicit.is_absolute():
+                explicit = base_dir / explicit
+            matches = explicit.resolve() == path
+        if matches:
+            included = not negated
+    return included
+
+
 def resolve_merge_files(config: DictConfig, app_conf_path: Path) -> list[Path]:
     """Resolve ``:merge:`` pathspec patterns to an ordered list of YAML files.
 
     Patterns are gitignore-style (pathspec gitignore) relative to the
-    directory containing app_conf.yaml.  Lines starting with ``!`` exclude
-    previously matched files.  app_conf.yaml itself is always skipped.
+    directory containing app_conf.yaml. Lines starting with ``!`` exclude
+    previously matched files. Explicit YAML paths may also point outside that
+    directory; those files are included directly without scanning their parent
+    trees. app_conf.yaml itself is always skipped.
     """
     merge_raw = OmegaConf.select(config, ":merge", default=None)
     if merge_raw is None:
@@ -62,14 +83,32 @@ def resolve_merge_files(config: DictConfig, app_conf_path: Path) -> list[Path]:
     base_dir = app_conf_path.parent.resolve()
     matcher = build_gitignore_matcher([str(p) for p in patterns])
 
-    result: list[Path] = []
-    for yaml_path in sorted(base_dir.rglob("*.yaml")):
+    result: set[Path] = set()
+    for yaml_path in base_dir.rglob("*.yaml"):
         if yaml_path.resolve() == app_conf_path.resolve():
             continue
         rel = yaml_path.relative_to(base_dir)
         if matcher(str(rel)):
-            result.append(yaml_path)
-    return result
+            result.add(yaml_path.resolve())
+
+    normalized_patterns = [str(pattern) for pattern in patterns]
+    for pattern_str in normalized_patterns:
+        if pattern_str.startswith("!") or any(char in pattern_str for char in "*?["):
+            continue
+        explicit_path = Path(pattern_str).expanduser()
+        if not explicit_path.is_absolute():
+            explicit_path = base_dir / explicit_path
+        explicit_path = explicit_path.resolve()
+        if explicit_path == app_conf_path.resolve():
+            continue
+        if (
+            explicit_path.is_file()
+            and explicit_path.suffix.lower() == ".yaml"
+            and _explicit_path_matches_patterns(explicit_path, base_dir, normalized_patterns)
+        ):
+            result.add(explicit_path)
+
+    return sorted(result, key=lambda path: path.as_posix())
 
 
 def apply_profile_block(
@@ -109,14 +148,11 @@ def apply_profile_block(
         patterns = OmegaConf.to_container(profile_merge_raw, resolve=False)
         if not isinstance(patterns, list):
             patterns = [str(patterns)]
-        base_dir = app_conf_path.parent.resolve()
-        matcher = build_gitignore_matcher([str(p) for p in patterns])
-        for yaml_path in sorted(base_dir.rglob("*.yaml")):
-            if yaml_path.resolve() == app_conf_path.resolve():
-                continue
-            rel = yaml_path.relative_to(base_dir)
-            if matcher(str(rel)):
-                config, provenance = merge_file(config, yaml_path, provenance)
+        profile_config = OmegaConf.create({":merge": patterns})
+        if not isinstance(profile_config, DictConfig):
+            raise ConfigTypeError("profile_merge", expected_type="DictConfig", actual_type=type(profile_config))
+        for yaml_path in resolve_merge_files(profile_config, app_conf_path):
+            config, provenance = merge_file(config, yaml_path, provenance)
 
     # Build profile overlay without pseudo-keys
     profile_dict = OmegaConf.to_container(profile_data, resolve=False)

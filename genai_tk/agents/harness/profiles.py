@@ -41,7 +41,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from genai_tk.agents.deer_flow.profile import DeerFlowProfile
 from genai_tk.agents.langchain.config import AgentProfileConfig
-from genai_tk.config_mgmt.config_mngr import load_yaml_configs, paths_config
+from genai_tk.config_mgmt.config_mngr import global_config, load_yaml_configs, paths_config
 
 # Single discriminated-union profile model — the discriminator is the
 # ``harness`` field on each variant. ``AgentProfileConfig.harness`` is always
@@ -159,6 +159,19 @@ def load_agent_profiles(
     Args:
         config_path: Optional path to a YAML file/dir holding ``agents:``.
     """
+    if config_path is None:
+        config = global_config()
+        try:
+            raw_agents = config.get_dict("agents")
+        except Exception:
+            raw_agents = None
+        if isinstance(raw_agents, dict):
+            try:
+                defaults_raw = config.get_dict("agent_defaults")
+            except Exception:
+                defaults_raw = None
+            return _load_unified_data(raw_agents, defaults_raw)
+
     unified_path = _resolve_unified_agents_path(config_path)
     if unified_path is None:
         return {}, None, ""
@@ -200,6 +213,14 @@ def _load_unified_file(path: Path) -> tuple[dict[str, Any], AgentDefaultsConfig 
     except Exception:
         # No `agent_defaults:` key present anywhere — defaults stay None.
         defaults_raw = None
+    return _load_unified_data(raw, defaults_raw)
+
+
+def _load_unified_data(
+    raw: dict[str, Any],
+    defaults_raw: dict[str, Any] | None,
+) -> tuple[dict[str, Any], AgentDefaultsConfig | None, str]:
+    """Validate profiles and defaults from an already merged configuration."""
     defaults = AgentDefaultsConfig.model_validate(defaults_raw) if defaults_raw else None
     default_profile_key = (defaults.default_profile if defaults else "") or raw.get("default_profile") or ""
 

@@ -24,6 +24,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from genai_tk.config_mgmt.features import require_feature
+from genai_tk.config_mgmt.file_patterns import resolve_config_path
 from genai_tk.extra.structured.exceptions import (
     LinkMLDriftError,
     LinkMLSchemaNotFoundError,
@@ -120,7 +121,7 @@ class LinkMLContract:
         root_class: str | None = None,
         generated_module: str | ModuleType | None = None,
     ) -> None:
-        self.schema_path = Path(schema_path).resolve()
+        self.schema_path = Path(resolve_config_path(str(schema_path))).expanduser().resolve()
         if not self.schema_path.exists():
             raise LinkMLSchemaNotFoundError(str(self.schema_path))
 

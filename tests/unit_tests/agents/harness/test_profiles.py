@@ -65,6 +65,50 @@ def test_unified_loader_applies_langchain_defaults() -> None:
     assert research.checkpointer.type == "none"
 
 
+def test_default_loader_uses_merged_agent_profiles_and_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The standard loader consumes the current merged config, with profile values overriding defaults."""
+    import genai_tk.agents.harness.profiles as profiles_module
+
+    merged = {
+        "agents": {
+            "inherited": {"harness": "langchain"},
+            "explicit": {"harness": "langchain", "llm": "profile-model"},
+        },
+        "agent_defaults": {"llm": "merged-default-model", "default_profile": "inherited"},
+    }
+
+    class ConfigStub:
+        def get_dict(self, key: str) -> dict:
+            return merged[key]
+
+    monkeypatch.setattr(profiles_module, "global_config", lambda: ConfigStub())
+
+    profiles, defaults, default_key = load_agent_profiles()
+
+    assert profiles["inherited"].llm == "merged-default-model"
+    assert profiles["explicit"].llm == "profile-model"
+    assert defaults is not None
+    assert default_key == "inherited"
+
+
+def test_explicit_profile_path_is_authoritative(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An explicit file bypasses the merged global config and bundled fallbacks."""
+    import genai_tk.agents.harness.profiles as profiles_module
+
+    source = tmp_path / "agents.yaml"
+    source.write_text("agents:\n  supplied:\n    harness: langchain\n    llm: explicit-model\n")
+    monkeypatch.setattr(
+        profiles_module,
+        "global_config",
+        lambda: (_ for _ in ()).throw(AssertionError("global config should not be read")),
+    )
+
+    profiles, _defaults, _default_key = load_agent_profiles(str(source))
+
+    assert set(profiles) == {"supplied"}
+    assert profiles["supplied"].llm == "explicit-model"
+
+
 def test_unified_loader_exposes_deerflow_profiles_unchanged() -> None:
     """DeerFlow profiles parse without langchain defaults applied."""
     profiles, _defaults, _ = load_agent_profiles(str(_BUNDLED_AGENTS_DIR))

@@ -222,6 +222,38 @@ class TestDiscoverAllSkillsBundled:
         assert any(s.name == "a-community-skill" for s in community)
         assert all(s.category == "custom" for s in community)
 
+    def test_configured_colocated_skills_are_discovered_and_validated(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        from types import SimpleNamespace
+
+        from genai_tk.main.skills_manager import discover_all_skills, validate_skill
+
+        root = tmp_path / "packages" / "pricing" / "skills"
+        skill_dir = _write_skill(root, "pricing-guidance")
+
+        class ConfigStub:
+            def get_list(self, key: str, default: list[str], value_type: type) -> list[str]:
+                assert key == "skills.directories"
+                return ["${paths.project}/packages/pricing/skills"]
+
+            def get_str(self, key: str, default: str | None = None) -> str:
+                assert key == "paths.project"
+                return str(tmp_path)
+
+        monkeypatch.setattr("genai_tk.config_mgmt.config_mngr.global_config", lambda: ConfigStub())
+        monkeypatch.setattr(
+            "genai_tk.config_mgmt.config_mngr.paths_config",
+            lambda: SimpleNamespace(project=tmp_path),
+        )
+
+        skills = discover_all_skills(tmp_path)
+        colocated = [skill for skill in skills if skill.name == "pricing-guidance"]
+
+        assert len(colocated) == 1
+        assert colocated[0].path == skill_dir
+        assert validate_skill(colocated[0].path) == []
+
 
 # ---------------------------------------------------------------------------
 # init command — deer-flow flag

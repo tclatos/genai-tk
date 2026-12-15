@@ -155,9 +155,7 @@ def resolve_linkml_contract(
 
     Checks 'linkml' config section first, falling back to legacy 'structured'.
     """
-    configs: dict[str, LinkMLConfig] = global_config().section_dict(
-        "linkml", LinkMLConfig, inject_name=False
-    )
+    configs: dict[str, LinkMLConfig] = global_config().section_dict("linkml", LinkMLConfig, inject_name=False)
     if not configs:
         configs = global_config().section_dict("structured", LinkMLConfig, inject_name=False)
     cfg = configs.get(config_name)
@@ -174,10 +172,16 @@ def resolve_linkml_contract(
             "Provide 'schema' in config or pass --schema CLI argument."
         )
 
-    contract = LinkMLContract(eff_schema, root_class=eff_root, generated_module=eff_module)
+    resolved_schema = resolve_config_path(eff_schema)
+    resolved_prompt = (
+        resolve_config_path(eff_prompt)
+        if eff_prompt and (eff_prompt.startswith("package:") or "${" in eff_prompt)
+        else eff_prompt
+    )
+    contract = LinkMLContract(resolved_schema, root_class=eff_root, generated_module=eff_module)
     model_cls = contract.resolve_root_class()
 
-    return contract, model_cls, eff_prompt, eff_llm
+    return contract, model_cls, resolved_prompt, eff_llm
 
 
 # Backward-compatibility alias

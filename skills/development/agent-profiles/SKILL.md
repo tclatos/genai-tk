@@ -18,7 +18,11 @@ description: Build or modify LangChain, DeepAgent, DeerFlow profiles, agent tool
 ## Configuration Shape
 
 Profiles are dict-keyed under one unified `agents:` dict (see
-`config/examples/agents/*.yaml`). The key is what users pass to
+`config/examples/agents/*.yaml`). The standard loader reads `agents:` and
+`agent_defaults:` from the merged global configuration, so explicit `:merge:`
+entries can include package-local profile files. If no merged project profiles
+exist, bundled examples remain the fallback; an explicitly supplied
+`config_path` is authoritative. The key is what users pass to
 `cli agents run <key>`. `harness: langchain` profiles inherit from
 `agent_defaults` in `defaults.yaml`; DeerFlow profiles (`harness: deerflow`)
 are fully self-describing.

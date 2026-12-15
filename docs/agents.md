@@ -20,7 +20,9 @@ All agent types are managed through a single configuration interface with sensib
 
 Agent profiles live under one **unified `agents:` dict** — both LangChain (`react` | `deep` | `custom`) and DeerFlow profiles — discriminated by a `harness:` field on each profile. The dict key is the profile slug used to select it from the CLI (e.g., `cli agents run research`).
 
-**Config directory:** `config/examples/agents/` — category files (`defaults.yaml`, `simple.yaml`, `deep.yaml`, `browser.yaml`, `text2sql.yaml`, `deerflow.yaml`) merged into one `agents:` dict.
+**Config sources:** The standard loader reads `agents:` and `agent_defaults:` from the fully merged global configuration, including explicit `:merge:` sources. Project `config/agents.yaml` or `config/agents/` sources can therefore be combined with profiles stored alongside a package. If no merged project profiles exist, the loader falls back to the bundled `config/examples/agents/` category files (`defaults.yaml`, `simple.yaml`, `deep.yaml`, `browser.yaml`, `text2sql.yaml`, `deerflow.yaml`). An explicit `config_path` passed to `load_agent_profiles()` is authoritative and reads only that file or directory.
+
+External YAML profile files can be included with explicit `:merge:` entries in `config/app_conf.yaml`; relative paths are resolved from the directory containing that file. This supports package-local profiles without scanning sibling repositories.
 
 **defaults.yaml** — inheritable defaults for `harness: langchain` profiles:
 ```yaml

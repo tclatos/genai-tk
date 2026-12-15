@@ -8,7 +8,9 @@ from typing import Any
 import pytest
 
 try:
+    from genai_tk.extra.structured.config import LinkMLConfig
     from genai_tk.extra.structured.linkml_contract import LinkMLContract
+    from genai_tk.extra.structured.linkml_processor import LinkMLProcessor
     from genai_tk.workflow.prefect.flows.linkml_flow import (
         _chunked,
         _compute_hash,
@@ -16,6 +18,7 @@ try:
         compute_code_version,
         linkml_extraction_flow,
         linkml_single_input_flow,
+        resolve_linkml_contract,
     )
 except ImportError:
     pytest.skip("linkml feature not installed", allow_module_level=True)
@@ -98,6 +101,49 @@ def test_compute_code_version() -> None:
 
     cv_diff_prompt = compute_code_version(contract, prompt="Different prompt", llm="default")
     assert cv1 != cv_diff_prompt
+
+
+def test_linkml_contract_resolves_package_schema_and_prompt_outside_cwd(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import genai_tk.agents.skill_sources as skill_sources
+
+    package_root = tmp_path / "installed" / "rfq_analyst"
+    schema_path = package_root / "core" / "schemas" / "resume.yaml"
+    schema_path.parent.mkdir(parents=True)
+    schema_path.write_text(RESUME_SCHEMA.read_text(encoding="utf-8"), encoding="utf-8")
+    prompt_path = package_root / "core" / "prompts" / "resume.md"
+    prompt_path.parent.mkdir(parents=True)
+    prompt_path.write_text("Extract the resume.", encoding="utf-8")
+    other_cwd = tmp_path / "unrelated-working-directory"
+    other_cwd.mkdir()
+    monkeypatch.setattr(skill_sources, "pkg_files", lambda package: package_root)
+    monkeypatch.chdir(other_cwd)
+
+    schema_ref = "package:rfq_analyst/core/schemas/resume.yaml"
+    prompt_ref = "package:rfq_analyst/core/prompts/resume.md"
+    direct_contract = LinkMLContract(schema_ref)
+
+    class ConfigStub:
+        def section_dict(self, key: str, model: type, *, inject_name: bool) -> dict[str, LinkMLConfig]:
+            assert key == "linkml"
+            return {
+                "resume": LinkMLConfig(
+                    schema=schema_ref,
+                    root_class="Resume",
+                    generated_module="tests.generated.resume",
+                    prompt=prompt_ref,
+                )
+            }
+
+    monkeypatch.setattr(flow_module, "global_config", lambda: ConfigStub())
+    contract, model_cls, resolved_prompt, _llm = resolve_linkml_contract("resume")
+
+    assert direct_contract.schema_path == schema_path.resolve()
+    assert contract.schema_path == schema_path.resolve()
+    assert model_cls is Resume
+    assert resolved_prompt == str(prompt_path.resolve())
+    assert LinkMLProcessor._load_prompt_template(prompt_ref) == "Extract the resume."
 
 
 def test_compute_code_version_hashes_prompt_file_content(tmp_path: Path) -> None:

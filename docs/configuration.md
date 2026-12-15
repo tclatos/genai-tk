@@ -6,7 +6,7 @@ The configuration system is based on [OmegaConf](https://omegaconf.readthedocs.i
 
 1. On startup, `global_config()` walks up from the current working directory to find `config/app_conf.yaml`.
 2. `app_conf.yaml` is loaded first and sets the **profile** name (default: `local`).
-3. The optional **`:merge:`** key lists gitignore-style patterns — all matching `*.yaml` files relative to `config/` are deep-merged in sorted order.
+3. The optional **`:merge:`** key lists gitignore-style patterns — all matching `*.yaml` files relative to `config/` are deep-merged in sorted order. Explicit YAML paths may also include files outside `config/`.
 4. The optional **`:profiles:`** key contains an inline dict whose keys are profile names. The block matching the active profile is deep-merged last.
 5. Both `:merge:` and `:profiles:` pseudo-keys are stripped from the final config.
 6. `${oc.env:VAR,default}` expressions are resolved from environment (or `.env` file in project root).
@@ -115,6 +115,32 @@ Rules:
 - Files are processed in **sorted** order
 - `app_conf.yaml` itself is always skipped
 - `:profiles:` in merged files is ignored (only `app_conf.yaml`'s `:profiles:` block is honoured)
+- An explicit relative path is resolved from the directory containing `app_conf.yaml`; an absolute path is also accepted.
+- External paths are included only when named explicitly as YAML files; the loader does not recursively scan external directories or expand external globs.
+
+For example, a project may explicitly merge profiles and runtime configuration from a sibling checkout:
+
+```yaml
+:merge:
+  - ../../rfq_analyst/core/config/agents.yaml
+  - ../../rfq_analyst/agents/pricing/config/agents.yaml
+  - ../../rfq_analyst/agents/pricing/config/runtime.yaml
+```
+
+Agent profiles loaded without an explicit `config_path` use the fully merged `agents:` and `agent_defaults:` sections. Passing `config_path` to the profile loader remains authoritative and reads only that file or directory; when no merged project profiles exist, the loader retains its bundled example-profile fallback.
+
+### Configured skill roots
+
+The standard `cli skills list` and `cli skills validate` commands also discover skill roots explicitly listed under top-level `skills.directories`. Entries are additive to bundled and project-local skill roots, and each entry names a directory whose immediate child directories contain `SKILL.md` files. Relative paths resolve from `paths.project`; `${paths.*}` references and `package:<importable-package>/<subpath>` references are supported. Only configured directories are traversed.
+
+The generic `resolve_config_path()` helper also resolves `package:` references to existing package files or directories, so configuration consumers can use them for CWD-independent schema and prompt paths.
+
+```yaml
+skills:
+  directories:
+    - ${paths.project}/../rfq_analyst/agents/pricing/skills
+    - package:genai_graph/agent/skills
+```
 
 ## `:profiles:` — inline profile overlays
 

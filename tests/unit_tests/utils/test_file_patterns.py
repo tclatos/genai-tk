@@ -12,6 +12,25 @@ class TestResolveConfigPath:
         result = resolve_config_path("/some/plain/path")
         assert result == "/some/plain/path"
 
+    def test_resolves_installed_package_file_outside_current_directory(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        package_name = "genai_tk_test_asset_bundle"
+        site_packages = tmp_path / "site-packages"
+        package_root = site_packages / package_name
+        resource = package_root / "core" / "schemas" / "file.yaml"
+        resource.parent.mkdir(parents=True)
+        (package_root / "__init__.py").write_text("")
+        resource.write_text("schema: test")
+        other_cwd = tmp_path / "unrelated-working-directory"
+        other_cwd.mkdir()
+        monkeypatch.syspath_prepend(str(site_packages))
+        monkeypatch.chdir(other_cwd)
+
+        resolved = resolve_config_path(f"package:{package_name}/core/schemas/file.yaml")
+
+        assert Path(resolved) == resource.resolve()
+
     def test_resolves_config_variable(self) -> None:
         from genai_tk.config_mgmt.config_mngr import global_config
 

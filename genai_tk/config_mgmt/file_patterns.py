@@ -18,10 +18,11 @@ from loguru import logger
 
 
 def resolve_config_path(path_str: str) -> str:
-    """Expand ``${config.key}`` references in a path string using the app config.
+    """Resolve config references and ``package:`` resources in a path string.
 
     Args:
-        path_str: Path string that may contain ``${section.key}`` references.
+        path_str: Path string that may contain ``${section.key}`` references or
+            a ``package:<package>/<subpath>`` resource reference.
 
     Returns:
         Resolved path string; unresolvable references are kept as-is.
@@ -42,7 +43,12 @@ def resolve_config_path(path_str: str) -> str:
             logger.warning("Failed to resolve config key {!r}: {}", key, exc)
             return m.group(0)
 
-    return _pat.sub(_sub, path_str)
+    resolved = _pat.sub(_sub, path_str)
+    if resolved.startswith("package:"):
+        from genai_tk.agents.skill_sources import resolve_package_path
+
+        return resolve_package_path(resolved) or resolved
+    return resolved
 
 
 def resolve_files(

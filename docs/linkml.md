@@ -141,6 +141,24 @@ linkml:
     llm: default
 ```
 
+For schemas and prompts shipped inside an installed Python package, use
+`package:<importable-package>/<resource-path>` instead of a CWD-relative path:
+
+```yaml
+linkml:
+  resume:
+    schema: package:rfq_analyst/core/schemas/resume.yaml
+    root_class: Resume
+    generated_module: rfq_analyst.core.generated.resume
+    prompt: package:rfq_analyst/core/prompts/resume.md
+```
+
+`resolve_config_path()` resolves package resources to absolute filesystem
+paths. `LinkMLContract` accepts the same schema reference directly, and
+`resolve_linkml_contract()` resolves package references for both configured
+schema and prompt paths. This keeps package assets independent of the process
+working directory.
+
 ### 5. Run Extraction
 
 ```bash
@@ -211,6 +229,16 @@ processor = LinkMLProcessor(
 resume = processor.extract("doc_1", "John Smith; SW engineer; john@example.com")
 print(resume.name, resume.skills)
 ```
+
+To opt a processor into the configured raw LLM response cache, set
+`use_configured_llm_cache=True`. This reads the merged `llm.cache` setting
+(for example, `sqlite`) and passes it explicitly to `LlmFactory`; when omitted,
+the processor preserves the factory's existing global-cache behavior.
+
+`kvstore_id` enables a separate parsed-object cache. Its key currently includes
+the document ID and template variables, but not content, rendered prompt, model,
+or schema. Keep this cache disabled for mutable documents or graph sections;
+configured LLM response caching is the safe reuse path for those inputs.
 
 ---
 

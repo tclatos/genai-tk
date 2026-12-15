@@ -297,6 +297,42 @@ async def test_processor_abatch_analyze_documents(monkeypatch: pytest.MonkeyPatc
     assert results[1].name == "Alice"
 
 
+@pytest.mark.asyncio
+async def test_processor_opt_in_uses_configured_llm_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    import genai_tk.extra.structured.linkml_processor as processor_module
+
+    cache_reads: list[str] = []
+    factory_calls: list[dict[str, object]] = []
+
+    class ConfigStub:
+        def get_str(self, key: str, default: str | None = None) -> str:
+            cache_reads.append(key)
+            return "sqlite"
+
+    class FactoryStub:
+        def __init__(self, **kwargs: object) -> None:
+            factory_calls.append(kwargs)
+
+        def get(self) -> MagicMock:
+            return MagicMock()
+
+    result = Resume(name="Alice", email="alice@example.com", experience=[], skills=[])
+    monkeypatch.setattr("genai_tk.config_mgmt.config_mngr.global_config", lambda: ConfigStub())
+    monkeypatch.setattr(processor_module, "LlmFactory", FactoryStub)
+    monkeypatch.setattr(processor_module, "linkml_extract", AsyncMock(return_value=result))
+
+    configured_processor = LinkMLProcessor(model_cls=Resume, use_configured_llm_cache=True)
+    default_processor = LinkMLProcessor(model_cls=Resume)
+    await configured_processor.aextract("configured-doc", "content")
+    await default_processor.aextract("default-doc", "content")
+
+    assert cache_reads == ["llm.cache"]
+    assert factory_calls == [
+        {"llm": "default", "cache": "sqlite"},
+        {"llm": "default", "cache": None},
+    ]
+
+
 def test_processor_template_vars_and_clean_json_schema() -> None:
     from genai_tk.extra.structured.linkml_processor import clean_json_schema
 
