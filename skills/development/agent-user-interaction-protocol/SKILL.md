@@ -112,7 +112,23 @@ return `X-AUIP-Thread-ID`; overlapping turns, a different profile, and resuming 
 interrupted thread return 409. Failed threads retain completed text and report `resumable: false`.
 State is process-local and lost on restart; `max_threads` defaults to 100 and there is no deletion
 or eviction, so new threads receive 503 at capacity. LangChain React and DeepAgent history is advertised;
-DeerFlow is not yet verified. Uploads, file retrieval and clarification are unsupported.
+DeerFlow is not yet verified.
+
+Optional `auip.server.thread_files_enabled: true` additionally enables files only for DeepAgent
+profiles with the default in-state backend, no skill directories, and file tools enabled. Check
+the profile flags. After a successful turn, `PUT /api/v1/auip/threads/{id}/uploads/{filename}`
+accepts raw bytes and returns `/uploads/{filename}`; include that virtual path in the next prompt.
+`GET /api/v1/auip/threads/{id}/artifacts` lists `/outputs/{filename}` files, and appending a
+filename downloads one as an attachment. Prompt the agent to save deliverables under `/outputs/`.
+Only safe flat names are accepted; no host files are read.
+Uploads default to 1 MiB each (`max_upload_bytes`, maximum 16 MiB), with ten names per thread;
+outputs over 5 MiB are unavailable. Operations require an idle, resumable thread. Binary
+interpretation depends on the model/tools. A durable checkpointer can retain uploaded content.
+Checkpoints can retain previous versions, so the upload limits do not bound total stored history.
+This is neither an OS sandbox nor authentication; use it only on a trusted local server. React,
+DeerFlow and filesystem/sandbox-backed DeepAgents do not advertise file support.
+LangChain question interrupts produce clarification events; other interrupt payloads produce
+errors. The gateway cannot resume either kind.
 
 ### 3. Dedicated React Web Client (`auip-client`)
 

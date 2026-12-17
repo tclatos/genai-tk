@@ -10,6 +10,8 @@ Provides:
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import json
 import re
 import uuid
@@ -22,7 +24,7 @@ from ag_ui.core import RunAgentInput
 from ag_ui.encoder import EventEncoder
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
@@ -30,6 +32,7 @@ from genai_tk.agents.harness import create_harness
 from genai_tk.agents.harness.base import BaseHarness
 from genai_tk.agents.harness.events import ClarificationEvent, EndEvent, ErrorEvent, StreamEvent, TokenEvent
 from genai_tk.agents.harness.registry import list_harness_profiles, lookup_profile
+from genai_tk.agents.langchain.config import AgentProfileConfig
 from genai_tk.protocols.auip.ag_ui_bridge import harness_events_to_ag_ui
 from genai_tk.protocols.auip.config import AuipServerSettings, AuipTask, auip_config
 
@@ -93,8 +96,57 @@ class ThreadDetail(ThreadSummary):
     messages: list[ThreadMessage] = Field(default_factory=list)
 
 
+class ThreadFile(BaseModel):
+    """A file in a thread's virtual state backend."""
+
+    filename: str
+    virtual_path: str
+    size: int
+
+
+_MAX_UPLOADS = 10
+_MAX_ARTIFACT_BYTES = 5 * 1024 * 1024
+
+
+def _safe_filename(filename: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", filename)) and ".." not in filename
+
+
+def _supports_state_files(profile: object) -> bool:
+    return (
+        isinstance(profile, AgentProfileConfig)
+        and profile.type == "deep"
+        and profile.enable_file_system
+        and (profile.backend is None or profile.backend.type == "none")
+        and not profile.skill_directories
+        and not {"read_file", "write_file"}.intersection(profile.excluded_tools)
+    )
+
+
+def _artifact_bytes(data: object) -> bytes | None:
+    if not isinstance(data, dict):
+        return None
+    content = data.get("content")
+    if isinstance(content, list):
+        if not all(isinstance(part, str) for part in content) or sum(map(len, content)) > _MAX_ARTIFACT_BYTES:
+            return None
+        content = "\n".join(content)
+    if not isinstance(content, str) or len(content) > (_MAX_ARTIFACT_BYTES * 4 // 3 + 4):
+        return None
+    try:
+        if data.get("encoding", "utf-8") == "utf-8":
+            result = content.encode("utf-8")
+        elif data.get("encoding") == "base64":
+            result = base64.b64decode(content, validate=True)
+        else:
+            return None
+    except (UnicodeError, ValueError, binascii.Error):
+        return None
+    return result if len(result) <= _MAX_ARTIFACT_BYTES else None
+
+
 class _ThreadSession:
-    def __init__(self, thread_id: str, profile: str, harness: BaseHarness) -> None:
+    def __init__(self, thread_id: str, profile: str, harness: BaseHarness, *, state_files: bool = False) -> None:
         now = datetime.now(timezone.utc).isoformat()
         self.detail = ThreadDetail(thread_id=thread_id, profile=profile, created_at=now, updated_at=now)
         self.harness = harness
@@ -102,6 +154,8 @@ class _ThreadSession:
         self.runtime_thread_id = uuid.uuid4().hex
         self.busy = False
         self.closed = False
+        self.state_files = state_files
+        self.upload_sizes: dict[str, int] = {}
 
 
 async def _close_harness(harness: BaseHarness) -> None:
@@ -208,7 +262,12 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
             except Exception:
                 logger.exception("Failed to initialize AUIP thread harness")
                 raise HTTPException(status_code=400, detail="Could not initialize agent profile") from None
-            session = _ThreadSession(thread_id, resolved_profile, harness)
+            session = _ThreadSession(
+                thread_id,
+                resolved_profile,
+                harness,
+                state_files=resolved_profile.lower() != "docgraph" and _supports_state_files(profile_config),
+            )
             threads[thread_id] = session
         session.busy = True
         return session
@@ -304,6 +363,97 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
             raise HTTPException(status_code=404, detail="Thread not found")
         return threads[thread_id].detail
 
+    @asynccontextmanager
+    async def file_session(thread_id: str) -> AsyncGenerator[_ThreadSession]:
+        if not active_settings.thread_history_enabled or not active_settings.thread_files_enabled:
+            raise HTTPException(status_code=404, detail="Thread files are disabled")
+        session = threads.get(thread_id)
+        if session is None:
+            raise HTTPException(status_code=404, detail="Thread not found")
+        if not session.state_files:
+            raise HTTPException(status_code=404, detail="Thread files are not supported for this profile")
+        if session.busy:
+            raise HTTPException(status_code=409, detail="Thread already has an active operation")
+        if not session.detail.resumable or not session.detail.messages:
+            raise HTTPException(status_code=409, detail="Thread files require a completed, resumable conversation")
+        session.busy = True
+        try:
+            yield session
+        finally:
+            session.busy = False
+
+    @app.put("/api/v1/auip/threads/{thread_id}/uploads/{filename}", response_model=ThreadFile)
+    async def upload_thread_file(thread_id: str, filename: str, request: Request) -> ThreadFile:
+        if not _safe_filename(filename):
+            raise HTTPException(status_code=400, detail="Invalid filename")
+        async with file_session(thread_id) as session:
+            if filename not in session.upload_sizes and len(session.upload_sizes) >= _MAX_UPLOADS:
+                raise HTTPException(status_code=413, detail="Thread upload capacity reached")
+            data = bytearray()
+            async for chunk in request.stream():
+                if len(data) + len(chunk) > active_settings.max_upload_bytes:
+                    raise HTTPException(status_code=413, detail="Upload exceeds size limit")
+                data.extend(chunk)
+            from deepagents.backends.utils import create_file_data
+
+            try:
+                content = bytes(data).decode("utf-8")
+                encoding = "utf-8"
+            except UnicodeDecodeError:
+                content = base64.b64encode(data).decode("ascii")
+                encoding = "base64"
+            path = f"/uploads/{filename}"
+            graph = await session.harness.get_graph()
+            await graph.aupdate_state(
+                {"configurable": {"thread_id": session.runtime_thread_id}},
+                {"files": {path: create_file_data(content, encoding=encoding)}},
+            )
+            session.upload_sizes[filename] = len(data)
+            return ThreadFile(filename=filename, virtual_path=path, size=len(data))
+
+    async def output_files(session: _ThreadSession) -> dict[str, object]:
+        graph = await session.harness.get_graph()
+        state = await graph.aget_state({"configurable": {"thread_id": session.runtime_thread_id}})
+        files = state.values.get("files", {})
+        result: dict[str, object] = {}
+        if isinstance(files, dict):
+            for path, data in files.items():
+                if not isinstance(path, str) or not path.startswith("/outputs/"):
+                    continue
+                filename = path.removeprefix("/outputs/")
+                if not _safe_filename(filename):
+                    continue
+                result[filename] = data
+        return result
+
+    @app.get("/api/v1/auip/threads/{thread_id}/artifacts", response_model=list[ThreadFile])
+    async def list_thread_artifacts(thread_id: str) -> list[ThreadFile]:
+        async with file_session(thread_id) as session:
+            outputs = await output_files(session)
+            result = []
+            for name, data in sorted(outputs.items()):
+                content = _artifact_bytes(data)
+                if content is not None:
+                    result.append(ThreadFile(filename=name, virtual_path=f"/outputs/{name}", size=len(content)))
+            return result
+
+    @app.get("/api/v1/auip/threads/{thread_id}/artifacts/{filename}")
+    async def get_thread_artifact(thread_id: str, filename: str) -> Response:
+        if not _safe_filename(filename):
+            raise HTTPException(status_code=400, detail="Invalid filename")
+        async with file_session(thread_id) as session:
+            content = _artifact_bytes((await output_files(session)).get(filename))
+            if content is None:
+                raise HTTPException(status_code=404, detail="Artifact not found")
+            return Response(
+                content,
+                media_type="application/octet-stream",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
     @app.get("/health")
     async def health() -> dict[str, Any]:
         return {
@@ -316,24 +466,43 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
     async def get_profiles() -> list[ProfileSummary]:
         """List all available agent profiles across both harnesses."""
         profiles = list_harness_profiles()
-        return [
-            ProfileSummary(
-                key=p.key,
-                name=p.name,
-                kind=p.kind,
-                description=p.description,
-                harness=p.harness,
-                capabilities=ProfileCapabilities(
-                    thread_history=(
-                        active_settings.thread_history_enabled
-                        and p.harness == "langchain"
-                        and p.kind in {"React", "DeepAgent"}
-                        and p.key.lower() != "docgraph"
-                    )
-                ),
+
+        def supports_files(key: str) -> bool:
+            if (
+                not active_settings.thread_history_enabled
+                or not active_settings.thread_files_enabled
+                or key.lower() == "docgraph"
+            ):
+                return False
+            try:
+                return _supports_state_files(lookup_profile(key))
+            except Exception:
+                logger.exception("Could not inspect file support for profile '{}'", key)
+                return False
+
+        result = []
+        for p in profiles:
+            files_supported = supports_files(p.key)
+            result.append(
+                ProfileSummary(
+                    key=p.key,
+                    name=p.name,
+                    kind=p.kind,
+                    description=p.description,
+                    harness=p.harness,
+                    capabilities=ProfileCapabilities(
+                        uploads=files_supported,
+                        artifacts=files_supported,
+                        thread_history=(
+                            active_settings.thread_history_enabled
+                            and p.harness == "langchain"
+                            and p.kind in {"React", "DeepAgent"}
+                            and p.key.lower() != "docgraph"
+                        ),
+                    ),
+                )
             )
-            for p in profiles
-        ]
+        return result
 
     @app.get("/tasks", response_model=list[TaskSummary])
     async def get_tasks() -> list[TaskSummary]:

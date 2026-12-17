@@ -13,6 +13,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 - **Opt-in AUIP thread history**: local, process-lifetime conversation history and resume
   for LangChain React and DeepAgent profiles. The unauthenticated store is intended only for
   trusted local use; DeerFlow continuity and richer interaction features remain unverified.
+- **LangChain interrupts**: question interrupts surface as clarification events and unsupported
+  payloads as errors instead of being silently dropped. Interactive resumption remains unsupported.
+- **Opt-in AUIP thread files**: eligible state-backed DeepAgents can receive bounded uploads and
+  expose output artifacts through trusted-local thread sessions; other backends remain unsupported.
 - **Copier-based project template replaces `cli init`**: new projects are created and kept up to date with the separate [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) template (`uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app`, or `copier copy --trust gh:tclatos/ai-tk-graph-copier my-app`). Unlike the old one-shot scaffolder, `copier update` 3-way-merges template improvements and changed answers (project type, genai-graph, extras, Docker, CI, IDE files) into existing projects. See [docs/scaffolding.md](docs/scaffolding.md). genai-tk gained the pieces generated projects rely on:
   - **`cli skills sync [--check] [--force]`**: installs skills declared in a project `skills.yaml` manifest (`package:` sources such as `genai_tk` / `genai_graph` with tier filters, or `git:` sources). Copies are content-hashed, so untouched skills are refreshed when the library changes while locally edited ones are kept; `--check` reports drift for CI. When two package sources ship the same skill, the later source wins.
   - **`package:` entries in `:merge:`**: `package:genai_tk/default_config/providers` loads YAML shipped inside an installed package before the project's own files, so projects no longer copy provider/model registries and follow the library version instead.

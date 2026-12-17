@@ -179,6 +179,179 @@ async def test_history_capability_is_conservative(monkeypatch) -> None:
 @pytest.mark.unit
 @pytest.mark.fake_models
 @pytest.mark.asyncio
+async def test_deepagent_state_upload_and_artifact_round_trip(fake_llm_id, monkeypatch) -> None:
+    from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+    from langchain_core.messages import AIMessage
+
+    from genai_tk.agents.harness.langchain_harness import LangChainHarness
+    from genai_tk.agents.langchain.config import AgentProfileConfig
+
+    class ToolModel(FakeMessagesListChatModel):
+        model_name: str = "test-fake"
+
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+    model = ToolModel(
+        responses=[
+            AIMessage(content="ready"),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "read_file",
+                        "args": {"file_path": "/uploads/input.txt"},
+                        "id": "read",
+                        "type": "tool_call",
+                    },
+                    {
+                        "name": "write_file",
+                        "args": {"file_path": "/outputs/result.txt", "content": "artifact text"},
+                        "id": "write",
+                        "type": "tool_call",
+                    },
+                    {
+                        "name": "write_file",
+                        "args": {"file_path": "/secret.txt", "content": "not an artifact"},
+                        "id": "secret",
+                        "type": "tool_call",
+                    },
+                ],
+            ),
+            AIMessage(content="done"),
+        ]
+    )
+    profile = AgentProfileConfig(name="deep", type="deep", llm=fake_llm_id)
+    monkeypatch.setattr("genai_tk.agents.langchain.factory.get_llm", lambda *args, **kwargs: model)
+    monkeypatch.setattr("genai_tk.protocols.auip.server.lookup_profile", lambda _: profile)
+    harnesses = []
+
+    def create(key, *, force_memory_checkpointer):
+        harness = LangChainHarness(profile, force_memory_checkpointer=force_memory_checkpointer)
+        harnesses.append(harness)
+        return harness
+
+    monkeypatch.setattr("genai_tk.protocols.auip.server.create_harness", create)
+    monkeypatch.setattr(
+        "genai_tk.protocols.auip.server.list_harness_profiles",
+        lambda: [HarnessProfileRef(key="deep", name="Deep", harness="langchain", kind="DeepAgent")],
+    )
+    app = create_app(
+        AuipServerSettings(thread_history_enabled=True, thread_files_enabled=True, max_upload_bytes=16), tasks={}
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            capabilities = (await client.get("/profiles")).json()[0]["capabilities"]
+            assert capabilities["uploads"] and capabilities["artifacts"]
+            first = await client.post("/api/v1/auip/stream", json={"profile": "deep", "message": "start"})
+            assert "turn.error" not in first.text
+            thread_id = first.headers["x-auip-thread-id"]
+            root = f"/api/v1/auip/threads/{thread_id}"
+            upload = await client.put(f"{root}/uploads/input.txt", content=b"upload text")
+            assert upload.json() == {"filename": "input.txt", "virtual_path": "/uploads/input.txt", "size": 11}
+            binary = await client.put(f"{root}/uploads/binary.bin", content=b"\xff\x00")
+            assert binary.status_code == 200
+            graph = await harnesses[0].get_graph()
+            checkpointer = await harnesses[0].get_checkpointer()
+            checkpoint = next(checkpointer.list(None))
+            state = await graph.aget_state(
+                {"configurable": {"thread_id": checkpoint.config["configurable"]["thread_id"]}}
+            )
+            assert state.values["files"]["/uploads/binary.bin"]["content"] == "/wA="
+            assert state.values["files"]["/uploads/binary.bin"]["encoding"] == "base64"
+            response = await client.post(
+                "/api/v1/auip/stream", json={"thread_id": thread_id, "message": "read input and write output"}
+            )
+            assert "upload text" in response.text and "turn.error" not in response.text
+            assert (await client.get(f"{root}/artifacts")).json() == [
+                {"filename": "result.txt", "virtual_path": "/outputs/result.txt", "size": 13}
+            ]
+            assert (await client.get(f"{root}/artifacts/result.txt")).content == b"artifact text"
+            assert (await client.get(f"{root}/artifacts/secret.txt")).status_code == 404
+            from deepagents.backends.utils import create_file_data
+
+            await graph.aupdate_state(
+                {"configurable": {"thread_id": checkpoint.config["configurable"]["thread_id"]}},
+                {"files": {"/outputs/binary.bin": create_file_data("/wA=", encoding="base64")}},
+            )
+            assert (await client.get(f"{root}/artifacts/binary.bin")).content == b"\xff\x00"
+            assert (await client.put(f"{root}/uploads/big.txt", content=b"x" * 17)).status_code == 413
+            assert (await client.put(f"{root}/uploads/..bad", content=b"x")).status_code == 400
+            assert (await client.get(f"{root}/artifacts/..bad")).status_code == 400
+            assert (await client.get("/api/v1/auip/threads/other/artifacts/result.txt")).status_code == 404
+            started = asyncio.Event()
+            release = asyncio.Event()
+
+            async def slow_upload():
+                started.set()
+                await release.wait()
+                yield b"replacement"
+
+            ongoing = asyncio.create_task(client.put(f"{root}/uploads/input.txt", content=slow_upload()))
+            await started.wait()
+            assert (await client.get(f"{root}/artifacts")).status_code == 409
+            assert (
+                await client.post("/api/v1/auip/stream", json={"thread_id": thread_id, "message": "parallel"})
+            ).status_code == 409
+            release.set()
+            assert (await ongoing).status_code == 200
+            for index in range(8):
+                assert (await client.put(f"{root}/uploads/extra{index}.txt", content=b"x")).status_code == 200
+            assert (await client.put(f"{root}/uploads/overflow.txt", content=b"x")).status_code == 413
+            assert (await client.put(f"{root}/uploads/input.txt", content=b"replacement")).status_code == 200
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_thread_file_capabilities_are_profile_specific(monkeypatch) -> None:
+    from genai_tk.agents.langchain.config import AgentProfileConfig, BackendConfig
+
+    profiles = {
+        "state": AgentProfileConfig(name="state", type="deep"),
+        "skills": AgentProfileConfig(name="skills", type="deep", skill_directories=["skills"]),
+        "filesystem": AgentProfileConfig(name="fs", type="deep", backend=BackendConfig(type="filesystem")),
+        "react": AgentProfileConfig(name="react", type="react"),
+    }
+    monkeypatch.setattr("genai_tk.protocols.auip.server.lookup_profile", lambda key: profiles[key])
+    monkeypatch.setattr(
+        "genai_tk.protocols.auip.server.list_harness_profiles",
+        lambda: [HarnessProfileRef(key=key, name=key, harness="langchain") for key in profiles],
+    )
+    app = create_app(AuipServerSettings(thread_history_enabled=True, thread_files_enabled=True), tasks={})
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        result = (await client.get("/profiles")).json()
+        assert {p["key"]: p["capabilities"]["uploads"] for p in result} == {
+            "state": True,
+            "skills": False,
+            "filesystem": False,
+            "react": False,
+        }
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize("history_enabled,files_enabled", [(False, False), (False, True), (True, False)])
+async def test_files_require_both_opt_ins(monkeypatch, history_enabled, files_enabled) -> None:
+    from genai_tk.agents.langchain.config import AgentProfileConfig
+
+    profile = AgentProfileConfig(name="deep", type="deep")
+    monkeypatch.setattr("genai_tk.protocols.auip.server.lookup_profile", lambda _: profile)
+    monkeypatch.setattr(
+        "genai_tk.protocols.auip.server.list_harness_profiles",
+        lambda: [HarnessProfileRef(key="deep", name="Deep", harness="langchain", kind="DeepAgent")],
+    )
+    app = create_app(
+        AuipServerSettings(thread_history_enabled=history_enabled, thread_files_enabled=files_enabled), tasks={}
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        capabilities = (await client.get("/profiles")).json()[0]["capabilities"]
+        assert not capabilities["uploads"] and not capabilities["artifacts"]
+        assert (await client.get("/api/v1/auip/threads/id/artifacts")).status_code == 404
+
+
+@pytest.mark.unit
+@pytest.mark.fake_models
+@pytest.mark.asyncio
 @pytest.mark.parametrize("agent_type", ["react", "deep"])
 async def test_langchain_thread_continuity_across_protocols(fake_llm_id, monkeypatch, agent_type) -> None:
     from langchain_core.language_models.fake_chat_models import ParrotFakeChatModel
@@ -272,8 +445,12 @@ async def test_thread_lock_profile_and_shutdown(monkeypatch) -> None:
             closed.set()
 
     monkeypatch.setattr("genai_tk.protocols.auip.server.create_harness", lambda *args, **kwargs: FakeHarness())
-    monkeypatch.setattr("genai_tk.protocols.auip.server.lookup_profile", lambda _: AgentProfileConfig(name="test"))
-    app = create_app(AuipServerSettings(thread_history_enabled=True, max_threads=1), tasks={})
+    monkeypatch.setattr(
+        "genai_tk.protocols.auip.server.lookup_profile", lambda _: AgentProfileConfig(name="test", type="deep")
+    )
+    app = create_app(
+        AuipServerSettings(thread_history_enabled=True, thread_files_enabled=True, max_threads=1), tasks={}
+    )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             run = asyncio.create_task(
@@ -281,6 +458,8 @@ async def test_thread_lock_profile_and_shutdown(monkeypatch) -> None:
             )
             await started.wait()
             assert (await client.get("/api/v1/auip/threads/id")).json()["messages"] == []
+            assert (await client.put("/api/v1/auip/threads/id/uploads/input.txt", content=b"x")).status_code == 409
+            assert (await client.get("/api/v1/auip/threads/id/artifacts")).status_code == 409
             assert (
                 await client.post("/api/v1/auip/stream", json={"thread_id": "id", "message": "two"})
             ).status_code == 409

@@ -143,7 +143,31 @@ The store has no authentication or ownership checks: every caller can read every
 only on a trusted local server. It is process-local, not shared between workers, and is lost at
 restart even when a profile uses a durable checkpointer. It holds at most `max_threads` (default
 100), including failed threads; there is no eviction or deletion, and new threads return 503 when
-full. Uploads, file retrieval, and interactive clarification are not supported.
+full.
+
+Set `auip.server.thread_files_enabled: true` as well to opt into thread files. This is supported
+only for LangChain DeepAgent profiles with the default in-state backend, no skill directories,
+and file tools enabled; check `/profiles` capability flags. After an initial successful turn:
+
+- `PUT /api/v1/auip/threads/{id}/uploads/{filename}` accepts raw bytes and returns the virtual
+  `/uploads/{filename}` path. Include that path in the next prompt; uploading does not start a run.
+- `GET /api/v1/auip/threads/{id}/artifacts` lists readable `/outputs/{filename}` state files;
+  `GET /api/v1/auip/threads/{id}/artifacts/{filename}` downloads one as an attachment. Prompt
+  the agent to write deliverables under `/outputs/`; files elsewhere are not exposed.
+
+Only safe flat filenames are accepted, and no server host paths are read. Each upload is limited to
+`max_upload_bytes` (default 1 MiB, configurable up to 16 MiB), with at most ten distinct names per
+thread. Artifacts over 5 MiB are not listed or downloadable. Operations return 409 while a turn is
+running or after a failed/interrupted turn, and 404 for unsupported profiles. Binary data is
+stored in state, but whether an agent can interpret it depends on its tools and model. Files follow
+the graph checkpointer; a configured durable checkpointer may retain their content after restart.
+Overwrites and subsequent runs can leave earlier file versions in checkpoint history; the per-file
+and filename limits do not bound accumulated checkpoint storage.
+This facility is not an OS sandbox or an authentication boundary. React, DeerFlow, and DeepAgent
+profiles using skills, host filesystems or sandbox backends do not advertise file support.
+
+LangChain question interrupts are surfaced as clarification events, and other interrupt payloads
+as errors; neither can currently be resumed through the gateway.
 
 ---
 

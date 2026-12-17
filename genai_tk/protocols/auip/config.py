@@ -30,6 +30,8 @@ class AuipServerSettings(BaseModel):
     endpoint: str = "/agent"
     thread_history_enabled: bool = False
     max_threads: int = Field(default=100, ge=1)
+    thread_files_enabled: bool = False
+    max_upload_bytes: int = Field(default=1024 * 1024, ge=1, le=16 * 1024 * 1024)
 
 
 class AuipConfig(BaseModel):

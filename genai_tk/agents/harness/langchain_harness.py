@@ -15,6 +15,7 @@ from loguru import logger
 
 from genai_tk.agents.harness.base import BaseHarness
 from genai_tk.agents.harness.events import (
+    ClarificationEvent,
     EndEvent,
     ErrorEvent,
     NodeEvent,
@@ -237,6 +238,25 @@ def _translate_langchain_event(
     event_type = ev.get("event", "")
     data = ev.get("data", {}) or {}
     run_id = ev.get("run_id", "")
+
+    if event_type == "on_chain_stream" and not ev.get("parent_ids"):
+        from langgraph.types import Interrupt
+
+        chunk = data.get("chunk")
+        interrupts = chunk.get("__interrupt__") if isinstance(chunk, dict) else None
+        if interrupts:
+            results: list[StreamEvent] = []
+            for item in interrupts:
+                if not isinstance(item, Interrupt):
+                    results.append(ErrorEvent(message="Unsupported agent interrupt"))
+                    continue
+                value = item.value
+                question = value.get("question") if isinstance(value, dict) else value
+                if isinstance(question, str) and question.strip():
+                    results.append(ClarificationEvent(question=question))
+                else:
+                    results.append(ErrorEvent(message="Agent requires an unsupported interactive response"))
+            return results
 
     if event_type == "on_chat_model_stream":
         chunk = data.get("chunk")

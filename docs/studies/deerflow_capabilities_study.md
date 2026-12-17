@@ -12,9 +12,10 @@
 (2026-07-27), about **2,600 commits behind** the studied upstream `main`.
 
 **Implementation update:** the optional harness is now pinned to DeerFlow 2.2.0. Task discovery,
-client task selection, and opt-in in-memory thread history have been added. History is tested
-for LangChain React and DeepAgents, but not DeerFlow; uploads, downloads and interactive
-clarification remain open. See [the roadmap](#8-phased-roadmap) for the remaining work.
+client task selection, and opt-in process-local thread history have been added. History is tested
+for LangChain React and DeepAgents, but not DeerFlow. Opt-in file uploads and downloads work for
+eligible state-backed DeepAgents only; DeerFlow files and interactive clarification remain open.
+See [the roadmap](#8-phased-roadmap) for the remaining work.
 
 ## 1. Executive Summary
 
@@ -83,7 +84,7 @@ not use them**, not that they were missing.
 | Context | summarization, durable/dynamic context, goals, todos | manual compaction | Implicit only |
 | Subagents | `task` tool, subagent limits, delegation ledger | durable `batch_task` outliving the lead run | Implicit only |
 | Search/web | tavily, exa, brave, ddg, serper, searxng, jina, firecrawl, crawl4ai, browserless, ... | — | Via our own tool config |
-| Uploads/artifacts | uploads manager, `present_file`, `get_artifact`, `/mnt/user-data/{uploads,workspace,outputs}` | UI artifact restore | **No (not exposed through AUIP)** |
+| Uploads/artifacts | uploads manager, `present_file`, `get_artifact`, `/mnt/user-data/{uploads,workspace,outputs}` | UI artifact restore | DeerFlow: **no**; AUIP supports state-backed DeepAgents only |
 | Interaction | clarification, todo, title, view_image middlewares | — | Events partly mapped |
 | Identity | `user_context` ContextVar, `auth` config (local + OIDC) | PATs, admin controls | **No** |
 | AuthZ | `authz/` (Principal, RBAC provider, tool filter, guardrail adapter), `guardrails/` | — | **No** |
@@ -365,7 +366,7 @@ identity mapping. These belong to a product, not a toolkit; use an external IdP 
 | 0 | Contract reference corrected; stream modes and upload/artifact signatures covered. Expand coverage as APIs are adopted. |
 | 1 | Pinned v2.2.0; updated the embedded tool hook and MCP compatibility, and missing skill roots warn instead of breaking preparation. Configuration preparation and contract tests pass, but **a real DeerFlow turn and both example profiles are not end-to-end validated**. Add a supported offline provider or controlled integration test before claiming that they work. |
 | 2 | `auip.tasks`, `GET /tasks`, profile capabilities, configurable client URL, task/harness selection and AG-UI streaming are implemented. The client deliberately retains `/agent` rather than the incompatible canonical AUIP endpoint. Mappings select configured profiles; metadata does not enable resources or validate keys, skills, services or sandboxes. Validate both research and code-analysis tasks end to end on both harnesses; add readiness checks. |
-| 3 | Opt-in server-instance-only history and client resume are tested for LangChain React and DeepAgents; DeerFlow history remains unverified and is not advertised. The store is unauthenticated, shared, bounded and lost on restart. Implement and verify DeerFlow continuity, safe uploads and artifact retrieval, real interrupt/resume, todo state and subagent display. Do not treat displayed custom events as proof of end-to-end support. |
+| 3 | Opt-in server-instance-only history and client resume are tested for LangChain React and DeepAgents; DeerFlow history remains unverified and is not advertised. Opt-in uploads and artifact retrieval are tested only for DeepAgents using the default state backend without skills; files can persist in durable checkpoints. History and file access are unauthenticated and shared, and the session index is lost on restart. LangChain question interrupts surface as clarification events and unsupported payloads as errors, but neither can be resumed through the gateway. Implement and verify DeerFlow continuity and file access, file support for skill-enabled or sandbox-backed agents, real interrupt/resume, todo state and subagent display. Do not treat displayed custom events as proof of end-to-end support. |
 | 4 | **Open:** evaluate and port selected middleware and skill-scanning functionality, with focused tests and attribution. |
 | 5 | **Open:** shared identity, authentication and authorization for both harnesses and AUIP; exercise the existing graph context through an authenticated DeepAgent, including negative access tests. |
 | 6 | **Open:** OIDC, PATs, tenant/ownership enforcement, graph security trimming and audit propagation; validate the full multi-user path. |
