@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ### Added
 
+- **Copier-based project template replaces `cli init`**: new projects are created and kept up to date with the separate [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) template (`uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app`, or `copier copy --trust gh:tclatos/ai-tk-graph-copier my-app`). Unlike the old one-shot scaffolder, `copier update` 3-way-merges template improvements and changed answers (project type, genai-graph, extras, Docker, CI, IDE files) into existing projects. See [docs/scaffolding.md](docs/scaffolding.md). genai-tk gained the pieces generated projects rely on:
+  - **`cli skills sync [--check] [--force]`**: installs skills declared in a project `skills.yaml` manifest (`package:` sources such as `genai_tk` / `genai_graph` with tier filters, or `git:` sources). Copies are content-hashed, so untouched skills are refreshed when the library changes while locally edited ones are kept; `--check` reports drift for CI. When two package sources ship the same skill, the later source wins.
+  - **`package:` entries in `:merge:`**: `package:genai_tk/default_config/providers` loads YAML shipped inside an installed package before the project's own files, so projects no longer copy provider/model registries and follow the library version instead.
+  - **`cli info doctor` checks API keys** of the providers used by the configured default models.
+
 - **LinkML-Map Declarative Transformation Adapter & CLI (`linkml-map` extra)**:
   - Added optional `linkml-map` dependency extra and feature gate in [pyproject.toml](pyproject.toml) and [genai_tk/config_mgmt/features.py](genai_tk/config_mgmt/features.py).
   - Added [genai_tk/extra/structured/linkml_map_adapter.py](genai_tk/extra/structured/linkml_map_adapter.py) (`build_object_transformer()`, `validate_map_spec_file()`) centralizing `ObjectTransformer` loading, relative `source_schema` / `target_schema` resolution, runtime `copy_directives` (`copy_all`, `include`, `exclude`) slot expansion, and `ctx` expression function registration.
@@ -23,6 +28,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
   - Added [genai_tk/ui/textual/screens/document_modal.py](genai_tk/ui/textual/screens/document_modal.py) implementing `DocumentViewerModal`, a reusable `ModalScreen` displaying Markdown or raw document/section contents with scrollable formatting, close button, and keyboard shortcuts (`Esc`, `Enter`, `q`, `^Q`).
   - Added [genai_tk/ui/textual/screens/document_resolver.py](genai_tk/ui/textual/screens/document_resolver.py) exposing `resolve_document_or_section` and `open_document_modal` to parse `doc://`, `section://`, `file://` URIs and resolve content from Kùzu/Ladybug graphs (`reconstruct_document`, `get_section_content`, `reconstruct_section`) or local files.
   - Updated `TrajectoryTuiApp` in [genai_tk/ui/textual/apps/trajectory_tui.py](genai_tk/ui/textual/apps/trajectory_tui.py) with standard quit bindings.
+
+### Removed
+
+- **`cli init` and the built-in scaffolder** (`genai_tk/main/scaffolder.py`, `genai_tk/main/commands_init.py`, `genai_tk/templates/project/`): superseded by the Copier template above. `just new <path>` now calls the template's `genai-new` wrapper.
 
 ### Changed
 

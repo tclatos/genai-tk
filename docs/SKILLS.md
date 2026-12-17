@@ -16,6 +16,8 @@ cli skills add --skillssh langchain-ai/langchain-skills   # via skills.sh
 cli skills create my-skill                   # scaffold a new skill
 cli skills validate --all                    # lint all skills
 cli skills info <name>                       # show metadata + content
+cli skills sync                              # install/refresh skills declared in skills.yaml sources
+cli skills sync --check                      # report drift (CI); --force overwrites local edits
 ```
 
 ## Skill Directory Layout
@@ -44,7 +46,10 @@ skills/
         └── SKILL.md
 ```
 
-Tracked in `skills.yaml` at the project root.
+Tracked in `skills.yaml` at the project root. Its `sources:` list declares where skills come from
+(`- package: genai_tk` with `tiers:`, or `- git: <url>` with `path:` / `ref:`); `cli skills sync`
+installs them, records a content hash per skill, refreshes untouched copies and keeps locally
+edited ones unless `--force`.
 
 ## Writing a Skill
 

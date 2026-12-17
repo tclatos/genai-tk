@@ -6,7 +6,7 @@ The configuration system is based on [OmegaConf](https://omegaconf.readthedocs.i
 
 1. On startup, `global_config()` walks up from the current working directory to find `config/app_conf.yaml`.
 2. `app_conf.yaml` is loaded first and sets the **profile** name (default: `local`).
-3. The optional **`:merge:`** key lists gitignore-style patterns — all matching `*.yaml` files relative to `config/` are deep-merged in sorted order. Explicit YAML paths may also include files outside `config/`.
+3. The optional **`:merge:`** key lists gitignore-style patterns — all matching `*.yaml` files relative to `config/` are deep-merged in sorted order. Explicit YAML paths may also include files outside `config/`. Entries of the form `package:<pkg>/<subpath>` load YAML shipped inside an installed package (loaded first).
 4. The optional **`:profiles:`** key contains an inline dict whose keys are profile names. The block matching the active profile is deep-merged last.
 5. Both `:merge:` and `:profiles:` pseudo-keys are stripped from the final config.
 6. `${oc.env:VAR,default}` expressions are resolved from environment (or `.env` file in project root).
@@ -117,6 +117,17 @@ Rules:
 - `:profiles:` in merged files is ignored (only `app_conf.yaml`'s `:profiles:` block is honoured)
 - An explicit relative path is resolved from the directory containing `app_conf.yaml`; an absolute path is also accepted.
 - External paths are included only when named explicitly as YAML files; the loader does not recursively scan external directories or expand external globs.
+- `package:<importable-package>/<subpath>` entries reference YAML shipped inside an installed package — a single file, or every `*.yaml` under a directory (recursively, sorted). They are loaded **before** the project patterns, in listed order, so project files always override package defaults. Unresolvable entries are skipped with a warning.
+
+`package:` entries let a project reuse the provider/model registries of the installed genai-tk instead of copying them (this is what projects generated from the [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) template do):
+
+```yaml
+:merge:
+  - package:genai_tk/default_config/providers          # LLM / embeddings registries from genai-tk
+  - package:genai_tk/default_config/markdownize.yaml   # single file
+  - "**/*.yaml"
+  - "!examples/**"
+```
 
 For example, a project may explicitly merge profiles and runtime configuration from a sibling checkout:
 
@@ -446,16 +457,16 @@ Two built-in profiles serve the test suite (defined inline in `app_conf.yaml`'s 
 
 The test suite switches profiles automatically — no manual env var needed.
 
-## `cli init` — initializing a new project
+## Getting a configuration for a new project
 
-`cli init` copies the bundled default config into the current directory. It works before any config exists.
+New projects get their `config/` tree from the [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) Copier template (see [scaffolding.md](scaffolding.md)):
 
 ```bash
-uv run cli init                       # copy config/ to ./config/
-uv run cli init --force               # overwrite existing files
+uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app
+# or: uvx copier copy --trust gh:tclatos/ai-tk-graph-copier my-app
 ```
 
-After running, edit `.env` with your API keys.
+The generated `config/app_conf.yaml` loads provider/model registries through `package:genai_tk/default_config/...` `:merge:` entries and sets the default models of the `local` profile from the `llm_provider` answer. Afterwards copy `.env.example` to `.env`, fill in your API keys and run `uv run cli info doctor` to check them.
 
 ## See also
 

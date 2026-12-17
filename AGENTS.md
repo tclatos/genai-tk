@@ -234,7 +234,7 @@ Current docs index:
 | `docs/core.md` | `LlmFactory`, `EmbeddingsFactory`, `EmbeddingsStore`, `LlmCache`, `ChainRegistry` |
 | `docs/cli.md` | All CLI command groups, sub-commands, and how to add new commands |
 | `docs/trajectory.md` | NeMo Relay ATOF trajectory store, replay engines, and TUI |
-| `docs/scaffolding.md` | `cli init` — template presets, generated files, skills setup, multi-agent support |
+| `docs/scaffolding.md` | New projects from the ai-tk-graph-copier Copier template — presets, questions, updates, `skills.yaml` + `cli skills sync` |
 | `docs/extra.md` | Non-pipeline tooling: agent graphs, NLP, BAML, image analysis, KV store, PgVector |
 | `docs/nlp.md` | NLP package (`extra.nlp`): spaCy engine, model manager, PII detection, French support |
 | `docs/rag.md` | RAG deep-dive — `RetrieverFactory`, `ManagedRetriever`, hybrid search, agent tools |

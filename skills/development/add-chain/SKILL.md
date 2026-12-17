@@ -8,7 +8,7 @@ description: Step-by-step procedure to create a new LangChain LCEL chain in a ge
 Follow these steps to add a new LangChain Expression Language (LCEL) chain to a genai-tk project.
 
 ## Prerequisites
-- The project was initialized with `cli init`
+- The project generated from the ai-tk-graph-copier template (has `config/app_conf.yaml`)
 - The project has a `<package>/chains/` directory
 
 ## Step 1: Create the Chain Module

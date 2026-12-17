@@ -1,277 +1,214 @@
-# Project Scaffolding (`cli init`)
+# Project Scaffolding (Copier template)
 
-`cli init` bootstraps a new genai-tk project in the current directory. It copies
-the default `config/` tree, scaffolds a Python package with agent infrastructure,
-merges tiered skills, and generates `AGENTS.md` and a `justfile` — everything you need for AI-assisted coding.
+New genai-tk projects are created — **and kept up to date** — with the
+[ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) [Copier](https://copier.readthedocs.io)
+template. It generates the `config/` tree, a Python package with agent / workflow infrastructure, a
+`skills.yaml` manifest, `AGENTS.md`, IDE instruction files and a `justfile`. Optionally it adds
+[genai-graph](https://github.com/tclatos/genai-graph), a Dockerfile and a CI workflow.
+
+> The former built-in `cli init` command has been removed — see
+> [Migrating from `cli init`](#migrating-from-cli-init).
 
 ---
 
 ## Quick start
 
 ```bash
-mkdir my-project && cd my-project
-uv init
-uv add "genai-tk @ git+https://github.com/tclatos/genai-tk@main"
+# With the genai-new wrapper (presets, environment pre-flight checks, smart defaults)
+uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app
 
-# Bootstrap a standard agent application:
-uv run cli init --name "My AI Project"
+# Or with plain Copier
+uvx copier copy --trust gh:tclatos/ai-tk-graph-copier my-app
 
-# Bootstrap with GenAI Graph and Benchmark framework support:
-uv run cli init --name "My Benchmark Suite" --with-graph --graph-path ../genai-graph
-
-# Optional: install extras during init
-uv run cli init --extra deerflow --extra browser
-
-# Done!
-uv sync
-just run                           # start the application
+cd my-app
+cp .env.example .env               # fill in the API key of your provider
+uv run cli info doctor             # verify install, config and API keys
+just agent default "Hello!"        # chat with the default agent profile
 ```
 
----
+`--trust` is required because the template runs setup tasks after generation: `uv sync`,
+`uv run cli skills sync`, a models.dev cache refresh and `uv run cli info doctor`
+(disable with `--skip-setup` or `-d run_setup=false`).
 
-## What `cli init` does
-
-1. **Copies config/** — LLM/embedding providers, agent profiles, MCP server configs, webapp settings, and optional `bench.yaml`.
-2. **Scaffolds package** — Python module with CLI commands, tools, starter benchmark adapter, skills, and webapp pages.
-3. **Installs & Merges Skills** — Copies 4-tier skills (`runtime`, `development`, `governance`, `vendor`) from `genai-tk` and merges `genai-graph` skills when `--with-graph` is passed.
-4. **Generates docs** — `AGENTS.md` (architecture map), `EXTENDING.md` (how-to guide), and `SKILLS.md`.
-5. **Configures IDE support** — `.github/copilot-instructions.md` (auto-loaded by Copilot).
-6. **Sets up workflows** — `justfile` for common tasks (lint, test, skills, run).
-
----
-
-## Flags & Options
-
-| Option | Flag | Description |
-|---|---|---|
-| `--name` | `-n` | Human-readable project name (determines package name). |
-| `--with-graph` | `-g` | Enable `genai-graph` dependency, benchmark framework CLI (`cli bench`), starter `adapter.py`, and `config/bench.yaml`. |
-| `--graph-path` | | Path to local editable `genai-graph` checkout (defaults to `../genai-graph`). |
-| `--extra` | `-e` | Install optional extras at init time (repeatable: `aio-sandbox`, `deerflow`, `browser`, `nlp`, `postgres`, `streamlit`, `baml`, `chromadb`). |
-| `--force` | `-f` | Overwrite existing files. |
-
----
-
-## Generated Structure
-
-```
-config/                           ← copied from genai-tk defaults
-  app_conf.yaml                   ← CLI command registry (includes AgentCommands & BenchCommands)
-  agents.yaml                     ← unified agent profiles (default + research)
-  bench.yaml                      ← benchmark profiles & adapter reference (when --with-graph)
-  providers/
-    llm.yaml                      ← LLM model definitions
-    embeddings.yaml               ← embedding model definitions
-  *.yaml                          ← other configs (mcp, webapp, markdownize, etc.)
-
-<my_project>/                     ← Python package
-  __init__.py
-  adapter.py                      ← starter BaseBenchmarkAdapter (when --with-graph)
-  commands/
-    agent_commands.py             ← AgentCommands CLI group
-    bench_commands.py             ← Benchmark CLI group (when --with-graph)
-  tools/
-    example_tool.py               ← example LangChain tool
-  webapp/
-    pages/demos/
-      hello_agent.py              ← demo: chat with ReAct agent
-  main/
-    streamlit.py                  ← Streamlit app entry point
-
-skills/                           ← 4-tier skills architecture
-  runtime/                        ← runtime user capabilities (query-writing, browser-automation, kg-query)
-  development/                    ← developer & scaffolding skills (benchmark-framework, agent-profiles, kg-schema)
-  governance/                     ← quality & consistency (evaluation-testing, repo-map, pii-anonymization)
-  vendor/                         ← imported third-party skills (atos-slidev)
-  custom/                         ← project-local custom skills
-  community/                      ← installed via skills.sh
-
-AGENTS.md                         ← architecture map for AI agents
-justfile                          ← task runner: just run / just lint / just skills
-README.md                         ← project overview
-pyproject.toml                    ← package config with dependencies and [tool.uv.sources]
-
-.github/
-  copilot-instructions.md         ← Copilot agent instructions (points to AGENTS.md)
-```
-```
-
-### Optional (`--with-sandbox`)
-
-```
-# In your Python environment:
-# uv sync --group aio-sandbox
-# Installs: agent-sandbox, opensandbox, opensandbox-server
-```
-
----
-
-## IDE setup
-
-After `cli init`, copy `AGENTS.md` to your IDE's rules location:
+Non-interactive example:
 
 ```bash
-# Cursor
-cp AGENTS.md .cursor/rules/project.md
-
-# Windsurf
-cp AGENTS.md .windsurfrules
-
-# Claude Code / OpenCode / Codex
-# Use the file as-is (they auto-discover AGENTS.md)
+genai-new new my-app --preset graph --defaults \
+  -d llm_provider=openai -d 'extras=[streamlit, docling, linkml]' -d use_docker=true
 ```
-
-Or ask your AI assistant directly to read `AGENTS.md` for context.
 
 ---
 
-## Optional heavy components
+## Presets
 
-By default, `cli init` keeps things lightweight. Install heavy components on demand:
+`genai-new presets` lists them; pass one with `--preset` (or pick interactively):
 
-### DeerFlow (multi-agent reasoning with planning)
-
-```bash
-uv run cli init --with-deer-flow
-```
-
-Installs `deerflow-harness` package + config profiles. Then:
-
-```bash
-uv run cli agents run "Research Assistant" --chat
-```
-
-See [docs/deer-flow.md](deer-flow.md) for profiles and advanced usage.
-
-### AIO Sandbox (Docker-based code execution)
-
-```bash
-uv run cli init --with-sandbox
-```
-
-Installs `agent-sandbox`, `opensandbox`, `opensandbox-server` packages. Then:
-
-```bash
-opensandbox-server start
-uv run cli agents run coding "write and run code"   # coding profile has backend: aio_sandbox
-```
-
-See [docs/sandbox_support.md](sandbox_support.md) for setup and configuration.
+| Preset | Pre-selected answers |
+|---|---|
+| `agent` | agent profiles, example tool, getting-started skill (`project_type=agent`) |
+| `workflow` | Prefect flow + `WorkflowConfig` with YAML profiles (`project_type=workflow`) |
+| `graph` | agents + workflows + genai-graph (docgraph, bench, adapter) (`project_type=both`, `with_graph=true`) |
+| `custom` | nothing — answer every question |
 
 ---
 
-## Skills system
+## Questions
 
-Every project gets a `skills/` directory for SKILL.md files — YAML+markdown documents
-that give agents domain knowledge on demand.
+Answer them interactively, or pass `-d key=value` (values are parsed as YAML) to `genai-new` or `copier`:
 
-```bash
-# List skills in this project
-just skills
+| Question | Effect |
+|---|---|
+| `project_name`, `package_name`, `description`, author | Identity (author defaults from `git config`) |
+| `project_type` | `agent` / `workflow` / `both` |
+| `with_graph` | Adds genai-graph, its CLI commands, `config/docgraph.yaml`, `config/bench.yaml`, benchmark adapter |
+| `dep_source` | `git` (pinned `genai_tk_ref` / `genai_graph_ref`) or `local` editable sibling checkouts (`siblings_dir`); the wrapper picks `local` automatically when it finds a `genai-tk` checkout nearby |
+| `extras` | genai-tk extras (`streamlit`, `docling`, `deerflow`, `aio-sandbox`, `nlp`, `linkml`, …) — forwarded to genai-graph when relevant |
+| `llm_provider` | Default / fast / embeddings models in the `local` profile and the API key in `.env.example` |
+| `skill_tiers` | Which bundled skill tiers `cli skills sync` installs |
+| `ide` | Instruction files for Copilot, Claude Code, Cursor (`AGENTS.md` is always generated) |
+| `use_docker`, `use_ci` | Dockerfile + `just docker-*` recipes, GitHub Actions workflow |
+| `run_setup` | Run the post-generation setup tasks |
 
-# Add a bundled skill (from genai-tk)
-cli skills add getting-started
+Common mappings:
 
-# Install community skills
-cli skills add --skillssh langchain-ai/langchain-skills
-
-# Create a new skill
-cli skills create my-domain-skill
-```
-
-See [docs/SKILLS.md](SKILLS.md) for the complete guide.
+| Need | Answer |
+|---|---|
+| genai-graph / benchmark framework | `-d with_graph=true` (or `--preset graph`) |
+| DeerFlow and the AIO sandbox | `-d 'extras=[streamlit, deerflow, aio-sandbox]'` |
+| Docker image | `-d use_docker=true` |
+| Agent and workflow app | `-d project_type=both` |
+| Work on genai-tk / genai-graph checkouts side by side | `-d dep_source=local` |
 
 ---
 
-## Config auto-patching
+## Generated structure
 
-`cli init` patches several config files automatically:
+The exact file set depends on the answers:
 
-### `config/app_conf.yaml` — CLI commands
+```
+config/
+  app_conf.yaml                   ← profile, paths, :merge: (incl. package:genai_tk/...), CLI command registry
+  agents.yaml                     ← agent profiles            (project_type agent | both)
+  workflows.yaml                  ← workflow profiles         (project_type workflow | both)
+  webapp.yaml                     ← Streamlit pages           (extras: streamlit)
+  docgraph.yaml, bench.yaml       ← genai-graph configs       (with_graph)
 
-Your project's `AgentCommands` class is auto-registered:
+<package>/
+  commands.py                     ← project CLI commands (registered in app_conf.yaml)
+  tools/example_tool.py           ← example LangChain tool    (agent | both)
+  flows/example_flow.py           ← example Prefect flow      (workflow | both)
+  ui/streamlit/pages/demos/       ← demo Streamlit page       (extras: streamlit)
+  adapter.py                      ← starter benchmark adapter (with_graph)
+
+skills.yaml                       ← skill sources + lock (see below)
+skills/custom/                    ← project skills (getting-started example)
+skills/community/                 ← skills installed from git / skills.sh
+tests/                            ← smoke tests using the fake LLM (no API key needed)
+
+AGENTS.md, README.md, justfile, pyproject.toml, .env.example, .copier-answers.yml
+.github/copilot-instructions.md, CLAUDE.md, .cursor/rules/   (ide)
+Dockerfile, .dockerignore                                    (use_docker)
+.github/workflows/ci.yml                                     (use_ci)
+```
+
+Useful `just` recipes: `install` (uv sync + skills sync), `doctor`, `test`, `check` (lint + test +
+`cli skills sync --check`), `skills-sync`, `update-template`, `agent`, `workflow`, `webapp`, `docker-build`.
+
+---
+
+## Keeping a project up to date
+
+Answers are stored in `.copier-answers.yml`. Template improvements are applied with a 3-way merge
+(old template render → your project → new template render) that preserves your edits; edited or
+deleted example files stay as you left them, and enabling a feature later adds its files.
+Copier needs a clean git tree.
+
+```bash
+genai-new update                                    # = copier update --trust --defaults
+genai-new update -d 'extras=[streamlit, docling]'   # change an answer
+genai-new update -d use_docker=true                 # add Docker support later
+genai-new update --ask llm_provider                 # re-ask one question
+
+# plain Copier equivalents
+uvx copier update --trust
+uvx copier update --trust -d with_graph=true
+```
+
+Resolve any `*.rej` files or conflict markers, then run `uv sync && uv run cli skills sync && uv run cli info doctor`.
+
+### Doctor
+
+```bash
+genai-new doctor          # tools, local checkouts, `cli info doctor`, `cli skills sync --check`
+uv run cli info doctor    # packages, config and API keys of the providers used by the default models
+```
+
+---
+
+## Skills manifest and `cli skills sync`
+
+Projects declare skill **sources** in `skills.yaml` instead of copying skills at generation time:
 
 ```yaml
-cli:
-  commands:
-    - genai_tk.main.cli.register_commands
-    - my_project.commands.agent_commands.AgentCommands   # ← added
+sources:
+  - package: genai_tk                 # <package>/skills/<tier>/<name>/ → skills/<tier>/<name>/
+    tiers: [runtime, development, governance]
+  - package: genai_graph              # with_graph
+    tiers: [runtime, development, governance]
+  - git: https://github.com/org/repo  # one skill → skills/community/<name>/
+    path: skills/my-skill
+    ref: v1.0
 ```
-
-### `config/webapp.yaml` — Streamlit pages
-
-If you have a webapp, pages are registered automatically:
-
-```yaml
-ui:
-  pages_dir: ${paths.project}/my_project/webapp/pages
-  navigation:
-    demos:
-      - demos/hello_agent.py
-```
-
-### `pyproject.toml` — package discovery
-
-```toml
-[tool.uv]
-package = true
-
-[tool.setuptools.packages.find]
-include = ["my_project*"]
-```
-
-All patches are **idempotent** — re-running `cli init` is safe.
-
----
-
-## CLI reference
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `--name / -n TEXT` | cwd name | Human-readable project name |
-| `--with-deer-flow` | false | Install deerflow-harness (heavy: multi-agent planning) |
-| `--with-sandbox` | false | Install aio-sandbox (heavy: Docker code execution) |
-| `--force / -f` | false | Overwrite files that already exist |
-
-`cli init` is **idempotent** — re-running skips files that exist unless `--force` is set.
-
----
-
-## justfile tasks
 
 ```bash
-just              # list all tasks
-just run          # start the webapp (uv run cli webapp)
-just lint         # ruff format + check + cli skills validate
-just skills       # cli skills list
-just test         # run unit tests
+uv run cli skills sync            # install / refresh skills from the declared sources
+uv run cli skills sync --check    # report drift without writing; exit 1 when out of sync (CI)
+uv run cli skills sync --force    # also overwrite locally modified skills
 ```
 
----
-
-## Next steps
-
-1. **Run the app**: `uv sync && just run`
-2. **Try the agent**: Open http://localhost:8501 → "Hello Agent" demo
-3. **Extend**: Add tools, skills, profiles — see `docs/EXTENDING.md`
-4. **Deploy**: Check `docs/` for deployment guides
+`cli skills sync` records a content hash per skill under `skills:` in `skills.yaml` (lock), refreshes
+untouched copies when the packages change and keeps locally edited ones (reported as `modified`)
+unless `--force` is passed. Package sources also accept `include:` / `exclude:` lists. Project-specific
+skills go to `skills/custom/`. See [docs/SKILLS.md](SKILLS.md) for the complete skills guide.
 
 ---
 
-## Troubleshooting
+## Configuration: `package:` merge entries
 
-**Q: How do I use a different LLM?**
+The generated `config/app_conf.yaml` does not copy genai-tk's provider/model registries; it loads
+them from the installed package, so model definitions follow the genai-tk version you depend on:
 
-Edit `config/profiles/local/providers/llm.yaml` (or your active profile) and change the `default` model.
+```yaml
+:merge:
+  - package:genai_tk/default_config/providers
+  - package:genai_tk/default_config/markdownize.yaml
+  - "**/*.yaml"
+  - "!examples/**"
+```
 
-**Q: Can I have multiple agent profiles?**
+`package:<pkg>/<subpath>` entries (a file, or a directory of `*.yaml`) are loaded before the project
+patterns, so project files override them. See [docs/configuration.md](configuration.md).
 
-Yes. Edit `config/agents.yaml` to add more profiles. Use `cli agents run <profile>` to select.
+---
 
-**Q: How do I add my own tools?**
+## Migrating from `cli init`
 
-Create a file in `<package>/tools/` and register it in an agent profile's `tools:` section. See `docs/EXTENDING.md`.
+Projects created with the former `cli init` have no `.copier-answers.yml`, so `copier update` cannot
+work on them yet. Two options:
 
-**Q: I want to scaffold multiple projects in the same directory.**
+1. **Generate and compare** — render the template with matching answers into a scratch directory
+   outside the project, compare it with your project and port what you want (notably
+   `.copier-answers.yml`, `skills.yaml`, the `:merge:` block of `config/app_conf.yaml` and the `justfile`):
 
-`cli init` is idempotent and skips existing files. To regenerate, use `--force`.
+   ```bash
+   uvx copier copy --trust -d run_setup=false gh:tclatos/ai-tk-graph-copier ../my-app-template
+   diff -ru ../my-app-template . | less
+   cp ../my-app-template/.copier-answers.yml ../my-app-template/skills.yaml .
+   ```
+
+2. **Recopy** — once `.copier-answers.yml` exists, `uvx copier recopy --trust` re-applies the template
+   over the project (review the result with `git diff`); later updates use `copier update`.
+
+Then replace copied skill folders by running `uv run cli skills sync` (use `--force` to overwrite
+stale copies) and remove provider registries copied under `config/` if you switched to
+`package:genai_tk/default_config/providers`.

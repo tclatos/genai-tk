@@ -10,6 +10,7 @@ import genai_tk.cli.commands_info as commands_info
 from genai_tk.cli.commands_info import (
     CheckResult,
     InfoCommands,
+    _api_key_results,
     _comment_bashrc_proxy_exports,
     _doctor_check_proxy,
     _doctor_run_checks,
@@ -306,3 +307,23 @@ class TestCommentBashrcProxyExports:
 
     def test_returns_none_when_file_missing(self, tmp_path) -> None:
         assert _comment_bashrc_proxy_exports(tmp_path / ".bashrc") is None
+
+
+class TestDoctorApiKeys:
+    """API-key presence per provider referenced by configured model tags."""
+
+    @pytest.mark.parametrize(
+        ("tags", "env", "expected"),
+        [
+            ({"llm:default": "gpt@openai"}, {"OPENAI_API_KEY": "sk-x"}, (True, False)),
+            ({"llm:default": "gpt@openai"}, {}, (False, False)),
+            ({"llm:cheap": "gpt@openai"}, {}, (True, True)),
+        ],
+        ids=["key-set", "default-missing-fails", "non-default-missing-warns"],
+    )
+    def test_key_presence(self, tags: dict[str, str], env: dict[str, str], expected: tuple[bool, bool]) -> None:
+        [result] = _api_key_results(tags, env)
+        assert (result.ok, result.warn) == expected
+
+    def test_keyless_providers_are_skipped(self) -> None:
+        assert _api_key_results({"llm:fake": "parrot_local@fake"}, {}) == []

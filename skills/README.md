@@ -45,7 +45,7 @@ Use `skills/governance/repo-map` first when you need orientation.
 | `workflow-engine` | YAML-driven task orchestration & Prefect | `docs/workflows.md`, `docs/prefect.md` | `genai_tk/workflow/`, `config/workflows.yaml` |
 | `browser-and-sandbox` | Playwright browser & OpenSandbox Docker | `docs/browser_control.md`, `docs/sandbox_support.md` | `genai_tk/agents/sandbox/` |
 | `mcp-servers` | Built-in and standalone MCP servers | `docs/mcp-servers.md` | `genai_tk/protocols/mcp/` |
-| `cli-and-scaffolding` | CLI commands & `cli init` scaffolding engine | `docs/cli.md`, `docs/scaffolding.md` | `genai_tk/cli/`, `genai_tk/main/` |
+| `cli-and-scaffolding` | CLI commands, ai-tk-graph-copier project template & `cli skills sync` | `docs/cli.md`, `docs/scaffolding.md` | `genai_tk/cli/`, `genai_tk/main/` |
 | `cli-chat-interfaces` | Interactive REPL & chat CLI subcommands | `docs/cli.md` | `genai_tk/cli/` |
 | `webapp` | Streamlit multi-page webapp configuration | `docs/webapp.md` | `genai_tk/webapp/`, `config/webapp.yaml` |
 | `streamlit-workflow-runner` | Visual workflow execution in Streamlit | `docs/webapp.md` | `genai_tk/webapp/components/` |
@@ -91,6 +91,7 @@ uv run cli skills list --category development
 uv run cli skills list --category governance
 uv run cli skills list --category vendor
 uv run cli skills validate --all                    # Validate frontmatter and syntax
+uv run cli skills sync [--check] [--force]          # Install/refresh skills declared in a project skills.yaml
 uv run cli skills create my-skill                   # Scaffold a new skill
 uv run cli skills add <bundled-skill>               # Install a bundled skill
 uv run cli skills add --git <url> --path <subpath>  # Install from git repository

@@ -273,10 +273,59 @@ def _doctor_check_proxy(offline: bool, timeout: float) -> list[CheckResult]:
     return results
 
 
+def _api_key_results(tagged_models: dict[str, str], env: dict[str, str]) -> list[CheckResult]:
+    """Build one API-key check per provider referenced by *tagged_models* (``"llm:default" -> "id@provider"``).
+
+    A missing key fails the check when a ``default`` model needs it, and only warns otherwise.
+    """
+    from genai_tk.core.providers import get_provider_api_env_var
+
+    tags_by_provider: dict[str, list[str]] = {}
+    for tag, model_id in tagged_models.items():
+        if "@" in model_id:
+            tags_by_provider.setdefault(model_id.rsplit("@", 1)[1], []).append(tag)
+
+    results: list[CheckResult] = []
+    for provider, tags in sorted(tags_by_provider.items()):
+        try:
+            env_var = get_provider_api_env_var(provider)
+        except ValueError:
+            continue
+        if not env_var:
+            continue
+        used_by = ", ".join(sorted(tags))
+        if env.get(env_var, "").strip():
+            results.append(CheckResult(name=f"API key {env_var}", ok=True, detail=f"set — used by {used_by}"))
+            continue
+        critical = any(tag.endswith(":default") for tag in tags)
+        results.append(
+            CheckResult(
+                name=f"API key {env_var}",
+                ok=not critical,
+                warn=not critical,
+                detail=f"missing — needed by {used_by} ({provider})",
+                hint=f"Add {env_var}=... to your .env (or ~/.env), or point those model tags at another provider.",
+            )
+        )
+    return results
+
+
+def _doctor_check_api_keys() -> list[CheckResult]:
+    """Check that API keys exist for every provider used by the configured LLM / embeddings model tags."""
+    tagged: dict[str, str] = {}
+    for kind in ("llm", "embeddings"):
+        if global_config().get(f"{kind}.models", default=None) is None:
+            continue
+        models = global_config().get_dict(f"{kind}.models")
+        tagged |= {f"{kind}:{tag}": str(model_id) for tag, model_id in models.items() if model_id}
+    return _api_key_results(tagged, dict(os.environ))
+
+
 def _doctor_run_checks(*, offline: bool, timeout: float) -> list[CheckResult]:
     """Run all doctor checks and collect their results."""
     results: list[CheckResult] = []
     results += _doctor_check_features()
+    results += _doctor_check_api_keys()
     results += _doctor_check_profiles()
     results.append(_doctor_check_prefect())
     results.append(_doctor_check_models_cache())

@@ -42,52 +42,43 @@ uv run cli core --help
 
 ## Command Groups
 
-### `init` — Project Initialisation
+### Creating a project (Copier template)
 
-Bootstrap a new genai-tk project in the current directory.
-
-```bash
-# Full scaffold — config, justfile, Python package with examples, Copilot files
-uv run cli init
-uv run cli init --name "My AI Project"   # explicit project name
-
-# Config + justfile only (no example code)
-uv run cli init --minimal
-
-# Also clone the Deer-flow backend
-uv run cli init --deer-flow
-uv run cli init --deer-flow --path ./ext/deer-flow   # custom clone path
-
-# Overwrite existing files
-uv run cli init --force
-```
-
-**What the full scaffold generates:**
-
-| Path | Description |
-|------|-------------|
-| `config/` | Default YAML config tree (app_conf, baseline, providers, agents) |
-| `justfile` | `just webapp`, `just test`, task runner |
-| `<package>/` | Python package with CLI commands, LCEL chain, Streamlit page |
-| `AGENTS.md` | Copilot coding guidelines and skill index |
-| `.github/copilot-instructions.md` | Always-active Copilot hints |
-| `pyproject.toml` | uv project with scoped package discovery |
-| `README.md` | Project overview and getting started guide |
-
-Run `uv sync` after `cli init` to install the generated package so the
-example CLI commands are importable.
-
-Example commands available after `uv sync`:
+There is no `cli init` command: new projects are generated and updated with the
+[ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) Copier template.
 
 ```bash
-uv run cli example joke "software engineers"   # simple LLM call via LCEL chain
-uv run cli example chain "Python devs"         # chain registry runnable
-uv run cli example agent "What is 2 + 2?"     # ReAct agent with calculator tool
-uv run cli example deerflow "Explain RAG"      # Deer-flow (requires --deer-flow)
+uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app   # presets: agent|workflow|graph|custom
+uvx copier copy --trust gh:tclatos/ai-tk-graph-copier my-app                        # plain Copier
+genai-new update -d use_docker=true                                                 # 3-way merge of template updates
+genai-new doctor                                                                    # tools + cli info doctor + cli skills sync --check
 ```
 
-See [docs/scaffolding.md](scaffolding.md) for the full reference on project scaffolding and
-generated Copilot files.
+Generated projects register their own `CliTopCommand` classes in `config/app_conf.yaml` and declare
+their skills in `skills.yaml`, installed with `cli skills sync` (see [`skills`](#skills--skill-management) below).
+
+See [docs/scaffolding.md](scaffolding.md) for presets, questions and the update workflow.
+
+---
+
+### `skills` — Skill Management
+
+```bash
+uv run cli skills list                                # discovered skills by tier
+uv run cli skills add <bundled-skill>                 # install a bundled skill
+uv run cli skills add --git <url> --path <subpath>    # install from git
+uv run cli skills add --skillssh <owner/repo>         # install from skills.sh
+uv run cli skills create my-skill                     # scaffold a new skill
+uv run cli skills validate --all                      # validate frontmatter and structure
+uv run cli skills sync                                # install/refresh skills declared in skills.yaml
+uv run cli skills sync --check                        # report drift without writing; exit 1 if out of sync (CI)
+uv run cli skills sync --force                        # also overwrite locally modified skills
+```
+
+`cli skills sync` reads the `sources:` of the project `skills.yaml` (`- package: genai_tk` with `tiers:`,
+or `- git: <url>` with `path:` / `ref:`), copies the skills to `skills/<tier>/` (git sources to
+`skills/community/`) and records a content hash per skill. Untouched copies are refreshed when the
+sources change; locally edited ones are kept unless `--force`. See [docs/SKILLS.md](SKILLS.md).
 
 ---
 

@@ -32,6 +32,7 @@ class SkillInfo(BaseModel):
     # Only for git/skillssh-sourced skills
     repo: str = ""
     git_ref: str = ""
+    content_hash: str = ""
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -49,9 +50,41 @@ class SkillInfo(BaseModel):
         return "[green]custom[/green]"
 
 
-class SkillManifest(BaseModel):
-    """Represents skills.yaml — the lockfile for installed skills."""
+SkillTier = Literal["runtime", "development", "governance", "vendor"]
 
+
+def _default_tiers() -> list[SkillTier]:
+    return ["runtime", "development", "governance"]
+
+
+class PackageSkillSource(BaseModel):
+    """Skills shipped inside an installed library under ``<package>/skills/<tier>/<name>/``."""
+
+    package: str
+    tiers: list[SkillTier] = Field(default_factory=_default_tiers)
+    include: list[str] = Field(default_factory=list)
+    exclude: list[str] = Field(default_factory=list)
+
+    model_config = {"extra": "forbid"}
+
+
+class GitSkillSource(BaseModel):
+    """A single skill fetched from a git repository, installed under ``skills/community/``."""
+
+    git: str
+    path: str = ""
+    ref: str = ""
+
+    model_config = {"extra": "forbid"}
+
+
+SkillSource = PackageSkillSource | GitSkillSource
+
+
+class SkillManifest(BaseModel):
+    """Represents skills.yaml — declared skill ``sources`` plus the lockfile of installed ``skills``."""
+
+    sources: list[SkillSource] = Field(default_factory=list)
     skills: list[SkillInfo] = Field(default_factory=list)
 
     def get(self, name: str) -> SkillInfo | None:

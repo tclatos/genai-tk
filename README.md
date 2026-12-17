@@ -73,18 +73,12 @@ Get up and running with `genai-tk` in minutes.
 # Install uv (fast Python package manager) (if not already installed)
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Create and enter your project directory
-mkdir my-genai-project && cd my-genai-project
-uv init
-
-# TEMPORY FIX: Add  Prefec-YAML manually
-uv add git+https://github.com/tclatos/prefect-yaml@main
-# Add genai-tk from GitHub
-uv add git+https://github.com/tclatos/genai-tk@main
-
-# Initialize config and tooling in the current directory (with default options)
-uv run cli init
+# Generate a new project from the Copier template (config, package, skills, justfile)
+uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-genai-project
+cd my-genai-project
 ```
+
+See [Project Scaffolding](#project-scaffolding-copier-template) for options, presets and updates.
 
 ### Development Setup (Clone & Edit)
 
@@ -282,37 +276,40 @@ uv run cli skills add --skillssh owner/repo         # install from skills.sh reg
 
 ---
 
-## Project Scaffolding (`cli init`)
+## Project Scaffolding (Copier template)
 
-Bootstrap production-ready GenAI and Benchmark applications in seconds:
+New projects are generated — and kept up to date — with the
+[ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) [Copier](https://copier.readthedocs.io) template:
 
 ```bash
-# 1. Initialize a new directory
-mkdir my-ai-app && cd my-ai-app
-uv init
-uv add "genai-tk @ git+https://github.com/tclatos/genai-tk@main"
+# 1. Generate a project with the genai-new wrapper (presets agent|workflow|graph|custom, preflight checks)
+uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-ai-app
 
-# 2. Scaffold a standard agent application
-uv run cli init --name "My Agent App"
+# ... or with plain Copier
+uvx copier copy --trust gh:tclatos/ai-tk-graph-copier my-ai-app
 
-# 3. Or scaffold a Knowledge Graph / Benchmark application (with genai-graph)
-uv run cli init --name "My Benchmark Suite" --with-graph --graph-path ../genai-graph
+# 2. Knowledge Graph / Benchmark application (with genai-graph) and extras
+genai-new new my-bench --preset graph -d 'extras=[deerflow, aio-sandbox]'
 
-# Optional: install extras during init
-uv run cli init --extra deerflow --extra browser
+# 3. Run
+cd my-ai-app
+cp .env.example .env                                # fill in your API key
+just agent default "Hello!"                         # chat with the default agent profile
 
-# 4. Sync dependencies and run
-uv sync
-just run                                            # start agent chat
+# Later: pull template improvements (3-way merge), change answers, check health
+genai-new update                                    # = copier update --trust --defaults
+genai-new update -d use_docker=true
+genai-new doctor                                    # tools + `cli info doctor` + `cli skills sync --check`
 ```
 
-Scaffolding automatically sets up:
-- Complete `config/` tree (`app_conf.yaml`, `agents.yaml`, `providers/`, `bench.yaml`)
+The template sets up:
+- `config/` tree (`app_conf.yaml`, agent profiles, `bench.yaml` with genai-graph); provider/model registries are
+  loaded from the installed genai-tk via `package:genai_tk/default_config/providers` `:merge:` entries
 - Typed Python package with commands, tools, webapp demo pages, and starter benchmark adapter
-- Merged 4-tier `skills/` from `genai-tk` and `genai-graph`
-- Developer tooling: `justfile`, `AGENTS.md`, `docs/SKILLS.md`, `docs/EXTENDING.md`, `.github/copilot-instructions.md`
+- A `skills.yaml` manifest installed by `uv run cli skills sync` (hash-locked, drift check with `--check`)
+- Developer tooling: `justfile`, `AGENTS.md`, IDE instruction files, optional Dockerfile and CI
 
-See [docs/scaffolding.md](docs/scaffolding.md) for full scaffolding options.
+See [docs/scaffolding.md](docs/scaffolding.md) for questions, presets and the update workflow.
 
 ---
 
@@ -435,7 +432,7 @@ llm.invoke("Hello", config={"callbacks": callbacks})
 
 ### CLI Reference
 
-After completing installation and running `uv run cli init`, explore the full CLI:
+After completing installation (or generating a project from the Copier template), explore the full CLI:
 
 ```bash
 # Discover all available commands
@@ -495,7 +492,8 @@ ui:
 ```
 
 See [docs/webapp.md](docs/webapp.md) for configuration, cross-package navigation,
-custom pages, and running from a new project via `cli init --name "My Project"`.
+custom pages, and running from a project generated with the
+[ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) template.
 
 ### AUIP / AG-UI server and web client
 
@@ -712,10 +710,12 @@ skills/
 └── bundled/             # copies of genai-tk bundled skills
 ```
 
-Every `cli init` project gets a `skills/` tree, a `docs/SKILLS.md` guide, and a
+Every project generated from the Copier template gets a `skills.yaml` manifest, a `skills/` tree and a
 `getting-started` example skill. Use the `cli skills` command group to manage them:
 
 ```bash
+cli skills sync                                           # install/refresh skills declared in skills.yaml
+cli skills sync --check                                   # report drift (CI)
 cli skills list                                           # all discovered skills
 cli skills add getting-started                            # bundled skill
 cli skills add --skillssh langchain-ai/langchain-skills   # from GitHub (skills.sh format)
@@ -930,9 +930,9 @@ See [docs/configuration.md](docs/configuration.md) for the full reference.
 | **Cross-cutting** | CLI | Python | Docs |
 |---|---|---|---|
 | NLP / PII / spaCy | — | `genai_tk.extra.nlp` | [docs/nlp.md](docs/nlp.md) |
-| Configuration | `cli init` | `global_config()` | [docs/configuration.md](docs/configuration.md) |
-| Project scaffolding | `cli init --name` | `ProjectScaffolder` | [docs/scaffolding.md](docs/scaffolding.md) |
-| Copilot Agent support | `cli init` | — | [docs/scaffolding.md](docs/scaffolding.md) |
+| Configuration | — | `global_config()` | [docs/configuration.md](docs/configuration.md) |
+| Project scaffolding | `genai-new new` / `copier copy` | [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) | [docs/scaffolding.md](docs/scaffolding.md) |
+| Copilot Agent support | `genai-new new` (`ide` answer) | — | [docs/scaffolding.md](docs/scaffolding.md) |
 | CLI extension | — | `CliTopCommand` | [docs/cli.md](docs/cli.md) |
 | Streamlit webapp | `just webapp` | `genai_tk.webapp` | [docs/webapp.md](docs/webapp.md) |
 | AUIP / AG-UI server (web client) | `cli auip serve` | `harness_events_to_ag_ui()` | [Design 10](docs/design/10_agent_user_interaction_protocol.md) |
@@ -977,9 +977,8 @@ genai_tk/
 ├── extra/           # NLP (spaCy/Presidio), BAML structured extraction, monitoring, markdownize converters, image analysis, KV store
 ├── config_mgmt/     # OmegaConf config manager, profiles, optional-feature checks
 ├── cli/             # CLI base classes + core / info / monitoring / skills / trajectory commands
-├── main/            # CLI entry point, `cli init` scaffolder, skills manager
+├── main/            # CLI entry point, skills manager (`cli skills sync`)
 ├── skills/          # Bundled SKILL.md tiers (runtime, development, governance, vendor, community, custom)
-├── templates/       # Project scaffolding templates
 ├── default_config/  # Default YAML config shipped with the package (incl. auip.yaml)
 └── utils/           # Logging, Pydantic helpers, tracing, Streamlit and LangGraph utilities
 ```

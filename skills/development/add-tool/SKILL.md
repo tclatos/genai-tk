@@ -11,7 +11,7 @@ Follow these steps to add a new tool that agents can call.
 
 ## Prerequisites
 
-- Project initialized with `cli init`
+- The project generated from the ai-tk-graph-copier template (has `config/app_conf.yaml`)
 - Agent profile configured in `config/agents/langchain.yaml`
 
 ## Step 1: Create the Tool File

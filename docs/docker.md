@@ -128,7 +128,15 @@ DOCKER_EXTRAS=streamlit,nlp just docker-build
 
 ## Adding Docker Support to a Scaffolded App
 
-If you created your project with `cli init`, here's how to add Docker support:
+If you generated your project from the [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier)
+template, answer `use_docker=true` — at creation time, or later with:
+
+```bash
+genai-new update -d use_docker=true        # or: uvx copier update --trust -d use_docker=true
+```
+
+This adds a `Dockerfile`, `.dockerignore` and `just docker-build` / `just docker-run` recipes.
+For other projects, add Docker support manually:
 
 **1. Create `deploy/Dockerfile`** — copy from genai-tk and adjust defaults:
 
@@ -186,7 +194,7 @@ import 'deploy/docker.just'
 | `streamlit_entry` empty (default) | Auto-detected: `python -c "import genai_tk; …"` finds the installed webapp |
 | Building genai-tk itself | `streamlit_entry = "genai_tk/ui/streamlit/apps/streamlit.py"` (explicit in justfile) |
 
-This means scaffolded apps that use genai-tk's built-in webapp (with their own pages registered via genai-tk's page discovery) work without any extra configuration.
+This means generated apps that use genai-tk's built-in webapp (with their own pages registered via genai-tk's page discovery) work without any extra configuration.
 
 ## Docker Prerequisites
 

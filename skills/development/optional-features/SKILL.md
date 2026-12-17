@@ -203,8 +203,8 @@ uv sync --extra deerflow --extra browser
 # Install everything
 uv sync --extra all
 
-# During project init
-cli init --extra deerflow --extra browser
+# When generating a project from the ai-tk-graph-copier Copier template
+uvx copier copy --trust gh:tclatos/ai-tk-graph-copier my-app -d 'extras=[streamlit, deerflow]'
 
 # In a downstream project using genai-tk
 uv add "genai-tk[deerflow,browser]"

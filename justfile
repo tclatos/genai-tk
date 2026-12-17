@@ -56,81 +56,9 @@ install-dev: check-uv
 # ─── Scaffolding ─────────────────────────────────────────────────────────────
 
 [group('Scaffolding')]
-[doc('Scaffold a new genai-tk project at <path>  e.g: just new ../my-app')]
-new path source="git+https://github.com/tclatos/genai-tk@main" editable="false": check-uv
-    #!/usr/bin/env sh
-    set -eu
-
-    target="{{ path }}"
-    src="{{ source }}"
-    mode="{{ editable }}"
-    repo="{{ justfile_directory() }}"
-
-    # If the target already exists, confirm deletion before recreating.
-    if [ -e "$target" ]; then
-        printf 'Path already exists: %s\nDelete it and recreate? [y/N] ' "$target"
-        read -r ans
-        case "$ans" in
-            y|Y|yes) ;;
-            *) echo "Aborted."; exit 1 ;;
-        esac
-        rm -rf "$target"
-    fi
-
-    mkdir -p "$target"
-    cd "$target"
-    abs="$(pwd)"
-    name="$(basename "$abs")"
-
-    echo "Scaffolding genai-tk project at: $abs"
-    echo "Project name: $name   |   genai-tk source: $src (editable: $mode)"
-    echo
-
-    # Warn if the target is inside this repo (a uv workspace root): the new
-    # project would become a workspace member rather than a standalone app.
-    case "$abs" in
-        "$repo"|"$repo"/*)
-            echo "⚠️  Target is inside the genai-tk repo ($repo)."
-            echo "    This repo is a uv workspace root, so 'uv init' creates a workspace member"
-            echo "    rather than a standalone project. For a standalone app, scaffold outside"
-            echo "    the repo, e.g: just new ../$name"
-            echo
-            ;;
-    esac
-
-    # 1. Bare uv project (no README, no .python-version, no main.py stub).
-    uv init --bare --no-readme --no-pin-python
-
-    # 2. Add genai-tk. Default: from git. For a fast local-dev link, override:
-    #       just new ../my-app /home/tcl/prj/genai-tk true
-    if [ "$mode" = "true" ]; then
-        uv add --editable "$src"
-    else
-        uv add "$src"
-    fi
-
-    # 3. Scaffold config/, package, skills, justfile, AGENTS.md … (runs uv sync).
-    uv run cli init --name "$name"
-
-    # 4. Final sync so the generated package itself is installed.
-    uv sync
-
-    # 5. Verify the CLI loads in the new project.
-    echo
-    echo "Verifying the scaffolded project…"
-    uv run cli --help >/dev/null
-    echo "✓ uv run cli works"
-
-    # Bonus smoke test: a fake-model LLM call (no API key needed). Non-fatal.
-    if uv run cli core llm -i "tell me a joke" -m parrot_local@fake >/dev/null 2>&1; then
-        echo "✓ fake-model LLM call works"
-    else
-        echo "ℹ fake-model smoke test skipped (non-fatal)"
-    fi
-
-    echo
-    echo "✓ Done. Project ready at: $abs"
-    echo "Next: cd $abs && just"
+[doc('Create a new genai-tk project from the ai-tk-graph-copier template  e.g: just new ../my-app')]
+new path *args: check-uv
+    uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new "{{path}}" {{args}}
 
 # ─── Code Quality ───────────────────────────────────────────────────────────
 

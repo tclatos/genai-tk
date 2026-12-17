@@ -1,7 +1,7 @@
 """Embedded Python client for Deer-flow agent system.
 
 Loads DeerFlow in-process — no LangGraph Server or Gateway API processes needed.
-Install deerflow-harness as a proper uv dependency (see cli init --with-deer-flow):
+Install deerflow-harness as a proper uv dependency (or select the `deerflow` extra in the ai-tk-graph-copier template):
 
     uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@main#subdirectory=backend/packages/harness"
 
@@ -304,7 +304,7 @@ def _check_deer_flow_compatibility() -> None:
             "deerflow-harness is not installed. "
             "Install with: uv add 'deerflow-harness @ git+https://github.com/bytedance/deer-flow@main"
             "#subdirectory=backend/packages/harness'  "
-            "or run: cli init --with-deer-flow"
+            "or: uv sync --extra deerflow"
         )
 
 
@@ -374,7 +374,7 @@ class EmbeddedDeerFlowClient:
                 "deerflow-harness is not installed. "
                 "Install with: uv add 'deerflow-harness @ git+https://github.com/bytedance/deer-flow@main"
                 "#subdirectory=backend/packages/harness'  "
-                "or run: cli init --with-deer-flow"
+                "or: uv sync --extra deerflow"
             ) from exc
 
         self._checkpointer = checkpointer

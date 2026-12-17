@@ -122,8 +122,8 @@ When using the `docker` backend, genai-tk orchestrates **Alibaba OpenSandbox** a
 ```bash
 # Install optional sandbox dependencies
 uv sync --group aio-sandbox
-# Or during project initialization
-uv run cli init --with-sandbox
+# Or when generating a project from the Copier template (see scaffolding.md)
+genai-new new my-app -d 'extras=[streamlit, aio-sandbox]'
 ```
 
 ### CLI Management

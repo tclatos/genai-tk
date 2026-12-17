@@ -124,7 +124,6 @@ from genai_tk.config_mgmt.config_exceptions import (
 )
 from genai_tk.config_mgmt.config_mngr import QualifiedCallable, global_config
 from genai_tk.config_mgmt.import_utils import ImportResolver
-from genai_tk.main.commands_init import InitCommands
 from genai_tk.utils.logger_factory import setup_logging
 
 load_dotenv(verbose=True)
@@ -289,9 +288,6 @@ def main() -> None:
     else:
         level = None
 
-    # Always register bootstrap commands — no config required.
-    InitCommands().register(cli_app)
-
     # Check if --help is requested or no arguments provided (show custom tree instead of default help)
     if len(sys.argv) == 1 or ("--help" in sys.argv and len(sys.argv) == 2):
         try:
@@ -299,7 +295,8 @@ def main() -> None:
             load_and_register_commands(cli_app)
         except ConfigFileNotFoundError:
             logger.warning(
-                "No config/app_conf.yaml found in this directory.\nRun 'cli init' to copy the default configuration here."
+                "No config/app_conf.yaml found in this directory.\n"
+                "Create a project with: uvx copier copy --trust gh:tclatos/ai-tk-graph-copier <dir>"
             )
         from genai_tk.utils.typer_display import display_command_tree
 
@@ -312,9 +309,9 @@ def main() -> None:
         setup_logging(level)
         load_and_register_commands(cli_app, target_command=target_cmd)
     except ConfigFileNotFoundError:
-        # No config in cwd — still let bootstrap commands (init, etc.) run.
         logger.warning(
-            "No config/app_conf.yaml found in this directory.\nRun 'cli init' to copy the default configuration here."
+            "No config/app_conf.yaml found in this directory.\n"
+            "Create a project with: uvx copier copy --trust gh:tclatos/ai-tk-graph-copier <dir>"
         )
     except (ConfigParseError, ConfigValidationError) as e:
         # Fatal configuration errors - display and exit

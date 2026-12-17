@@ -89,7 +89,7 @@ dependencies = [
     "jinaai>=0.2.10",     # Jina AI embeddings and reranking
     "readabilipy>=0.3.0", # Web article extraction and readability parsing
     #  "edgeparse>=0.2.2",   # Structured data extraction from text
-    "jinja2>=3.1.0", # Template engine for project scaffolding (cli init)
+    "jinja2>=3.1.0", # Template engine (MCP script generation)
     # ============================================
     # Vector Stores & Embeddings (chromadb is optional — see [chromadb] extra)
     # ============================================

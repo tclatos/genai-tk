@@ -8,7 +8,7 @@ description: Step-by-step procedure to create a new CLI command group in a genai
 Follow these steps to add a new CLI command group to a genai-tk project.
 
 ## Prerequisites
-- The project was initialized with `cli init` (has `config/app_conf.yaml`)
+- The project generated from the ai-tk-graph-copier template (has `config/app_conf.yaml`)
 - The project has a Python package directory with a `commands/` sub-directory
 
 ## Step 1: Create the Command Class

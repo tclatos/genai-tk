@@ -71,14 +71,35 @@ def resolve_merge_files(config: DictConfig, app_conf_path: Path) -> list[Path]:
     previously matched files. Explicit YAML paths may also point outside that
     directory; those files are included directly without scanning their parent
     trees. app_conf.yaml itself is always skipped.
+
+    Entries of the form ``package:<importable-package>/<subpath>`` reference
+    YAML shipped inside an installed library (a single file, or every YAML file
+    under a directory). They are loaded first, in listed order, so project
+    files always override library defaults.
     """
+    from genai_tk.agents.skill_sources import resolve_package_path
+
     merge_raw = OmegaConf.select(config, ":merge", default=None)
     if merge_raw is None:
         return []
 
-    patterns = OmegaConf.to_container(merge_raw, resolve=False)
-    if not isinstance(patterns, list):
-        patterns = [str(patterns)]
+    raw_patterns = OmegaConf.to_container(merge_raw, resolve=False)
+    if not isinstance(raw_patterns, list):
+        raw_patterns = [str(raw_patterns)]
+
+    package_files: list[Path] = []
+    patterns: list[str] = []
+    for entry in (str(p) for p in raw_patterns):
+        if not entry.startswith("package:"):
+            patterns.append(entry)
+            continue
+        resolved = resolve_package_path(entry)
+        if resolved is None:
+            logger.warning(f"Skipping unresolvable :merge: entry '{entry}'")
+            continue
+        target = Path(resolved)
+        found = sorted(target.rglob("*.yaml"), key=lambda p: p.as_posix()) if target.is_dir() else [target]
+        package_files.extend(f for f in found if f not in package_files)
 
     base_dir = app_conf_path.parent.resolve()
     matcher = build_gitignore_matcher([str(p) for p in patterns])
@@ -108,7 +129,8 @@ def resolve_merge_files(config: DictConfig, app_conf_path: Path) -> list[Path]:
         ):
             result.add(explicit_path)
 
-    return sorted(result, key=lambda path: path.as_posix())
+    project_files = sorted(result.difference(package_files), key=lambda path: path.as_posix())
+    return package_files + project_files
 
 
 def apply_profile_block(

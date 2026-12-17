@@ -281,6 +281,24 @@ def test_explicit_external_merge_paths_keep_provenance_and_profile_precedence(tm
     assert (tmp_path / "local.yaml").resolve() in config.provenance["agents"]
 
 
+def test_package_merge_entries_load_before_project_files(tmp_path, monkeypatch) -> None:
+    """``package:`` :merge: entries load library YAML first so project files override them."""
+    pkg_dir = tmp_path / "site" / "fake_cfg_pkg"
+    (pkg_dir / "defaults").mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text("")
+    (pkg_dir / "defaults" / "base.yaml").write_text("catalog:\n  kept: from-package\n  overridden: from-package\n")
+    monkeypatch.syspath_prepend(str(tmp_path / "site"))
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "project.yaml").write_text("catalog:\n  overridden: from-project\n")
+    app_conf = config_dir / "app_conf.yaml"
+    app_conf.write_text('profile: local\n:merge:\n  - "**/*.yaml"\n  - package:fake_cfg_pkg/defaults\n')
+
+    config = OmegaConfig.create(app_conf)
+
+    assert (config.get("catalog.kept"), config.get("catalog.overridden")) == ("from-package", "from-project")
+
+
 # ---------------------------------------------------------------------------
 # DSN / interpolation
 # ---------------------------------------------------------------------------

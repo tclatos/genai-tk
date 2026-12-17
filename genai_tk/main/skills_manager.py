@@ -5,12 +5,18 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import tempfile
+from fnmatch import fnmatch
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from loguru import logger
 
-from genai_tk.main.models_skills import SkillInfo, SkillManifest
+from pydantic import BaseModel
+
+from genai_tk.main.models_skills import GitSkillSource, PackageSkillSource, SkillInfo, SkillManifest
+from genai_tk.utils.hashing import buffer_digest
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -246,12 +252,9 @@ def load_manifest(project_dir: Path) -> SkillManifest:
         return SkillManifest()
     try:
         raw = yaml.safe_load(manifest_path.read_text(encoding="utf-8")) or {}
-        skills_raw = raw.get("skills", [])
-        skills = []
-        for item in skills_raw:
-            if isinstance(item, dict):
-                skills.append(SkillInfo(**item))
-        return SkillManifest(skills=skills)
+        raw["skills"] = [item for item in raw.get("skills") or [] if isinstance(item, dict)]
+        raw["sources"] = raw.get("sources") or []
+        return SkillManifest.model_validate(raw)
     except Exception as exc:
         logger.warning("Could not parse {}: {}", manifest_path, exc)
         return SkillManifest()
@@ -259,13 +262,12 @@ def load_manifest(project_dir: Path) -> SkillManifest:
 
 def save_manifest(project_dir: Path, manifest: SkillManifest) -> None:
     manifest_path = project_dir / MANIFEST_FILENAME
-    data = {
-        "skills": [{k: v for k, v in s.model_dump().items() if v not in (None, "", [], {})} for s in manifest.skills]
-    }
-    # Convert Path objects to strings for YAML
-    for entry in data["skills"]:
-        if "path" in entry:
-            entry["path"] = str(entry["path"])
+    data: dict[str, list[dict[str, object]]] = {}
+    if manifest.sources:
+        data["sources"] = [src.model_dump(mode="json", exclude_defaults=True) for src in manifest.sources]
+    data["skills"] = [
+        {k: v for k, v in s.model_dump(mode="json").items() if v not in (None, "", [], {})} for s in manifest.skills
+    ]
     manifest_path.write_text(yaml.dump(data, default_flow_style=False, sort_keys=False), encoding="utf-8")
 
 
@@ -522,3 +524,184 @@ def list_bundled_skills() -> list[SkillInfo]:
                 found = discover_skills([sub], source="bundled")
                 skills.extend(found)
     return skills
+
+
+# ---------------------------------------------------------------------------
+# Sync (declarative ``sources:`` in skills.yaml)
+# ---------------------------------------------------------------------------
+
+SyncStatus = Literal["installed", "updated", "unchanged", "modified"]
+
+
+class SkillSyncResult(BaseModel):
+    """Outcome of syncing one skill directory from a declared source."""
+
+    name: str
+    path: Path
+    origin: str
+    status: SyncStatus
+
+
+def skill_dir_digest(skill_dir: Path) -> str:
+    """Return a content digest of every file in a skill directory (order-independent of mtime)."""
+    parts: list[bytes] = []
+    for file in sorted(p for p in skill_dir.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        parts.append(file.relative_to(skill_dir).as_posix().encode())
+        parts.append(buffer_digest(file.read_bytes()).encode())
+    return buffer_digest(b"\0".join(parts))
+
+
+def _locked_entry(manifest: SkillManifest, rel_path: Path) -> SkillInfo | None:
+    return next((s for s in manifest.skills if Path(s.path) == rel_path), None)
+
+
+def _sync_one(
+    upstream: Path,
+    rel_dest: Path,
+    project_dir: Path,
+    manifest: SkillManifest,
+    *,
+    origin: str,
+    category: str,
+    source: Literal["bundled", "git"],
+    git_ref: str,
+    force: bool,
+    check: bool,
+) -> SkillSyncResult:
+    dest = project_dir / rel_dest
+    upstream_hash = skill_dir_digest(upstream)
+    locked = _locked_entry(manifest, rel_dest)
+
+    if not dest.exists():
+        status: SyncStatus = "installed"
+    else:
+        local_hash = skill_dir_digest(dest)
+        if local_hash == upstream_hash:
+            status = "unchanged"
+        elif force or (locked is not None and locked.content_hash == local_hash):
+            status = "updated"
+        else:
+            status = "modified"
+
+    if not check and status in ("installed", "updated"):
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(upstream, dest, ignore=shutil.ignore_patterns("__pycache__"))
+
+    fm = parse_frontmatter(upstream / "SKILL.md")
+    if not check and status != "modified":
+        if locked is not None:
+            manifest.skills.remove(locked)
+        manifest.skills.append(
+            SkillInfo(
+                name=fm.get("name", upstream.name),
+                description=fm.get("description", ""),
+                path=rel_dest,
+                source=source,
+                category=category,  # ty: ignore[invalid-argument-type]
+                version=str(fm.get("version", "")),
+                repo=origin,
+                git_ref=git_ref,
+                content_hash=upstream_hash,
+            )
+        )
+    return SkillSyncResult(name=upstream.name, path=rel_dest, origin=origin, status=status)
+
+
+def _package_skill_dirs(source: PackageSkillSource) -> list[tuple[str, Path]]:
+    from importlib.resources import files as pkg_files
+
+    try:
+        root = Path(str(pkg_files(source.package) / "skills"))
+    except ModuleNotFoundError:
+        logger.warning("Skill source package '{}' is not installed — skipped.", source.package)
+        return []
+    found: list[tuple[str, Path]] = []
+    for tier in source.tiers:
+        tier_dir = root / tier
+        if not tier_dir.is_dir():
+            continue
+        for skill_dir in sorted(tier_dir.iterdir()):
+            if not (skill_dir / "SKILL.md").is_file():
+                continue
+            if source.include and not any(fnmatch(skill_dir.name, pat) for pat in source.include):
+                continue
+            if any(fnmatch(skill_dir.name, pat) for pat in source.exclude):
+                continue
+            found.append((tier, skill_dir))
+    return found
+
+
+def sync_skills(project_dir: Path, *, force: bool = False, check: bool = False) -> list[SkillSyncResult]:
+    """Install or refresh project skills from the ``sources:`` declared in skills.yaml.
+
+    Package sources copy ``<package>/skills/<tier>/<name>`` to ``skills/<tier>/<name>``; git
+    sources copy one skill to ``skills/community/<name>``. A local copy edited since the last
+    sync is reported as ``modified`` and left untouched unless ``force`` is set. When several
+    package sources provide the same ``skills/<tier>/<name>``, the source listed last wins.
+
+    Args:
+        project_dir: Project root containing skills.yaml.
+        force: Overwrite locally modified skills.
+        check: Report what would change without writing anything.
+
+    Returns:
+        One result per skill provided by the declared sources.
+
+    Example:
+        ```python
+        results = sync_skills(Path.cwd(), check=True)
+        stale = [r for r in results if r.status != "unchanged"]
+        ```
+    """
+    manifest = load_manifest(project_dir)
+    results: list[SkillSyncResult] = []
+
+    # When several packages ship a skill at the same path, the source listed last wins.
+    package_plan: dict[Path, tuple[Path, str, str]] = {}
+    for source in manifest.sources:
+        if isinstance(source, PackageSkillSource):
+            for tier, skill_dir in _package_skill_dirs(source):
+                rel_dest = Path("skills") / tier / skill_dir.name
+                if rel_dest in package_plan:
+                    logger.debug("Skill {} from {} overrides {}", rel_dest, source.package, package_plan[rel_dest][1])
+                    del package_plan[rel_dest]
+                package_plan[rel_dest] = (skill_dir, f"package:{source.package}", tier)
+    for rel_dest, (skill_dir, origin, tier) in package_plan.items():
+        results.append(
+            _sync_one(
+                skill_dir,
+                rel_dest,
+                project_dir,
+                manifest,
+                origin=origin,
+                category=tier,
+                source="bundled",
+                git_ref="",
+                force=force,
+                check=check,
+            )
+        )
+
+    for source in manifest.sources:
+        if isinstance(source, GitSkillSource):
+            with tempfile.TemporaryDirectory() as tmp:
+                fetched = install_from_git(source.git, Path(tmp), ref=source.ref, subpath=source.path)
+                results.append(
+                    _sync_one(
+                        Path(fetched.path),
+                        Path("skills") / "community" / Path(fetched.path).name,
+                        project_dir,
+                        manifest,
+                        origin=source.git,
+                        category="custom",
+                        source="git",
+                        git_ref=fetched.git_ref,
+                        force=force,
+                        check=check,
+                    )
+                )
+    if not check:
+        save_manifest(project_dir, manifest)
+    return results

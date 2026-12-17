@@ -10,7 +10,7 @@ genai-tk integrates it as an **in-process embedded client** via the `deerflow-ha
 
 ```bash
 # Install deerflow-harness into your project
-cli init --with-deer-flow
+uv sync --extra deerflow
 # or:
 uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@main#subdirectory=backend/packages/harness"
 
@@ -43,15 +43,20 @@ uv run cli agents run research -m gpt_41mini@openai --chat
 
 ## Installation
 
-### With `cli init` (recommended)
+### With the Copier template (recommended)
 
 ```bash
-uv run cli init --with-deer-flow
+# New project with the deerflow extra (ai-tk-graph-copier template)
+uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app -d 'extras=[streamlit, deerflow]'
 
-# This installs deerflow-harness via uv
+# Existing generated project: add the extra
+genai-new update -d 'extras=[streamlit, deerflow]'
+
 # Then you can run:
 uv run cli agents list
 ```
+
+See [scaffolding.md](scaffolding.md). In other projects use `uv sync --extra deerflow`.
 
 ### Manual
 
@@ -119,7 +124,7 @@ cli agents list
 | `--verbose` | `-v` | false | Enable DEBUG logging |
 
 > DeerFlow native-web-UI config generation (`--generate-config`) is no longer a
-> CLI flag. DeerFlow setup is covered by `uv sync --extra deerflow` (or `cli init --extra deerflow`).
+> CLI flag. DeerFlow setup is covered by `uv sync --extra deerflow` (or the `extras=[..., deerflow]` answer of the [Copier template](scaffolding.md)).
 
 ### Chat commands (in REPL)
 

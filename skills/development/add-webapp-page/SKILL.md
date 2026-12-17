@@ -8,7 +8,7 @@ description: Step-by-step procedure to create a new Streamlit page in a genai-tk
 Follow these steps to add a new Streamlit page to a genai-tk project.
 
 ## Prerequisites
-- The project was initialized with `cli init` (has `config/webapp.yaml`)
+- The project generated from the ai-tk-graph-copier template with the `streamlit` extra (has `config/webapp.yaml`)
 - The project has a `<package>/ui/streamlit/pages/` directory
 
 ## Step 1: Create the Streamlit Page

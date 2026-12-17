@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from textwrap import dedent
 from typing import TYPE_CHECKING
@@ -256,113 +257,6 @@ class TestDiscoverAllSkillsBundled:
 
 
 # ---------------------------------------------------------------------------
-# init command — deer-flow flag
-# ---------------------------------------------------------------------------
-
-
-class TestInitCommandDeerFlow:
-    def test_with_deer_flow_flag_calls_install(self, tmp_path: Path, monkeypatch):
-        """--extra deerflow triggers _install_extra('deerflow')."""
-        from genai_tk.main import commands_init
-
-        calls = []
-        monkeypatch.setattr(commands_init, "_install_extra", lambda extra: calls.append(extra) or True)
-        monkeypatch.setattr(commands_init, "_copy_default_config", lambda dest, force: True)
-        monkeypatch.setattr(commands_init, "_patch_webapp_yaml", lambda dest, name: None)
-        monkeypatch.setattr(commands_init, "_scaffold_project", lambda *a, **kw: None)
-        monkeypatch.setattr(commands_init, "_print_next_steps", lambda *a, **kw: None)
-        monkeypatch.chdir(tmp_path)
-
-        commands_init._install_extra("deerflow")
-        assert "deerflow" in calls
-
-    def test_install_extra_deerflow_uses_uv_sync(self, monkeypatch):
-        """_install_extra('deerflow') runs 'uv sync --extra deerflow'."""
-        import subprocess
-
-        from genai_tk.main import commands_init
-
-        captured = {}
-
-        def fake_run(cmd, **kwargs):
-            captured["cmd"] = cmd
-
-            class FakeResult:
-                returncode = 0
-
-            return FakeResult()
-
-        monkeypatch.setattr(subprocess, "run", fake_run)
-        commands_init._install_extra("deerflow")
-
-        assert captured["cmd"] == ["uv", "sync", "--extra", "deerflow"]
-
-    def test_no_deer_flow_path_env_var_needed(self, monkeypatch):
-        """After refactor, DEER_FLOW_PATH is not referenced in install logic."""
-        monkeypatch.delenv("DEER_FLOW_PATH", raising=False)
-        import inspect
-
-        from genai_tk.main import commands_init
-
-        src = inspect.getsource(commands_init._install_extra)
-        assert "DEER_FLOW_PATH" not in src
-
-
-# ---------------------------------------------------------------------------
-# Scaffolder — cursor/windsurf files removed
-# ---------------------------------------------------------------------------
-
-
-class TestScaffolderNoIdeFiles:
-    @pytest.fixture(autouse=True)
-    def mock_subprocess_run(self, monkeypatch):
-        """Prevent uv sync from creating real virtualenvs in tmp_path during unit tests."""
-        import subprocess
-
-        monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(a, 0, stdout="", stderr=""))
-
-    def test_no_cursor_file_generated(self, tmp_path: Path):
-        from genai_tk.main.scaffolder import ProjectScaffolder
-
-        # Create minimal config
-        config = tmp_path / "config"
-        config.mkdir()
-        (config / "app_conf.yaml").write_text("cli:\n  commands:\n    - genai_tk.main.cli.register_commands\n")
-        (config / "webapp.yaml").write_text("ui:\n  app_name: Test\n")
-
-        scaffolder = ProjectScaffolder(tmp_path, "Test Project")
-        scaffolder.scaffold()
-
-        assert not (tmp_path / ".cursor").exists()
-
-    def test_no_windsurfrules_generated(self, tmp_path: Path):
-        from genai_tk.main.scaffolder import ProjectScaffolder
-
-        config = tmp_path / "config"
-        config.mkdir()
-        (config / "app_conf.yaml").write_text("cli:\n  commands:\n    - genai_tk.main.cli.register_commands\n")
-        (config / "webapp.yaml").write_text("ui:\n  app_name: Test\n")
-
-        scaffolder = ProjectScaffolder(tmp_path, "Test Project")
-        scaffolder.scaffold()
-
-        assert not (tmp_path / ".windsurfrules").exists()
-
-    def test_copilot_instructions_still_generated(self, tmp_path: Path):
-        from genai_tk.main.scaffolder import ProjectScaffolder
-
-        config = tmp_path / "config"
-        config.mkdir()
-        (config / "app_conf.yaml").write_text("cli:\n  commands:\n    - genai_tk.main.cli.register_commands\n")
-        (config / "webapp.yaml").write_text("ui:\n  app_name: Test\n")
-
-        scaffolder = ProjectScaffolder(tmp_path, "Test Project")
-        scaffolder.scaffold()
-
-        assert (tmp_path / ".github" / "copilot-instructions.md").exists()
-
-
-# ---------------------------------------------------------------------------
 # DeerFlow CLI — importability check replaces DEER_FLOW_PATH
 # ---------------------------------------------------------------------------
 
@@ -472,41 +366,11 @@ class TestSkillsCommandsCliRunner:
 
 
 # ---------------------------------------------------------------------------
-# init command — sandbox flag
+# aio-sandbox extra
 # ---------------------------------------------------------------------------
 
 
-class TestSandboxInit:
-    def test_install_extra_aio_sandbox_uses_uv_sync(self, monkeypatch):
-        """_install_extra('aio-sandbox') runs 'uv sync --extra aio-sandbox'."""
-        import subprocess
-
-        from genai_tk.main import commands_init
-
-        captured = {}
-
-        def fake_run(cmd, **kwargs):
-            captured["cmd"] = cmd
-
-            class FakeResult:
-                returncode = 0
-
-            return FakeResult()
-
-        monkeypatch.setattr(subprocess, "run", fake_run)
-        commands_init._install_extra("aio-sandbox")
-
-        assert captured["cmd"] == ["uv", "sync", "--extra", "aio-sandbox"]
-
-    def test_with_extra_flag_calls_install(self, monkeypatch):
-        """--extra aio-sandbox triggers _install_extra."""
-        from genai_tk.main import commands_init
-
-        calls = []
-        monkeypatch.setattr(commands_init, "_install_extra", lambda extra: calls.append(extra) or True)
-        commands_init._install_extra("aio-sandbox")
-        assert "aio-sandbox" in calls
-
+class TestSandboxExtra:
     def test_aio_sandbox_not_in_core_deps(self):
         """agent-sandbox / opensandbox must NOT appear in [project.dependencies], but deepagents MUST."""
         import tomllib
@@ -606,3 +470,89 @@ class TestFindShadowedLocalSkills:
         monkeypatch.setattr(skills_manager, "bundled_skill_roots", lambda: {"genai_graph": upstream_root})
 
         assert skills_manager.find_shadowed_local_skills(tmp_path / "proj") == []
+
+
+# ---------------------------------------------------------------------------
+# cli skills sync — declarative sources in skills.yaml
+# ---------------------------------------------------------------------------
+
+
+class TestSkillsSync:
+    @pytest.fixture
+    def project(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+        pkg = tmp_path / "site" / "fake_skill_pkg"
+        (pkg / "skills" / "runtime").mkdir(parents=True)
+        (pkg / "__init__.py").write_text("")
+        _write_skill(pkg / "skills" / "runtime", "alpha")
+        _write_skill(pkg / "skills" / "runtime", "beta")
+        monkeypatch.syspath_prepend(str(tmp_path / "site"))
+        monkeypatch.delitem(sys.modules, "fake_skill_pkg", raising=False)
+        project = tmp_path / "proj"
+        project.mkdir()
+        (project / "skills.yaml").write_text(
+            "sources:\n  - package: fake_skill_pkg\n    tiers: [runtime]\n    exclude: [beta]\n"
+        )
+        return project
+
+    @staticmethod
+    def _upstream(project: Path) -> Path:
+        return project.parent / "site" / "fake_skill_pkg" / "skills" / "runtime" / "alpha" / "SKILL.md"
+
+    def test_installs_package_skills_and_locks_them(self, project: Path) -> None:
+        from genai_tk.main.skills_manager import load_manifest, sync_skills
+
+        results = sync_skills(project)
+
+        assert [(r.name, r.status) for r in results] == [("alpha", "installed")]
+        assert (project / "skills" / "runtime" / "alpha" / "SKILL.md").exists()
+        lock = load_manifest(project).skills[0]
+        assert (lock.path, lock.repo, bool(lock.content_hash)) == (
+            Path("skills/runtime/alpha"),
+            "package:fake_skill_pkg",
+            True,
+        )
+
+    def test_untouched_copy_follows_upstream(self, project: Path) -> None:
+        from genai_tk.main.skills_manager import sync_skills
+
+        sync_skills(project)
+        self._upstream(project).write_text(self._upstream(project).read_text() + "\nNew upstream line.\n")
+
+        assert [r.status for r in sync_skills(project)] == ["updated"]
+        assert "New upstream line." in (project / "skills/runtime/alpha/SKILL.md").read_text()
+
+    @pytest.mark.parametrize(("force", "expected"), [(False, "modified"), (True, "updated")])
+    def test_local_edits_are_kept_unless_forced(self, project: Path, force: bool, expected: str) -> None:
+        from genai_tk.main.skills_manager import sync_skills
+
+        sync_skills(project)
+        (project / "skills/runtime/alpha/SKILL.md").write_text("---\nname: alpha\n---\n\n# Local edit\n")
+        self._upstream(project).write_text(self._upstream(project).read_text() + "\nUpstream change.\n")
+
+        assert [r.status for r in sync_skills(project, force=force)] == [expected]
+        assert ("Local edit" in (project / "skills/runtime/alpha/SKILL.md").read_text()) is not force
+
+    def test_check_mode_writes_nothing(self, project: Path) -> None:
+        from genai_tk.main.skills_manager import sync_skills
+
+        assert [r.status for r in sync_skills(project, check=True)] == ["installed"]
+        assert not (project / "skills").exists()
+
+    def test_later_source_wins_on_path_collision(self, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        from genai_tk.main.skills_manager import sync_skills
+
+        other = project.parent / "site" / "fake_skill_pkg2"
+        (other / "skills" / "runtime").mkdir(parents=True)
+        (other / "__init__.py").write_text("")
+        _write_skill(other / "skills" / "runtime", "alpha")
+        (other / "skills/runtime/alpha/SKILL.md").write_text("---\nname: alpha\n---\n\n# Override\n")
+        monkeypatch.delitem(sys.modules, "fake_skill_pkg2", raising=False)
+        (project / "skills.yaml").write_text(
+            "sources:\n  - package: fake_skill_pkg\n    tiers: [runtime]\n    include: [alpha]\n"
+            "  - package: fake_skill_pkg2\n    tiers: [runtime]\n"
+        )
+
+        sync_skills(project)
+
+        assert [(r.origin, r.status) for r in sync_skills(project)] == [("package:fake_skill_pkg2", "unchanged")]
+        assert "Override" in (project / "skills/runtime/alpha/SKILL.md").read_text()

@@ -89,7 +89,7 @@ flowchart TD
 | [trajectory.md](trajectory.md) | **Agent Trajectories** | NeMo Relay trajectory recording, replay, and post-run analysis |
 | [webapp.md](webapp.md) | **Streamlit Web Application** | Multi-page webapp, agent playground, workflow runner, navigation |
 | [docker.md](docker.md) | **Docker Deployment** | Multi-stage Dockerfile, just recipes, volume mounts |
-| [scaffolding.md](scaffolding.md) | **Scaffolding (`cli init`)** | Bootstrapping new AI apps, configuration presets, Copilot integration |
+| [scaffolding.md](scaffolding.md) | **Scaffolding (Copier template)** | Creating and updating projects with ai-tk-graph-copier, presets, skills manifest, Copilot integration |
 | [TESTING_GUIDE.md](TESTING_GUIDE.md) | **Testing Guide** | Pytest conventions, fake providers (`parrot_local@fake`), async test patterns |
 
 ---

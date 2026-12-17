@@ -135,7 +135,8 @@ agents:
 
 To share publicly via skills.sh:
 1. Push to a GitHub repo as `<repo>/<skill-name>/SKILL.md`
-2. Others install with: `cli skills add --skillssh your-org/your-repo`
+2. Others install with: `cli skills add --skillssh your-org/your-repo`, or declare it in their
+   project `skills.yaml` (`sources: - git: <repo-url>` with `path:` / `ref:`) and run `cli skills sync`
 3. Optionally register at https://www.skills.sh
 
 ## Code Map

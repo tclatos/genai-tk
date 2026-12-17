@@ -8,6 +8,7 @@ Usage:
     cli skills add deep-research                      # install bundled skill
     cli skills add --git https://github.com/... --path retrieval
     cli skills add --skillssh langchain-ai/langchain-skills
+    cli skills sync                                   # install/refresh from skills.yaml sources
     cli skills create my-domain                       # scaffold a new skill
     cli skills validate --all                         # lint all skills
     cli skills info deep-research                     # show skill metadata
@@ -195,6 +196,57 @@ class SkillsCommands(CliTopCommand):
                 "  [dim]cli skills add --skillssh langchain-ai/langchain-skills[/dim]"
             )
             raise typer.Exit(1)
+
+        @cli_app.command("sync")
+        def sync_skills_cmd(
+            check: Annotated[
+                bool, typer.Option("--check", help="Report drift without writing; exit 1 when out of sync.")
+            ] = False,
+            force: Annotated[bool, typer.Option("--force", "-f", help="Overwrite locally modified skills.")] = False,
+        ) -> None:
+            """Install or refresh skills from the `sources:` declared in skills.yaml.
+
+            \\b
+            Example skills.yaml:
+                sources:
+                  - package: genai_tk            # copies genai_tk/skills/<tier>/* → skills/<tier>/*
+                    tiers: [runtime, development, governance]
+                    exclude: ["kg-*"]
+                  - package: genai_graph
+                  - git: https://github.com/posit-dev/skills
+                    path: quarto
+
+            \\b
+            Examples:
+                cli skills sync            # install new + update untouched skills
+                cli skills sync --check    # CI drift check
+                cli skills sync --force    # also overwrite local edits
+            """
+            from genai_tk.main.skills_manager import load_manifest, sync_skills
+
+            project_dir = _project_dir()
+            if not load_manifest(project_dir).sources:
+                console.print("[yellow]No `sources:` declared in skills.yaml — nothing to sync.[/yellow]")
+                return
+
+            results = sync_skills(project_dir, force=force, check=check)
+            styles = {"installed": "green", "updated": "cyan", "unchanged": "dim", "modified": "yellow"}
+            table = Table(title="cli skills sync" + (" --check" if check else ""), border_style="dim")
+            table.add_column("Skill", style="bold")
+            table.add_column("Path", style="dim")
+            table.add_column("Origin", style="dim")
+            table.add_column("Status")
+            for r in results:
+                if r.status != "unchanged" or check:
+                    table.add_row(r.name, str(r.path), r.origin, f"[{styles[r.status]}]{r.status}[/]")
+            counts = {s: sum(1 for r in results if r.status == s) for s in styles}
+            if any(counts[s] for s in ("installed", "updated", "modified")):
+                console.print(table)
+            console.print(", ".join(f"{n} {s}" for s, n in counts.items() if n) or "no skills found in sources")
+            if counts["modified"]:
+                console.print("[yellow]Locally modified skills were kept — use --force to overwrite them.[/yellow]")
+            if check and any(counts[s] for s in ("installed", "updated", "modified")):
+                raise typer.Exit(1)
 
         @cli_app.command("create")
         def create_skill(

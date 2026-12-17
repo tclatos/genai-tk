@@ -1,6 +1,7 @@
 # OpenShell Runtime Integration for genai-tk
 
-> **Work in progress.** OpenShell is not yet a generated `cli init` feature and
+> **Work in progress.** OpenShell is not yet a feature of the
+> [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) project template and
 > there is no stable genai-tk OpenShell SDK wrapper. This document describes the
 > current intended design, the available whole-worker integration, known
 > limitations, and the work required to make deployment repeatable for every
@@ -301,7 +302,7 @@ classified and retained as sensitive application data.
 
 ## 3. Current limitations
 
-### 3.1 Not implemented in `cli init`
+### 3.1 Not implemented in the project template
 
 A scaffolded project does not currently receive:
 
@@ -390,8 +391,8 @@ endpoints, and paths with the values for the generated project.
 ### Step 1: Scaffold and identify the worker
 
 ```bash
-uv run cli init --name "My Agent"
-uv sync
+uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-agent --preset agent
+cd my-agent && uv sync
 ```
 
 Select or define:
@@ -616,7 +617,7 @@ was WSL 2, which the evaluated OpenShell release classifies as experimental.
 The next genai-tk work should remove the manual gaps rather than add an
 agent-specific OpenShell adapter:
 
-1. Add `deploy/openshell/` to scaffold output behind an optional `init` flag.
+1. Add `deploy/openshell/` to the Copier template output behind an optional question.
 2. Generate a worker-only dependency extra from the selected agent profile.
 3. Add Pydantic v2 configuration models for gateway, image, template,
    providers, labels, retention, and timeouts.

@@ -1,5 +1,5 @@
 # Web application configuration
-# Copied to ./config/ by `cli init` — customise here for your project.
+# Projects generated from the ai-tk-graph-copier template get their own config/webapp.yaml — customise it there.
 
 ui:
   # Browser tab title and sidebar header.  Defaults to the project directory name.
