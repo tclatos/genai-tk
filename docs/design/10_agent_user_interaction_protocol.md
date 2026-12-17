@@ -173,18 +173,20 @@ clarification event and thread detail include its `interrupt_id`. While it is pe
 turns return 409. `POST /api/v1/auip/threads/{id}/resume` with
 `{"interrupt_id": "...", "response": "..."}` resumes the actual checkpointed graph and returns
 the updated thread detail after the run completes. The client restores the question after reopening
-the thread and offers a response form. Repeated questions can be resumed in turn; stale IDs return
-409. This is not a streaming resume endpoint. Multiple simultaneous interrupts, approval/action
-payloads, and DeerFlow clarification resumption remain unsupported. The process-local session
-and pending question are lost on restart, even with a durable graph checkpointer.
+the thread and offers a response form. DeerFlow clarification ends its turn rather than raising a
+LangGraph interrupt: the same endpoint validates a gateway-generated ID and continues with the
+reply as the next message. Its formatted question is displayed as text, not a structured form.
+Repeated questions can be answered in turn; stale IDs return 409. This is not a streaming resume
+endpoint. Multiple simultaneous interrupts and approval/action payloads remain unsupported.
+The process-local session and pending question are lost on restart, even with a durable graph
+checkpointer.
 
 The AG-UI stream emits a `todos` custom event after a successful `write_todos` call and
 `subagent` running/finished events for `task` or `batch_task` tool calls. The client displays
 these as a plan and delegated tasks; “finished” does not imply success. These views are
 transient and are not restored from thread history. Todo support requires the selected profile
-to enable a compatible planning tool. Delegation has been tested with a DeepAgent; DeerFlow
-subagent lifecycle reporting remains unverified. These custom events are not emitted by the
-canonical AUIP stream.
+to enable a compatible planning tool. Delegation has been tested offline with DeepAgent and
+DeerFlow using fake models. These custom events are not emitted by the canonical AUIP stream.
 
 ---
 

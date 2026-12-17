@@ -132,14 +132,16 @@ For one LangChain string or `{"question": "..."}` interrupt, the clarification e
 detail contain an `interrupt_id`. Normal turns and file operations are rejected while it is pending.
 Use `POST /api/v1/auip/threads/{id}/resume` with `{"interrupt_id": "...", "response": "..."}`;
 the response is the updated thread detail when the resumed run finishes, not a stream. The client
-can restore and answer pending questions. Multiple simultaneous interrupts, action/approval
-payloads, and DeerFlow resume are unsupported. Pending session state is lost on restart.
+can restore and answer pending questions. DeerFlow ends its clarification turn rather than
+interrupting: the gateway generates an ID and continues with the answer as a new message.
+The formatted question is shown as text, not as a structured form. Multiple simultaneous
+interrupts and action/approval payloads are unsupported. Pending session state is lost on restart.
 
 The AG-UI bridge publishes `todos` custom events only after successful `write_todos` results,
 and `subagent` running/finished events around `task` or `batch_task` calls. The client displays
 them without claiming success and does not restore them from history. A profile must enable
-the relevant tools; DeerFlow subagent reporting is not yet verified. These events are not
-provided by the canonical AUIP stream.
+the relevant tools; DeepAgent and DeerFlow delegation were tested with offline fake models.
+These events are not provided by the canonical AUIP stream.
 
 ### 3. Dedicated React Web Client (`auip-client`)
 

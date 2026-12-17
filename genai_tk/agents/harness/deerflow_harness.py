@@ -184,6 +184,19 @@ class DeerFlowHarness(BaseHarness):
 
         await flush_nemo_relay_async()
 
+    async def aresume(
+        self,
+        interrupt_id: str,
+        response: str,
+        *,
+        thread_id: str,
+    ) -> AsyncIterator[StreamEvent]:
+        """Continue a completed DeerFlow clarification turn with the user's reply."""
+        if not interrupt_id:
+            raise ValueError("A clarification identifier is required")
+        async for event in self.astream(response, thread_id=thread_id):
+            yield event
+
     async def list_models(self) -> list[HarnessModel]:
         client = await self._ensure_client()
         return [HarnessModel(name=m.get("name", ""), provider=m.get("provider", "")) for m in client.list_models()]

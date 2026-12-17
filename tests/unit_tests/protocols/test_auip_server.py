@@ -178,12 +178,12 @@ async def test_history_capability_is_conservative(monkeypatch) -> None:
         assert {p["key"]: p["capabilities"]["clarification"] for p in profiles} == {
             "react": True,
             "deep": True,
-            "deer": False,
+            "deer": True,
         }
         assert {p["key"]: p["capabilities"]["subagents"] for p in profiles} == {
             "react": False,
             "deep": True,
-            "deer": False,
+            "deer": True,
         }
 
 

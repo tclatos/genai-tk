@@ -325,7 +325,9 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
                     elif isinstance(event, ErrorEvent):
                         failed = True
                     elif isinstance(event, ClarificationEvent):
-                        if event.interrupt_id and session.harness.name == "langchain" and pending is None:
+                        if event.interrupt_id is None and session.harness.name == "deerflow":
+                            event = event.model_copy(update={"interrupt_id": f"deerflow_{uuid.uuid4().hex}"})
+                        if event.interrupt_id and session.harness.name in {"langchain", "deerflow"} and pending is None:
                             pending = PendingClarification(interrupt_id=event.interrupt_id, question=event.question)
                         else:
                             failed = True
@@ -545,7 +547,10 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
                         uploads=files_supported,
                         artifacts=files_supported,
                         todos=p.harness in {"langchain", "deerflow"},
-                        subagents=p.harness == "langchain" and p.kind == "DeepAgent",
+                        subagents=(
+                            (p.harness == "langchain" and p.kind == "DeepAgent")
+                            or (p.harness == "deerflow" and p.kind == "DeerFlow")
+                        ),
                         thread_history=(
                             active_settings.thread_history_enabled
                             and (
@@ -556,8 +561,10 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
                         ),
                         clarification=(
                             active_settings.thread_history_enabled
-                            and p.harness == "langchain"
-                            and p.kind in {"React", "DeepAgent"}
+                            and (
+                                (p.harness == "langchain" and p.kind in {"React", "DeepAgent"})
+                                or (p.harness == "deerflow" and p.kind == "DeerFlow")
+                            )
                             and p.key.lower() != "docgraph"
                         ),
                     ),
