@@ -1,10 +1,8 @@
 """Unit tests for DeerFlow config bridge skills-directory handling.
 
-A missing skills directory is a benign, optional condition — DeerFlow degrades
-gracefully with no skills. These tests pin the contract that such a missing
-directory is logged at DEBUG (not WARNING) yet still recorded in the structured
-``ConfigSetupWarnings.missing_skill_directories`` so callers can surface it as a
-soft hint if desired.
+A missing skills directory is optional — DeerFlow degrades gracefully with no
+skills. The discovery and direct-write helpers log at DEBUG and record structured
+warnings; setup's staging fallback emits a warning when a configured root is absent.
 """
 
 from __future__ import annotations
@@ -60,7 +58,7 @@ def test_load_skills_missing_directory_logs_debug_not_warning(tmp_path: Path) ->
 
 
 def test_write_config_missing_skills_directory_logs_debug_not_warning(tmp_path: Path) -> None:
-    """write_deer_flow_config DEBUG-logs a missing skills dir and records it structurally."""
+    """write_deer_flow_config DEBUG-logs a missing skills dir and records it."""
     from genai_tk.agents.deer_flow.config_bridge import ConfigSetupWarnings, write_deer_flow_config
 
     warnings = ConfigSetupWarnings()
@@ -80,7 +78,6 @@ def test_write_config_missing_skills_directory_logs_debug_not_warning(tmp_path: 
 
     # Structured warning preserved (info not lost for callers that surface it).
     assert any("Skills directory not found" in m for m in warnings.missing_skill_directories)
-    # No WARNING-level log emitted for the missing skills dir.
     assert not any("Skills directory not found" in m for m in _warning_messages(records))
 
 
@@ -134,3 +131,28 @@ def test_setup_stages_non_category_sources_into_deerflow_layout(tmp_path: Path) 
     assert (mounted_root / "custom" / "my-skill" / "SKILL.md").is_file()
     assert (mounted_root / "custom" / "decision-navigation" / "SKILL.md").is_file()
     assert not (mounted_root / "public").exists()  # public category only when a source ships it
+
+
+def test_setup_ignores_missing_skill_directories_without_failing_staging(tmp_path: Path) -> None:
+    """Missing configured skill roots yield an empty mount and a warning."""
+    import yaml
+
+    from genai_tk.agents.deer_flow.config_bridge import setup_deer_flow_config
+
+    missing = tmp_path / "not-installed" / "skills"
+    records, sink_id = _capture_logs()
+    try:
+        config_path, _ext_path, warnings = setup_deer_flow_config(
+            skill_directories=[str(missing)],
+            config_dir=str(tmp_path),
+        )
+    finally:
+        logger.remove(sink_id)
+
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    staged_root = Path(config["skills"]["path"])
+
+    assert warnings.missing_skill_directories == [f"Skill directory does not exist: {missing}"]
+    assert any("Skill directory does not exist" in m for m in _warning_messages(records))
+    assert staged_root.is_dir()
+    assert config["skills"]["container_path"] == "/mnt/skills"

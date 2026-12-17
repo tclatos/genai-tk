@@ -131,15 +131,14 @@ aio-sandbox = [
 
 # DeerFlow agent harness
 deerflow = [
-    # Pinned to a tested commit (not `rev = "main"`) because genai-tk's harness layer
-    # reaches into private DeerFlowClient internals (`_agent`, `_checkpointer`) — see
-    # tests/unit_tests/agents/test_deerflow_contract.py. Bump deliberately and re-run
-    # that contract test before moving the pin.
+    # Pinned to the stable v2.2.0 release because genai-tk's harness layer depends
+    # on DeerFlowClient internals and embedded APIs; guard the seam with
+    # tests/unit_tests/agents/deer_flow/test_upstream_contract.py before each bump.
     # NOTE: expressed as a direct URL requirement (not [tool.uv.sources]) so it also
     # resolves when genai-tk itself is installed as a git dependency — uv rejects
     # URL *sources* declared by non-root packages, but direct requirements in
     # package metadata are honored in every resolution context.
-    "deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@795af20a6b79b22fd9e95f674554605c5bfb6cdc#subdirectory=backend/packages/harness",
+    "deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@58fc5bd5b8e6ea46538e9481ba06ca2a46e14e2a#subdirectory=backend/packages/harness",
 ]
 
 # NLP: spaCy + Presidio PII detection. The spaCy language model (e.g. en_core_web_md) is NOT pinned here

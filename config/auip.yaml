@@ -11,3 +11,19 @@ auip:
       - "*"
     title: "GenAI Toolkit AUIP Gateway"
     endpoint: "/agent"
+  # Profiles own their skills, tools, MCP servers and sandbox configuration.
+  # These mappings select existing profiles; metadata does not enable tools.
+  tasks:
+    deep_web_research:
+      name: Deep internet research
+      description: Research a topic and produce a cited report.
+      profiles:
+        langchain: research
+        deerflow: "Research Assistant"
+      mcp_servers: [tavily-mcp]
+    code_analysis:
+      name: Code analysis
+      description: Analyze code and explain findings.
+      profiles:
+        langchain: coding
+        deerflow: simple-deerflow

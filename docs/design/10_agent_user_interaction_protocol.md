@@ -116,11 +116,34 @@ AUIP enables a single agent backend to serve diverse client form factors:
 - **FastAPI Gateway**: Implemented in [genai_tk/protocols/auip/server.py](/home/tcl/prj/genai-tk/genai_tk/protocols/auip/server.py):
   - `POST /agent`: Standard AG-UI Server-Sent Events endpoint consumed out-of-the-box by `@assistant-ui/react-ag-ui` and `@ag-ui/client`.
   - `POST /api/v1/auip/stream`: Canonical AUIP SSE endpoint.
+  - `GET /tasks`: Configured task presets and their available harness-to-profile mappings.
   - `GET /profiles`: Enumerate discoverable agent profiles across LangChain and DeerFlow.
   - `GET /health`: Liveness probe.
 - **Dedicated Web Client**: [auip-client](/home/tcl/prj/auip-client), a modern React + Vite + TypeScript web interface built with `@assistant-ui/react` and `@assistant-ui/react-ag-ui`, featuring real-time token streaming, collapsible chain-of-thought blocks, tool call inspection badges, and a live agent profile selector.
 - **CLI Commands**: `cli auip serve --profile <profile> --port <port>` and `cli auip info` provided by [genai_tk/protocols/auip/cli_commands.py](/home/tcl/prj/genai-tk/genai_tk/protocols/auip/cli_commands.py).
 - Detailed implementation patterns and client code are documented in the skill `agent-user-interaction-protocol`.
+
+Tasks are configured under `auip.tasks` in [config/auip.yaml](../../config/auip.yaml), with a
+profile key for each supported harness. `/tasks` omits mappings to missing or mismatched
+profiles; the task metadata does not install or activate skills, MCP servers or sandboxes.
+Configure those on each selected profile. Discovery does not verify installed extras, API keys,
+external services or sandbox availability. `/profiles` capability flags report end-to-end gateway
+support. The gateway does not authenticate callers: bind it to a trusted local interface and do
+not expose it to untrusted networks.
+
+Optional `auip.server.thread_history_enabled: true` enables a shared in-process thread store for
+both streaming endpoints and `GET /api/v1/auip/threads` and `GET /api/v1/auip/threads/{id}`.
+The stream response exposes `X-AUIP-Thread-ID`; use the same ID and profile to resume. Overlapping
+runs and profile changes return 409. Completed text messages are retained; after an error or
+interruption the thread remains readable but is marked `resumable: false` and further runs return
+409. Disconnected runs continue until the harness finishes. History is experimental and currently
+advertised for LangChain React and DeepAgent profiles; DeerFlow remains unverified.
+
+The store has no authentication or ownership checks: every caller can read every thread. Enable it
+only on a trusted local server. It is process-local, not shared between workers, and is lost at
+restart even when a profile uses a durable checkpointer. It holds at most `max_threads` (default
+100), including failed threads; there is no eviction or deletion, and new threads return 503 when
+full. Uploads, file retrieval, and interactive clarification are not supported.
 
 ---
 

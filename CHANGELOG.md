@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ### Added
 
+- **AUIP task discovery**: configured tasks map a common activity to available LangChain and
+  DeerFlow profiles, so web clients can switch harnesses without embedding profile names.
+  Task metadata describes, but does not enable or validate, profile resources.
+- **Opt-in AUIP thread history**: local, process-lifetime conversation history and resume
+  for LangChain React and DeepAgent profiles. The unauthenticated store is intended only for
+  trusted local use; DeerFlow continuity and richer interaction features remain unverified.
 - **Copier-based project template replaces `cli init`**: new projects are created and kept up to date with the separate [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) template (`uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app`, or `copier copy --trust gh:tclatos/ai-tk-graph-copier my-app`). Unlike the old one-shot scaffolder, `copier update` 3-way-merges template improvements and changed answers (project type, genai-graph, extras, Docker, CI, IDE files) into existing projects. See [docs/scaffolding.md](docs/scaffolding.md). genai-tk gained the pieces generated projects rely on:
   - **`cli skills sync [--check] [--force]`**: installs skills declared in a project `skills.yaml` manifest (`package:` sources such as `genai_tk` / `genai_graph` with tier filters, or `git:` sources). Copies are content-hashed, so untouched skills are refreshed when the library changes while locally edited ones are kept; `--check` reports drift for CI. When two package sources ship the same skill, the later source wins.
   - **`package:` entries in `:merge:`**: `package:genai_tk/default_config/providers` loads YAML shipped inside an installed package before the project's own files, so projects no longer copy provider/model registries and follow the library version instead.
@@ -36,6 +42,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ### Changed
 
+- **DeerFlow 2.2**: pinned the optional embedded harness to the stable 2.2.0 release and
+  extended its upstream API contract tests. Missing configured skill directories now produce
+  a warning instead of preventing DeerFlow configuration.
 - **Package-backed agent skills**: the LangChain defaults and CodeAct example read toolkit runtime skills directly from the installed package. LangChain deep agents can combine package and project skill directories without keeping runtime copies; project skills retain precedence.
 - **Workflow documentation** now describes Python Prefect flows and typed configuration profiles rather than the removed YAML workflow engine.
 - **Colocated configuration, agent, and skill assets**: `:merge:` now accepts explicitly named YAML files outside `config/` while preserving normal profile overlays and provenance. The default unified agent loader consumes merged `agents:` / `agent_defaults:` sections, and CLI skill discovery/validation includes explicit `skills.directories` roots. `LinkMLProcessor(use_configured_llm_cache=True)` opts into the configured raw LLM response cache without changing global factory defaults; its separate parsed-object cache remains unchanged and is not safe for mutable inputs unless its key includes their content and execution context.

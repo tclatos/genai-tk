@@ -152,7 +152,7 @@ async def test_middleware_is_invoked(deer_flow_config) -> None:
 
 
 async def test_available_skills_empty_set_accepted(deer_flow_config) -> None:
-    """EmbeddedDeerFlowClient accepts an empty available_skills set without error."""
+    """An explicit empty allowlist stays empty rather than enabling all skills."""
     from genai_tk.agents.deer_flow.embedded_client import EmbeddedDeerFlowClient
 
     client = EmbeddedDeerFlowClient(
@@ -163,6 +163,20 @@ async def test_available_skills_empty_set_accepted(deer_flow_config) -> None:
     if not client._available_skills_supported:
         pytest.skip("Upstream DeerFlowClient does not support 'available_skills' — update deer-flow clone.")
 
+    assert client.client._available_skills == set()
+
+
+@pytest.mark.asyncio
+async def test_available_skills_none_means_all_discovered(deer_flow_config) -> None:
+    """None leaves DeerFlow's default discovery policy in effect."""
+    from genai_tk.agents.deer_flow.embedded_client import EmbeddedDeerFlowClient
+
+    client = EmbeddedDeerFlowClient(config_path=deer_flow_config)
+
+    if not client._available_skills_supported:
+        pytest.skip("Upstream DeerFlowClient does not support 'available_skills' — update deer-flow clone.")
+
+    assert client.client._available_skills is None
     assert client.client is not None
 
 

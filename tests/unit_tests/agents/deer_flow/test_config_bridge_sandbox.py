@@ -81,3 +81,27 @@ def test_docker_sandbox_empty_env_and_volumes_default_to_empty(tmp_path: Path) -
 
     assert sandbox["environment"] == {}
     assert sandbox["mounts"] == []
+
+
+def test_generated_config_preserves_env_credentials_and_skills_mount(tmp_path: Path) -> None:
+    """Keep environment references opaque and use DeerFlow's sandbox skills path."""
+    from genai_tk.agents.deer_flow.config_bridge import write_deer_flow_config
+
+    config_path = write_deer_flow_config(
+        models=[
+            {
+                "name": "test-model",
+                "display_name": "Test",
+                "use": "langchain_openai:ChatOpenAI",
+                "model": "gpt-4",
+                "api_key": "$OPENAI_API_KEY",
+            }
+        ],
+        sandbox="local",
+        config_dir=str(tmp_path),
+        skills_path=str(tmp_path / "skills"),
+    )
+    parsed = yaml.safe_load(Path(config_path).read_text(encoding="utf-8"))
+
+    assert parsed["models"][0]["api_key"] == "$OPENAI_API_KEY"
+    assert parsed["skills"]["container_path"] == "/mnt/skills"

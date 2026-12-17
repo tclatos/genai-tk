@@ -96,7 +96,23 @@ uv run cli auip info
 - `POST /agent`: Official AG-UI SSE stream consumed by `@assistant-ui/react-ag-ui` and `@ag-ui/client`.
 - `POST /api/v1/auip/stream`: Canonical AUIP SSE stream for custom web applications.
 - `GET /profiles`: Enumerate all available LangChain and DeerFlow agent profiles for UI dropdowns.
+- `GET /tasks`: List configured task presets and their available harness-to-profile mappings.
 - `GET /health`: Server health and active default profile.
+
+Configure task presets under `auip.tasks` in `config/auip.yaml`. A preset selects an existing
+profile for each harness; its skills, MCP servers and sandbox metadata are descriptive only.
+Configure those resources on the profiles themselves. `/tasks` omits profile mappings that
+are unavailable or have a mismatched harness. The profile capability flags describe end-to-end
+gateway support, not all features of the underlying agent frameworks.
+
+Set `auip.server.thread_history_enabled: true` only on a trusted local server: the gateway has no
+authentication and any caller can list/read all threads. The list and detail routes are
+`GET /api/v1/auip/threads` and `GET /api/v1/auip/threads/{id}`. Both streams share sessions and
+return `X-AUIP-Thread-ID`; overlapping turns, a different profile, and resuming a failed or
+interrupted thread return 409. Failed threads retain completed text and report `resumable: false`.
+State is process-local and lost on restart; `max_threads` defaults to 100 and there is no deletion
+or eviction, so new threads receive 503 at capacity. LangChain React and DeepAgent history is advertised;
+DeerFlow is not yet verified. Uploads, file retrieval and clarification are unsupported.
 
 ### 3. Dedicated React Web Client (`auip-client`)
 

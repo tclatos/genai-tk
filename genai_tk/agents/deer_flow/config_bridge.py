@@ -661,19 +661,27 @@ def setup_deer_flow_config(
 
         effective_skill_dirs = resolve_skill_sources(entries)
         sources = [Path(d).expanduser().resolve() for d in effective_skill_dirs]
+        available_sources = [source for source in sources if source.is_dir()]
+        for missing in sources:
+            if not missing.is_dir():
+                message = f"Skill directory does not exist: {missing}"
+                logger.warning(message)
+                warnings.missing_skill_directories.append(message)
 
         # DeerFlow mounts ONE skills root and requires the public/custom category
         # layout. Sources without it (deepagents-style, e.g. genai-graph bundled
         # skills) — and every other source, so all skills stay readable — are
         # staged into a single root laid out as DeerFlow expects. Classic setups
         # whose sources all carry categories keep using them directly.
-        needs_staging = any(not (s / "public").is_dir() and not (s / "custom").is_dir() for s in sources)
-        if needs_staging:
-            staged_root = _stage_deerflow_skills(sources)
+        needs_staging = any(not (s / "public").is_dir() and not (s / "custom").is_dir() for s in available_sources)
+        if needs_staging or not available_sources:
+            staged_root = _stage_deerflow_skills(available_sources)
             logger.info("Staged DeerFlow skills from {} source(s) into {}", len(sources), staged_root)
-            sources = [staged_root]
-            effective_skill_dirs = [str(staged_root)]
-        resolved_skills_path = str(sources[0])
+            available_sources = [staged_root]
+            effective_skill_dirs = [str(staged_root)] if needs_staging else []
+        else:
+            effective_skill_dirs = [str(source) for source in available_sources]
+        resolved_skills_path = str(available_sources[0])
 
     config_path = write_deer_flow_config(
         config_dir=config_dir,

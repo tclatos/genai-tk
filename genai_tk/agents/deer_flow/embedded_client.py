@@ -3,7 +3,7 @@
 Loads DeerFlow in-process — no LangGraph Server or Gateway API processes needed.
 Install deerflow-harness as a proper uv dependency (or select the `deerflow` extra in the ai-tk-graph-copier template):
 
-    uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@main#subdirectory=backend/packages/harness"
+    uv add "deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@v2.2.0#subdirectory=backend/packages/harness"
 
 A ``SqliteSaver`` checkpointer at ``data/kv_store/deerflow_checkpoints.db`` keeps
 multi-turn state within a session.
@@ -302,7 +302,7 @@ def _check_deer_flow_compatibility() -> None:
     except ImportError:
         logger.warning(
             "deerflow-harness is not installed. "
-            "Install with: uv add 'deerflow-harness @ git+https://github.com/bytedance/deer-flow@main"
+            "Install with: uv add 'deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@v2.2.0"
             "#subdirectory=backend/packages/harness'  "
             "or: uv sync --extra deerflow"
         )
@@ -320,6 +320,8 @@ def _prepare_deer_flow_environment() -> None:
     _patch_deer_flow_print()
     _suppress_deer_flow_logging()
     _patch_deer_flow_config_caching()
+    import genai_tk.protocols.mcp.compat  # noqa: F401
+
     _check_deer_flow_compatibility()
 
 
@@ -372,7 +374,7 @@ class EmbeddedDeerFlowClient:
         except ImportError as exc:
             raise ImportError(
                 "deerflow-harness is not installed. "
-                "Install with: uv add 'deerflow-harness @ git+https://github.com/bytedance/deer-flow@main"
+                "Install with: uv add 'deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@v2.2.0"
                 "#subdirectory=backend/packages/harness'  "
                 "or: uv sync --extra deerflow"
             ) from exc
@@ -395,8 +397,18 @@ class EmbeddedDeerFlowClient:
                 super().__init__(*args, **kwargs)
                 self._extra_tools = list(extra_tools or [])
 
-            def _get_tools(self, *, model_name: str | None, subagent_enabled: bool) -> list[Any]:
-                base_tools = super()._get_tools(model_name=model_name, subagent_enabled=subagent_enabled)
+            def _get_tools(
+                self,
+                *,
+                model_name: str | None,
+                subagent_enabled: bool,
+                mcp_plugins: list[str] | None = None,
+            ) -> list[Any]:
+                base_tools = super()._get_tools(
+                    model_name=model_name,
+                    subagent_enabled=subagent_enabled,
+                    mcp_plugins=mcp_plugins,
+                )
                 existing_names = {getattr(t, "name", str(t)) for t in base_tools}
                 combined = list(base_tools)
                 for t in self._extra_tools:

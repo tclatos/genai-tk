@@ -12,7 +12,7 @@ genai-tk integrates it as an **in-process embedded client** via the `deerflow-ha
 # Install deerflow-harness into your project
 uv sync --extra deerflow
 # or:
-uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@main#subdirectory=backend/packages/harness"
+uv add "deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@v2.2.0#subdirectory=backend/packages/harness"
 
 # Chat with a profile (interactive REPL)
 uv run cli agents run chat --chat
@@ -61,20 +61,27 @@ See [scaffolding.md](scaffolding.md). In other projects use `uv sync --extra dee
 ### Manual
 
 ```bash
-uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@main#subdirectory=backend/packages/harness"
+uv add "deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@v2.2.0#subdirectory=backend/packages/harness"
 ```
 
-To update to the latest version:
+The toolkit pins the stable DeerFlow 2.2.0 release. To move to a newer tested
+release, change the git revision in the `deerflow` extra, run the upstream
+contract tests, and refresh the lockfile:
 
 ```bash
-uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@main#subdirectory=backend/packages/harness" --force
+uv lock --upgrade-package deerflow-harness
 ```
 
 Or pin to a specific commit:
 
 ```bash
-uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@abc1234#subdirectory=backend/packages/harness"
+uv add "deerflow-harness[tui] @ git+https://github.com/bytedance/deer-flow@<tested-commit>#subdirectory=backend/packages/harness"
 ```
+
+The embedded config bridge writes model credentials as environment-variable
+references (for example `$OPENAI_API_KEY`), not secret values, and keeps the
+sandbox skills mount at `/mnt/skills`. Since genai-tk uses DeerFlow in-process,
+Gateway bind-address settings do not apply.
 
 ---
 
@@ -152,7 +159,7 @@ cli agents list
 
 ## Terminal UI (TUI)
 
-Deer-flow 2.1.0 ships a terminal workbench (`deerflow.tui`) — a Textual app
+Deer-flow 2.2.0 ships a terminal workbench (`deerflow.tui`) — a Textual app
 over the embedded `DeerFlowClient` with a transcript, animated status line,
 slash-command palette, and thread switching. genai-tk exposes it as
 `cli agents tui`, the interactive sibling of `cli agents run --chat`.
@@ -399,7 +406,7 @@ Uses the Claude Haiku model instead of the profile's default LLM.
 
 Install it:
 ```bash
-uv add "deerflow-harness @ git+https://github.com/bytedance/deer-flow@main#subdirectory=backend/packages/harness"
+uv sync --extra deerflow
 ```
 
 **Q: How do I use web search?**

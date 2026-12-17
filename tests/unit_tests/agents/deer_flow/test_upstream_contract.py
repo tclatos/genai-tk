@@ -1,7 +1,7 @@
 """Contract test guarding the private upstream ``deerflow-harness`` surface.
 
 ``deerflow-harness`` is a third-party package (github.com/bytedance/deer-flow,
-pinned in ``pyproject.toml`` under ``[tool.uv.sources]``) that genai-tk's
+pinned in ``pyproject.toml`` under the ``deerflow`` extra) that genai-tk's
 harness layer reaches into *beyond its public API* — specifically the private
 ``DeerFlowClient._agent`` / ``_ensure_agent`` / ``_agent_config_key`` used to
 expose the compiled LangGraph graph via ``DeerFlowHarness.get_graph()``.
@@ -71,6 +71,48 @@ def test_deerflow_client_stream_is_a_sync_generator_function() -> None:
 
 
 @pytest.mark.unit
+def test_deerflow_stream_event_contract_includes_all_stream_modes() -> None:
+    """Keep the embedded stream adapter aligned with DeerFlow's event vocabulary."""
+    from typing import get_args
+
+    from deerflow.client import StreamEvent, StreamEventType
+
+    assert set(get_args(StreamEventType)) == {"values", "messages-tuple", "custom", "end"}
+    assert {"type", "data"} <= set(StreamEvent.__annotations__)
+
+
+@pytest.mark.unit
+def test_deerflow_client_public_apis_used_by_embedded_adapter_exist() -> None:
+    """Guard the DeerFlow APIs delegated by EmbeddedDeerFlowClient."""
+    from deerflow.client import DeerFlowClient
+
+    for name in (
+        "list_models",
+        "list_skills",
+        "update_skill",
+        "get_memory_status",
+        "update_mcp_config",
+        "reset_agent",
+    ):
+        assert callable(getattr(DeerFlowClient, name, None)), f"DeerFlowClient.{name} missing"
+
+
+@pytest.mark.unit
+def test_deerflow_upload_and_artifact_apis_keep_their_call_signatures() -> None:
+    """Keep upload and artifact operations available through the exposed client."""
+    from deerflow.client import DeerFlowClient
+
+    upload_params = inspect.signature(DeerFlowClient.upload_files).parameters
+    assert {"thread_id", "files"} <= set(upload_params)
+
+    list_uploads_params = inspect.signature(DeerFlowClient.list_uploads).parameters
+    assert "thread_id" in list_uploads_params
+
+    artifact_params = inspect.signature(DeerFlowClient.get_artifact).parameters
+    assert {"thread_id", "path"} <= set(artifact_params)
+
+
+@pytest.mark.unit
 def test_trace_context_helpers_are_public() -> None:
     """Public trace-correlation helpers we must reuse if we ever stream the
     compiled graph directly (bypassing ``DeerFlowClient.stream()``), so
@@ -78,11 +120,11 @@ def test_trace_context_helpers_are_public() -> None:
     from deerflow import trace_context
 
     for name in (
+        "ensure_trace_id",
         "get_current_trace_id",
         "generate_trace_id",
-        "set_current_trace_id",
-        "reset_current_trace_id",
-        "is_trace_id_from_request_header",
+        "bind_trace_id",
+        "reset_trace_id",
     ):
         assert hasattr(trace_context, name), f"deerflow.trace_context.{name} missing"
 

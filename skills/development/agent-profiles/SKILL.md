@@ -25,7 +25,10 @@ exist, bundled examples remain the fallback; an explicitly supplied
 `config_path` is authoritative. The key is what users pass to
 `cli agents run <key>`. `harness: langchain` profiles inherit from
 `agent_defaults` in `defaults.yaml`; DeerFlow profiles (`harness: deerflow`)
-are fully self-describing.
+are fully self-describing. The optional `deerflow` extra is pinned to the
+stable DeerFlow 2.2.0 release; before changing that pin, run
+`tests/unit_tests/agents/deer_flow/test_upstream_contract.py` and the embedded
+config/stream smoke checks.
 
 ```yaml
 agents:

@@ -11,6 +11,7 @@ This directory contains research studies, comparative evaluations of external fr
 | Study / Report | Topic | Key Finding / Focus |
 |---|---|---|
 | [agent_user_interaction_protocol_and_relay.md](agent_user_interaction_protocol_and_relay.md) | **NeMo Relay & Agent-User Interaction Protocol (AUIP)** | Retiring `RichToolCallMiddleware`, unifying telemetry with NeMo Relay, and driving multimodal frontends (Console, TUI, Streamlit, Web) via AUIP |
+| [deerflow_capabilities_study.md](deerflow_capabilities_study.md) | **DeerFlow 2.x Capabilities** | Pin upgrade path, harness-neutral AUIP task catalog for auip-client, DeerFlow middlewares to port to DeepAgents, and an identity/RBAC design for genai-tk |
 | [copilot_studio_integration.md](copilot_studio_integration.md) | **Microsoft Copilot Studio Integration** | Architecture for exposing LangChain/DeepAgent bots via Microsoft 365 Agents SDK |
 | [cloud_agent_architectures_ms_aws_gcp.md](cloud_agent_architectures_ms_aws_gcp.md) | **Cloud Enterprise Architectures** | Reference patterns for Graph Navigation, Code Sandboxing, and Multi-Agent Orchestration across Azure, AWS, and GCP |
 | [azure_foundry_hosted_agents.md](azure_foundry_hosted_agents.md) | **Azure Foundry Viability** | Technical assessment of Microsoft Azure AI Foundry hosted agents and SDK trade-offs |
@@ -32,7 +33,7 @@ This directory contains research studies, comparative evaluations of external fr
 
 - **Telemetry, Trajectories & Evaluation**: Formerly an exploratory study, now fully implemented (NeMo Relay OTLP to Langfuse, Decision Model evaluators, ATOF TrajectoryStore) and documented in [docs/design/09_observability_and_trajectories.md](../design/09_observability_and_trajectories.md).
 - **Python Workflows & Prefect**: The current architecture is documented in [docs/design/07_workflow_engine_and_prefect.md](../design/07_workflow_engine_and_prefect.md).
-- **Enterprise Access Control**: Implemented in `genai-graph` and documented in [genai-graph design 03](../../genai-graph/docs/design/03_access_control_and_security_trimming.md).
+- **Graph access-control prototype**: Document-level security trimming is being developed in `genai-graph`; authenticated agent integration and end-to-end security validation remain open. See [the DeerFlow study](deerflow_capabilities_study.md).
 
 ---
 

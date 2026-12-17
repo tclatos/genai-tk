@@ -2,7 +2,20 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+
+class AuipTask(BaseModel):
+    """A user-facing task mapped to existing agent profiles."""
+
+    name: str
+    description: str = ""
+    profiles: dict[Literal["langchain", "deerflow"], str]
+    skills: list[str] = Field(default_factory=list)
+    mcp_servers: list[str] = Field(default_factory=list)
+    sandbox: str | None = None
 
 
 class AuipServerSettings(BaseModel):
@@ -15,12 +28,15 @@ class AuipServerSettings(BaseModel):
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
     title: str = "GenAI Toolkit AUIP Gateway"
     endpoint: str = "/agent"
+    thread_history_enabled: bool = False
+    max_threads: int = Field(default=100, ge=1)
 
 
 class AuipConfig(BaseModel):
     """Top-level ``auip:`` section configuration."""
 
     server: AuipServerSettings = Field(default_factory=AuipServerSettings)
+    tasks: dict[str, AuipTask] = Field(default_factory=dict)
 
 
 def auip_config() -> AuipConfig:

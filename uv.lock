@@ -1861,23 +1861,32 @@ wheels = [
 ]
 
 [[package]]
+name = "deerflow-extension-api"
+version = "0.2.9"
+source = { git = "https://github.com/bytedance/deer-flow?subdirectory=backend%2Fpackages%2Fextension-api&rev=58fc5bd5b8e6ea46538e9481ba06ca2a46e14e2a#58fc5bd5b8e6ea46538e9481ba06ca2a46e14e2a" }
+
+[[package]]
 name = "deerflow-harness"
-version = "2.1.0"
-source = { git = "https://github.com/bytedance/deer-flow?subdirectory=backend%2Fpackages%2Fharness&rev=795af20a6b79b22fd9e95f674554605c5bfb6cdc#795af20a6b79b22fd9e95f674554605c5bfb6cdc" }
+version = "2.2.0"
+source = { git = "https://github.com/bytedance/deer-flow?subdirectory=backend%2Fpackages%2Fharness&rev=58fc5bd5b8e6ea46538e9481ba06ca2a46e14e2a#58fc5bd5b8e6ea46538e9481ba06ca2a46e14e2a" }
 dependencies = [
     { name = "agent-client-protocol" },
     { name = "agent-sandbox" },
     { name = "aiosqlite" },
     { name = "alembic" },
+    { name = "beautifulsoup4" },
     { name = "croniter" },
     { name = "cryptography" },
     { name = "ddgs" },
+    { name = "deerflow-extension-api" },
     { name = "dotenv" },
     { name = "duckdb" },
     { name = "e2b-code-interpreter" },
     { name = "exa-py" },
     { name = "firecrawl-py" },
+    { name = "html5lib" },
     { name = "httpx" },
+    { name = "jsonschema" },
     { name = "kubernetes" },
     { name = "langchain" },
     { name = "langchain-anthropic" },
@@ -1885,10 +1894,12 @@ dependencies = [
     { name = "langchain-google-genai" },
     { name = "langchain-mcp-adapters" },
     { name = "langchain-openai" },
+    { name = "langchain-openviking" },
     { name = "langfuse" },
     { name = "langgraph" },
     { name = "langgraph-api", version = "0.18.6", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
     { name = "langgraph-api", version = "0.19.1", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
+    { name = "langgraph-checkpoint" },
     { name = "langgraph-checkpoint-sqlite" },
     { name = "langgraph-cli" },
     { name = "langgraph-runtime-inmem", version = "0.38.6", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
@@ -1896,12 +1907,15 @@ dependencies = [
     { name = "langgraph-sdk" },
     { name = "markdownify" },
     { name = "markitdown", extra = ["all", "xlsx"] },
+    { name = "packaging" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "readabilipy" },
+    { name = "regex" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "tavily-python" },
     { name = "tiktoken" },
+    { name = "tzdata" },
 ]
 
 [package.optional-dependencies]
@@ -2812,7 +2826,7 @@ requires-dist = [
     { name = "chromadb", marker = "extra == 'chromadb'", specifier = ">=1.0" },
     { name = "ddgs", specifier = ">=9.7.0" },
     { name = "deepagents", specifier = ">=0.7.13" },
-    { name = "deerflow-harness", extras = ["tui"], marker = "extra == 'deerflow'", git = "https://github.com/bytedance/deer-flow?subdirectory=backend%2Fpackages%2Fharness&rev=795af20a6b79b22fd9e95f674554605c5bfb6cdc" },
+    { name = "deerflow-harness", extras = ["tui"], marker = "extra == 'deerflow'", git = "https://github.com/bytedance/deer-flow?subdirectory=backend%2Fpackages%2Fharness&rev=58fc5bd5b8e6ea46538e9481ba06ca2a46e14e2a" },
     { name = "devtools", specifier = ">=0.12.2" },
     { name = "docling", marker = "extra == 'docling'", specifier = ">=2.130" },
     { name = "easyocr", marker = "extra == 'docling'", specifier = ">=1.7" },
@@ -4277,6 +4291,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/fa/6e/a3ff2ffaeea59532616f34e7f64c863c42ac5cb618d5bc867201700c29c3/langchain_openai-1.8.5.tar.gz", hash = "sha256:53f2612f61290edc115712a887e384dac9984783689d2e2b4ca7fbc75c1e0e64", size = 2812903, upload-time = "2026-11-19T23:16:07.496Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/de/cc/8bad1420ab5ad396f3c5ea7d4aabbd45b31a84aeb27bc7122756a5c55026/langchain_openai-1.8.5-py3-none-any.whl", hash = "sha256:e5bc9d1da58231496caf2e09c42c5ed21ddc8bb4e2427300c8e8a7b1a8372bf1", size = 158006, upload-time = "2026-11-19T23:16:06.374Z" },
+]
+
+[[package]]
+name = "langchain-openviking"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "langchain-core" },
+    { name = "openviking-sdk" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7f/c0/418dba42bddb5093d20d5e36c3e8d9ceff0b27ce92a6bc2f16fb33535fac/langchain_openviking-0.1.0.tar.gz", hash = "sha256:dc4ee47a122527881eae1fbbe6f9ca857cc0269cd60f08c8d3fd3fff94996e9e", size = 48694, upload-time = "2026-08-03T10:45:28.614Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/22/87f547ab4a84fa4094462e1e1cfdbadf28a539b5cd0efdb147b754d3b88a/langchain_openviking-0.1.0-py3-none-any.whl", hash = "sha256:ea32f08fa4bed81743e0d11e5f2f52e940c1464de74408d45bd574c081a4dffb", size = 55506, upload-time = "2026-08-03T10:45:27.421Z" },
 ]
 
 [[package]]
@@ -6597,6 +6625,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/37/3f/50f95972b50e8e353f5b9342034c9cd17730f1956f009ce6a3fbbd89f9ce/opentelemetry_semantic_conventions-0.66b2.tar.gz", hash = "sha256:7da5f1a5dc4383eb66711d4d3d3e71824d9403ac1559fea021cc103c1a4c4976", size = 150246, upload-time = "2026-10-29T17:29:55.682Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/67/bd/6bf33ed31521c565931c037e9e81bac47c1acb000e850c6e24220e2a0c00/opentelemetry_semantic_conventions-0.66b2-py3-none-any.whl", hash = "sha256:4cbe61e5f9275d57ab31708446e7938ef4291ebbe6a7fca6f7a629c5acae87d8", size = 206280, upload-time = "2026-10-29T17:29:35.062Z" },
+]
+
+[[package]]
+name = "openviking-sdk"
+version = "0.1.24"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f6/81/de70c79da9098d8615ae7df0aa7bc230a8bfb7787ffd8e5b8a6be1db0331/openviking_sdk-0.1.24.tar.gz", hash = "sha256:7a2b8f89ddab93e0d219313631ecdf0d9300fb0bf2894ad6a982ecb6a86cf4e9", size = 76372, upload-time = "2026-12-14T10:10:46.01Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f4/87/fb4788f4992f876224104d50477e17d4cc99e327fcdac02ec98f93bb1678/openviking_sdk-0.1.24-py3-none-any.whl", hash = "sha256:d9e25d8558e54b1d606cf997b07c2db5430473ad719a5f4d7a19bbe77257c29a", size = 54598, upload-time = "2026-12-14T10:10:44.551Z" },
 ]
 
 [[package]]
