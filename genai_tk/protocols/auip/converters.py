@@ -80,6 +80,7 @@ def harness_event_to_auip(
             question=event.question,
             clarification_type=event.clarification_type,
             context=event.context,
+            interrupt_id=event.interrupt_id,
             **common,
         )
     if isinstance(event, UsageEvent):
@@ -132,6 +133,7 @@ def auip_to_harness_event(event: AuipEvent) -> HarnessEvent:
             question=event.question,
             clarification_type=event.clarification_type,
             context=event.context,
+            interrupt_id=event.interrupt_id,
         )
     if isinstance(event, AuipUsageTelemetryEvent):
         return UsageEvent(input_tokens=event.input_tokens, output_tokens=event.output_tokens)

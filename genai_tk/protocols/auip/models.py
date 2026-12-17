@@ -102,6 +102,7 @@ class AuipHitlRequestEvent(AuipEvent):
     clarification_type: str = "missing_info"  # missing_info | confirmation | permission
     options: list[str] = Field(default_factory=list)
     context: str = ""
+    interrupt_id: str | None = None
 
 
 class AuipUsageTelemetryEvent(AuipEvent):

@@ -144,7 +144,7 @@ def test_root_interrupt_surfaces_question() -> None:
             "data": {"chunk": {"__interrupt__": (Interrupt(value={"question": "Which year?"}, id="id"),)}},
         }
     )
-    assert events == [ClarificationEvent(question="Which year?")]
+    assert events == [ClarificationEvent(question="Which year?", interrupt_id="id")]
 
 
 def test_unsupported_root_interrupt_is_an_error() -> None:
@@ -155,6 +155,19 @@ def test_unsupported_root_interrupt_is_an_error() -> None:
             "event": "on_chain_stream",
             "parent_ids": [],
             "data": {"chunk": {"__interrupt__": (Interrupt(value={"action_requests": []}, id="id"),)}},
+        }
+    )
+    assert len(events) == 1 and isinstance(events[0], ErrorEvent)
+
+
+def test_simultaneous_interrupts_are_rejected() -> None:
+    from langgraph.types import Interrupt
+
+    events = _translate_langchain_event(
+        {
+            "event": "on_chain_stream",
+            "parent_ids": [],
+            "data": {"chunk": {"__interrupt__": (Interrupt(value="First", id="a"), Interrupt(value="Second", id="b"))}},
         }
     )
     assert len(events) == 1 and isinstance(events[0], ErrorEvent)

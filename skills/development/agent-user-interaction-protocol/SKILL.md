@@ -109,10 +109,11 @@ Set `auip.server.thread_history_enabled: true` only on a trusted local server: t
 authentication and any caller can list/read all threads. The list and detail routes are
 `GET /api/v1/auip/threads` and `GET /api/v1/auip/threads/{id}`. Both streams share sessions and
 return `X-AUIP-Thread-ID`; overlapping turns, a different profile, and resuming a failed or
-interrupted thread return 409. Failed threads retain completed text and report `resumable: false`.
+unsupported-interruption thread return 409. Failed threads retain completed text and report `resumable: false`.
 State is process-local and lost on restart; `max_threads` defaults to 100 and there is no deletion
-or eviction, so new threads receive 503 at capacity. LangChain React and DeepAgent history is advertised;
-DeerFlow is not yet verified.
+or eviction, so new threads receive 503 at capacity. History is advertised for LangChain React,
+DeepAgent and DeerFlow. DeerFlow's embedded runtime and SQLite continuity were tested with a
+fake model, not live providers or the example profiles.
 
 Optional `auip.server.thread_files_enabled: true` additionally enables files only for DeepAgent
 profiles with the default in-state backend, no skill directories, and file tools enabled. Check
@@ -127,8 +128,12 @@ interpretation depends on the model/tools. A durable checkpointer can retain upl
 Checkpoints can retain previous versions, so the upload limits do not bound total stored history.
 This is neither an OS sandbox nor authentication; use it only on a trusted local server. React,
 DeerFlow and filesystem/sandbox-backed DeepAgents do not advertise file support.
-LangChain question interrupts produce clarification events; other interrupt payloads produce
-errors. The gateway cannot resume either kind.
+For one LangChain string or `{"question": "..."}` interrupt, the clarification event and thread
+detail contain an `interrupt_id`. Normal turns and file operations are rejected while it is pending.
+Use `POST /api/v1/auip/threads/{id}/resume` with `{"interrupt_id": "...", "response": "..."}`;
+the response is the updated thread detail when the resumed run finishes, not a stream. The client
+can restore and answer pending questions. Multiple simultaneous interrupts, action/approval
+payloads, and DeerFlow resume are unsupported. Pending session state is lost on restart.
 
 ### 3. Dedicated React Web Client (`auip-client`)
 

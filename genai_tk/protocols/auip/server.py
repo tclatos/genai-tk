@@ -80,6 +80,20 @@ class ThreadMessage(BaseModel):
     content: str
 
 
+class PendingClarification(BaseModel):
+    """A pending LangGraph question and its resume identifier."""
+
+    interrupt_id: str
+    question: str
+
+
+class ClarificationResponse(BaseModel):
+    """An explicit answer to a pending clarification."""
+
+    interrupt_id: str = Field(min_length=1, max_length=256)
+    response: str = Field(min_length=1, max_length=16000)
+
+
 class ThreadSummary(BaseModel):
     """An in-process conversation."""
 
@@ -94,6 +108,7 @@ class ThreadDetail(ThreadSummary):
     """Conversation and completed visible messages."""
 
     messages: list[ThreadMessage] = Field(default_factory=list)
+    pending_clarification: PendingClarification | None = None
 
 
 class ThreadFile(BaseModel):
@@ -248,6 +263,8 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
                 raise HTTPException(
                     status_code=409, detail="Thread cannot be resumed after a failed or interrupted run"
                 )
+            if session.detail.pending_clarification is not None:
+                raise HTTPException(status_code=409, detail="Thread is awaiting a clarification response")
         else:
             if len(threads) >= active_settings.max_threads:
                 raise HTTPException(status_code=503, detail="Thread capacity reached")
@@ -272,7 +289,9 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
         session.busy = True
         return session
 
-    def thread_events(session: _ThreadSession, message: str) -> AsyncGenerator[StreamEvent]:
+    def thread_events(
+        session: _ThreadSession, message: str, *, resume_id: str | None = None
+    ) -> AsyncGenerator[StreamEvent]:
         queue: asyncio.Queue[StreamEvent | None] = asyncio.Queue(maxsize=1024)
         disconnected = asyncio.Event()
 
@@ -293,17 +312,26 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
             chunks: list[str] = []
             failed = False
             finished = False
+            pending: PendingClarification | None = None
             try:
-                async for event in session.harness.astream(message, thread_id=session.runtime_thread_id):
+                stream = (
+                    session.harness.aresume(resume_id, message, thread_id=session.runtime_thread_id)
+                    if resume_id is not None
+                    else session.harness.astream(message, thread_id=session.runtime_thread_id)
+                )
+                async for event in stream:
                     if isinstance(event, TokenEvent):
                         chunks.append(event.text)
                     elif isinstance(event, ErrorEvent):
                         failed = True
                     elif isinstance(event, ClarificationEvent):
-                        failed = True
-                        deliver(event)
-                        deliver(ErrorEvent(message="Interactive clarification is not supported by this gateway"))
-                        continue
+                        if event.interrupt_id and session.harness.name == "langchain" and pending is None:
+                            pending = PendingClarification(interrupt_id=event.interrupt_id, question=event.question)
+                        else:
+                            failed = True
+                            deliver(event)
+                            deliver(ErrorEvent(message="This interactive clarification cannot be resumed"))
+                            continue
                     elif isinstance(event, EndEvent):
                         finished = True
                     deliver(event)
@@ -312,12 +340,12 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
                     deliver(ErrorEvent(message="Agent stream ended before completion"))
                     deliver(EndEvent())
                 if finished and not failed:
-                    session.detail.messages.extend(
-                        [
-                            ThreadMessage(role="user", content=message),
-                            ThreadMessage(role="assistant", content="".join(chunks)),
-                        ]
-                    )
+                    session.detail.messages.append(ThreadMessage(role="user", content=message))
+                    if chunks or pending is None:
+                        session.detail.messages.append(ThreadMessage(role="assistant", content="".join(chunks)))
+                    if pending is not None:
+                        session.detail.messages.append(ThreadMessage(role="assistant", content=pending.question))
+                    session.detail.pending_clarification = pending
                     session.detail.updated_at = datetime.now(timezone.utc).isoformat()
             except Exception:
                 failed = True
@@ -363,6 +391,25 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
             raise HTTPException(status_code=404, detail="Thread not found")
         return threads[thread_id].detail
 
+    @app.post("/api/v1/auip/threads/{thread_id}/resume", response_model=ThreadDetail)
+    async def resume_thread(thread_id: str, answer: ClarificationResponse) -> ThreadDetail:
+        if not active_settings.thread_history_enabled or thread_id not in threads:
+            raise HTTPException(status_code=404, detail="Thread not found")
+        session = threads[thread_id]
+        if session.busy:
+            raise HTTPException(status_code=409, detail="Thread already has an active operation")
+        pending = session.detail.pending_clarification
+        if not session.detail.resumable or pending is None or pending.interrupt_id != answer.interrupt_id:
+            raise HTTPException(status_code=409, detail="No matching pending clarification")
+        session.busy = True
+        events = thread_events(session, answer.response, resume_id=answer.interrupt_id)
+        async with aclosing(events):
+            async for _event in events:
+                pass
+        if not session.detail.resumable:
+            raise HTTPException(status_code=500, detail="Agent failed while resuming clarification")
+        return session.detail
+
     @asynccontextmanager
     async def file_session(thread_id: str) -> AsyncGenerator[_ThreadSession]:
         if not active_settings.thread_history_enabled or not active_settings.thread_files_enabled:
@@ -374,7 +421,11 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
             raise HTTPException(status_code=404, detail="Thread files are not supported for this profile")
         if session.busy:
             raise HTTPException(status_code=409, detail="Thread already has an active operation")
-        if not session.detail.resumable or not session.detail.messages:
+        if (
+            not session.detail.resumable
+            or not session.detail.messages
+            or session.detail.pending_clarification is not None
+        ):
             raise HTTPException(status_code=409, detail="Thread files require a completed, resumable conversation")
         session.busy = True
         try:
@@ -494,6 +545,14 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
                         uploads=files_supported,
                         artifacts=files_supported,
                         thread_history=(
+                            active_settings.thread_history_enabled
+                            and (
+                                (p.harness == "langchain" and p.kind in {"React", "DeepAgent"})
+                                or (p.harness == "deerflow" and p.kind == "DeerFlow")
+                            )
+                            and p.key.lower() != "docgraph"
+                        ),
+                        clarification=(
                             active_settings.thread_history_enabled
                             and p.harness == "langchain"
                             and p.kind in {"React", "DeepAgent"}

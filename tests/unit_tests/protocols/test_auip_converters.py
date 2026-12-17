@@ -79,11 +79,13 @@ def test_tool_result_conversion() -> None:
 
 
 def test_clarification_conversion() -> None:
-    h_ev = ClarificationEvent(question="Which database?", clarification_type="choice")
+    h_ev = ClarificationEvent(question="Which database?", clarification_type="choice", interrupt_id="interrupt-1")
     a_ev = harness_event_to_auip(h_ev)
     assert isinstance(a_ev, AuipHitlRequestEvent)
     assert a_ev.question == "Which database?"
     assert a_ev.clarification_type == "choice"
+    assert a_ev.interrupt_id == "interrupt-1"
+    assert auip_to_harness_event(a_ev) == h_ev
 
 
 def test_usage_and_end_conversion() -> None:

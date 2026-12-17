@@ -134,6 +134,28 @@ class LangChainHarness(BaseHarness):
         thread_id: str | None = None,
         context: Any | None = None,
     ) -> AsyncIterator[StreamEvent]:
+        async for event in self._astream_input({"messages": message}, thread_id=thread_id, context=context):
+            yield event
+
+    async def aresume(
+        self,
+        interrupt_id: str,
+        response: str,
+        *,
+        thread_id: str,
+    ) -> AsyncIterator[StreamEvent]:
+        from langgraph.types import Command
+
+        async for event in self._astream_input(Command(resume={interrupt_id: response}), thread_id=thread_id):
+            yield event
+
+    async def _astream_input(
+        self,
+        graph_input: Any,
+        *,
+        thread_id: str | None = None,
+        context: Any | None = None,
+    ) -> AsyncIterator[StreamEvent]:
         agent = await self._ensure_agent()
         config: dict[str, Any] = {
             "configurable": {"thread_id": thread_id or self.default_thread_id},
@@ -169,7 +191,7 @@ class LangChainHarness(BaseHarness):
         # answer — and streamed models don't get their text duplicated.
         streamed_per_run: dict[str, str] = {}
         try:
-            async for raw_event in agent.astream_events({"messages": message}, config=config, version="v2"):
+            async for raw_event in agent.astream_events(graph_input, config=config, version="v2"):
                 for translated in _translate_langchain_event(raw_event, streamed_per_run):
                     yield translated
         except Exception as exc:
@@ -245,6 +267,8 @@ def _translate_langchain_event(
         chunk = data.get("chunk")
         interrupts = chunk.get("__interrupt__") if isinstance(chunk, dict) else None
         if interrupts:
+            if len(interrupts) != 1:
+                return [ErrorEvent(message="Multiple simultaneous agent interrupts are not supported")]
             results: list[StreamEvent] = []
             for item in interrupts:
                 if not isinstance(item, Interrupt):
@@ -253,7 +277,7 @@ def _translate_langchain_event(
                 value = item.value
                 question = value.get("question") if isinstance(value, dict) else value
                 if isinstance(question, str) and question.strip():
-                    results.append(ClarificationEvent(question=question))
+                    results.append(ClarificationEvent(question=question, interrupt_id=item.id))
                 else:
                     results.append(ErrorEvent(message="Agent requires an unsupported interactive response"))
             return results

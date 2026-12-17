@@ -90,6 +90,17 @@ class BaseHarness(ABC):
                 raise RuntimeError(event.message)
         return "".join(chunks)
 
+    async def aresume(
+        self,
+        interrupt_id: str,
+        response: str,
+        *,
+        thread_id: str,
+    ) -> AsyncIterator[StreamEvent]:
+        """Resume a pending interactive interrupt on an existing thread."""
+        raise NotImplementedError(f"{type(self).__name__} does not support interrupt resumption")
+        yield  # pragma: no cover
+
     async def astream_auip(
         self,
         message: str,

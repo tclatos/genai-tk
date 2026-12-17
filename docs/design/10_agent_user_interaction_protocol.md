@@ -135,9 +135,11 @@ Optional `auip.server.thread_history_enabled: true` enables a shared in-process 
 both streaming endpoints and `GET /api/v1/auip/threads` and `GET /api/v1/auip/threads/{id}`.
 The stream response exposes `X-AUIP-Thread-ID`; use the same ID and profile to resume. Overlapping
 runs and profile changes return 409. Completed text messages are retained; after an error or
-interruption the thread remains readable but is marked `resumable: false` and further runs return
-409. Disconnected runs continue until the harness finishes. History is experimental and currently
-advertised for LangChain React and DeepAgent profiles; DeerFlow remains unverified.
+unsupported interruption the thread remains readable but is marked `resumable: false` and further
+runs return 409. Disconnected runs continue until the harness finishes. History is experimental and currently
+advertised for LangChain React, DeepAgent and DeerFlow profiles. DeerFlow continuity is tested
+offline with its real embedded runtime and SQLite checkpointer but a fake model; live providers,
+tools and example profiles still require end-to-end validation.
 
 The store has no authentication or ownership checks: every caller can read every thread. Enable it
 only on a trusted local server. It is process-local, not shared between workers, and is lost at
@@ -158,7 +160,7 @@ and file tools enabled; check `/profiles` capability flags. After an initial suc
 Only safe flat filenames are accepted, and no server host paths are read. Each upload is limited to
 `max_upload_bytes` (default 1 MiB, configurable up to 16 MiB), with at most ten distinct names per
 thread. Artifacts over 5 MiB are not listed or downloadable. Operations return 409 while a turn is
-running or after a failed/interrupted turn, and 404 for unsupported profiles. Binary data is
+running, awaiting clarification, or after a failed turn, and 404 for unsupported profiles. Binary data is
 stored in state, but whether an agent can interpret it depends on its tools and model. Files follow
 the graph checkpointer; a configured durable checkpointer may retain their content after restart.
 Overwrites and subsequent runs can leave earlier file versions in checkpoint history; the per-file
@@ -166,8 +168,15 @@ and filename limits do not bound accumulated checkpoint storage.
 This facility is not an OS sandbox or an authentication boundary. React, DeerFlow, and DeepAgent
 profiles using skills, host filesystems or sandbox backends do not advertise file support.
 
-LangChain question interrupts are surfaced as clarification events, and other interrupt payloads
-as errors; neither can currently be resumed through the gateway.
+For a single LangChain question interrupt (a string or an object with a `question` string), the
+clarification event and thread detail include its `interrupt_id`. While it is pending, normal
+turns return 409. `POST /api/v1/auip/threads/{id}/resume` with
+`{"interrupt_id": "...", "response": "..."}` resumes the actual checkpointed graph and returns
+the updated thread detail after the run completes. The client restores the question after reopening
+the thread and offers a response form. Repeated questions can be resumed in turn; stale IDs return
+409. This is not a streaming resume endpoint. Multiple simultaneous interrupts, approval/action
+payloads, and DeerFlow clarification resumption remain unsupported. The process-local session
+and pending question are lost on restart, even with a durable graph checkpointer.
 
 ---
 

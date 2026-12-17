@@ -13,8 +13,9 @@
 
 **Implementation update:** the optional harness is now pinned to DeerFlow 2.2.0. Task discovery,
 client task selection, and opt-in process-local thread history have been added. History is tested
-for LangChain React and DeepAgents, but not DeerFlow. Opt-in file uploads and downloads work for
-eligible state-backed DeepAgents only; DeerFlow files and interactive clarification remain open.
+for LangChain React and DeepAgents, and for embedded DeerFlow with an offline fake model. Opt-in file uploads and downloads work for
+eligible state-backed DeepAgents only. Single LangChain question interrupts can be resumed;
+DeerFlow files, DeerFlow clarification and action-approval interrupts remain open.
 See [the roadmap](#8-phased-roadmap) for the remaining work.
 
 ## 1. Executive Summary
@@ -167,7 +168,7 @@ DeerFlow's `skills/public` layout, which is not inside the harness package.
 | Thread list / resume | `list_threads`, `get_thread`, checkpointer | LangGraph checkpointer | `GET /threads`, `GET /threads/{id}` (owner-filtered) |
 | Uploads | `upload_files` → `/mnt/user-data/uploads` | sandbox backend `write` | `POST /threads/{id}/uploads` |
 | Artifacts | `present_file`, `get_artifact` | files written under `outputs/` | `artifact` event + `GET /threads/{id}/artifacts/{path}` |
-| Clarification / HITL | `ClarificationMiddleware` (interrupt) | `HumanInTheLoopMiddleware` interrupt | AG-UI interrupt → client form → resume run |
+| Clarification / HITL | `ClarificationMiddleware` ends the run with a tool message | `HumanInTheLoopMiddleware` interrupt | Clarification form and harness-specific continuation |
 | Plan / todos | `TodoMiddleware` state | `write_todos` | `STATE_SNAPSHOT`/`STATE_DELTA` → todo panel |
 | Subagents | `task` tool, delegation ledger | `task` tool | Nested tool-call rendering with child run id |
 | Goal | `get/set_goal` | — | Optional, DeerFlow-only capability flag |
@@ -364,9 +365,9 @@ identity mapping. These belong to a product, not a toolkit; use an external IdP 
 | Phase | Status and remaining work |
 |---|---|
 | 0 | Contract reference corrected; stream modes and upload/artifact signatures covered. Expand coverage as APIs are adopted. |
-| 1 | Pinned v2.2.0; updated the embedded tool hook and MCP compatibility, and missing skill roots warn instead of breaking preparation. Configuration preparation and contract tests pass, but **a real DeerFlow turn and both example profiles are not end-to-end validated**. Add a supported offline provider or controlled integration test before claiming that they work. |
+| 1 | Pinned v2.2.0; updated the embedded tool hook and MCP compatibility, and missing skill roots warn instead of breaking preparation. Two real embedded DeerFlow turns with a fake model and SQLite checkpointer pass through both AUIP streams. Live providers and the example profiles are not end-to-end validated. |
 | 2 | `auip.tasks`, `GET /tasks`, profile capabilities, configurable client URL, task/harness selection and AG-UI streaming are implemented. The client deliberately retains `/agent` rather than the incompatible canonical AUIP endpoint. Mappings select configured profiles; metadata does not enable resources or validate keys, skills, services or sandboxes. Validate both research and code-analysis tasks end to end on both harnesses; add readiness checks. |
-| 3 | Opt-in server-instance-only history and client resume are tested for LangChain React and DeepAgents; DeerFlow history remains unverified and is not advertised. Opt-in uploads and artifact retrieval are tested only for DeepAgents using the default state backend without skills; files can persist in durable checkpoints. History and file access are unauthenticated and shared, and the session index is lost on restart. LangChain question interrupts surface as clarification events and unsupported payloads as errors, but neither can be resumed through the gateway. Implement and verify DeerFlow continuity and file access, file support for skill-enabled or sandbox-backed agents, real interrupt/resume, todo state and subagent display. Do not treat displayed custom events as proof of end-to-end support. |
+| 3 | Opt-in server-instance-only history is tested for LangChain React, DeepAgents and offline DeerFlow, and advertised for all three; DeerFlow live-provider continuity remains unverified. Opt-in uploads and artifact retrieval are tested only for DeepAgents using the default state backend without skills; files can persist in durable checkpoints. A single LangChain question interrupt can be answered and resumed using its explicit ID, including after reopening the thread; the resume response is not streamed. History and file access are unauthenticated and shared, and the session index is lost on restart. Implement and verify DeerFlow file access and clarification; file support for skill-enabled or sandbox-backed agents; simultaneous and action-approval interrupts; todo state and subagent display. |
 | 4 | **Open:** evaluate and port selected middleware and skill-scanning functionality, with focused tests and attribution. |
 | 5 | **Open:** shared identity, authentication and authorization for both harnesses and AUIP; exercise the existing graph context through an authenticated DeepAgent, including negative access tests. |
 | 6 | **Open:** OIDC, PATs, tenant/ownership enforcement, graph security trimming and audit propagation; validate the full multi-user path. |

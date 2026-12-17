@@ -97,14 +97,15 @@ class ArtifactEvent(HarnessEvent):
 class ClarificationEvent(HarnessEvent):
     """The agent paused and is asking the user a clarifying question (human-in-the-loop).
 
-    The caller should display ``question``, collect a reply, and send it as
-    the next message on the same ``thread_id``.
+    An ``interrupt_id`` identifies a LangGraph interrupt that can be resumed
+    with the harness's explicit resume operation.
     """
 
     kind: Literal["clarification"] = "clarification"
     question: str = ""
     clarification_type: str = "missing_info"
     context: str = ""
+    interrupt_id: str | None = None
 
 
 class UsageEvent(HarnessEvent):

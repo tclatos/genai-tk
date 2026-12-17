@@ -11,10 +11,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
   DeerFlow profiles, so web clients can switch harnesses without embedding profile names.
   Task metadata describes, but does not enable or validate, profile resources.
 - **Opt-in AUIP thread history**: local, process-lifetime conversation history and resume
-  for LangChain React and DeepAgent profiles. The unauthenticated store is intended only for
-  trusted local use; DeerFlow continuity and richer interaction features remain unverified.
-- **LangChain interrupts**: question interrupts surface as clarification events and unsupported
-  payloads as errors instead of being silently dropped. Interactive resumption remains unsupported.
+  for LangChain React, DeepAgent and DeerFlow profiles. DeerFlow continuity is tested offline
+  with a fake model. The unauthenticated store is intended only for trusted local use.
+- **LangChain interrupts**: single question interrupts can be answered and resumed explicitly on
+  their checkpointed thread. Unsupported approval and simultaneous interrupts produce errors.
 - **Opt-in AUIP thread files**: eligible state-backed DeepAgents can receive bounded uploads and
   expose output artifacts through trusted-local thread sessions; other backends remain unsupported.
 - **Copier-based project template replaces `cli init`**: new projects are created and kept up to date with the separate [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier) template (`uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new new my-app`, or `copier copy --trust gh:tclatos/ai-tk-graph-copier my-app`). Unlike the old one-shot scaffolder, `copier update` 3-way-merges template improvements and changed answers (project type, genai-graph, extras, Docker, CI, IDE files) into existing projects. See [docs/scaffolding.md](docs/scaffolding.md). genai-tk gained the pieces generated projects rely on:

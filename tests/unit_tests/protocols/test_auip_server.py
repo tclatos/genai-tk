@@ -172,8 +172,98 @@ async def test_history_capability_is_conservative(monkeypatch) -> None:
         assert {p["key"]: p["capabilities"]["thread_history"] for p in profiles} == {
             "react": True,
             "deep": True,
+            "deer": True,
+        }
+        assert {p["key"]: p["capabilities"]["clarification"] for p in profiles} == {
+            "react": True,
+            "deep": True,
             "deer": False,
         }
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_real_graph_clarification_resumes_only_with_matching_id(monkeypatch) -> None:
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.graph import END, START, MessagesState, StateGraph
+    from langgraph.types import interrupt
+
+    from genai_tk.agents.harness.langchain_harness import LangChainHarness
+    from genai_tk.agents.langchain.config import AgentProfileConfig
+
+    async def ask(_state: MessagesState) -> dict:
+        answer = interrupt({"question": "Which year?"})
+        month = interrupt("Which month?")
+        model = FakeListChatModel(responses=[f"Selected {answer}-{month}"])
+        return {"messages": [await model.ainvoke("respond")]}
+
+    graph = (
+        StateGraph(MessagesState)
+        .add_node("ask", ask)
+        .add_edge(START, "ask")
+        .add_edge("ask", END)
+        .compile(checkpointer=InMemorySaver())
+    )
+    profile = AgentProfileConfig(name="test", type="deep")
+    harness = LangChainHarness(profile)
+    harness._agent = graph
+    monkeypatch.setattr("genai_tk.protocols.auip.server.lookup_profile", lambda _: profile)
+    monkeypatch.setattr("genai_tk.protocols.auip.server.create_harness", lambda *args, **kwargs: harness)
+    app = create_app(AuipServerSettings(thread_history_enabled=True), tasks={})
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.post(
+                "/api/v1/auip/stream", json={"profile": "test", "thread_id": "id", "message": "Start"}
+            )
+            assert "Which year?" in response.text and "turn.error" not in response.text
+            detail = (await client.get("/api/v1/auip/threads/id")).json()
+            pending = detail["pending_clarification"]
+            assert pending["question"] == "Which year?"
+            assert pending["interrupt_id"] in response.text
+            assert detail["resumable"] is True
+            assert (
+                await client.post("/api/v1/auip/stream", json={"thread_id": "id", "message": "2024"})
+            ).status_code == 409
+            assert (
+                await client.post("/api/v1/auip/threads/id/resume", json={"interrupt_id": "wrong", "response": "2024"})
+            ).status_code == 409
+            resumed = await client.post(
+                "/api/v1/auip/threads/id/resume",
+                json={"interrupt_id": pending["interrupt_id"], "response": "2024"},
+            )
+            assert resumed.status_code == 200
+            result = resumed.json()
+            second = result["pending_clarification"]
+            assert second["question"] == "Which month?"
+            assert second["interrupt_id"] != pending["interrupt_id"]
+            assert (
+                await client.post(
+                    "/api/v1/auip/threads/id/resume",
+                    json={"interrupt_id": pending["interrupt_id"], "response": "2024"},
+                )
+            ).status_code == 409
+            completed = await client.post(
+                "/api/v1/auip/threads/id/resume",
+                json={"interrupt_id": second["interrupt_id"], "response": "12"},
+            )
+            assert completed.status_code == 200
+            result = completed.json()
+            assert result["pending_clarification"] is None
+            assert result["messages"] == [
+                {"role": "user", "content": "Start"},
+                {"role": "assistant", "content": "Which year?"},
+                {"role": "user", "content": "2024"},
+                {"role": "assistant", "content": "Which month?"},
+                {"role": "user", "content": "12"},
+                {"role": "assistant", "content": "Selected 2024-12"},
+            ]
+            assert (
+                await client.post(
+                    "/api/v1/auip/threads/id/resume",
+                    json={"interrupt_id": pending["interrupt_id"], "response": "2024"},
+                )
+            ).status_code == 409
 
 
 @pytest.mark.unit
