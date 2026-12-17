@@ -530,4 +530,4 @@ def _resolve_skill_dirs(skill_directories: list[str]) -> list[str]:
                     sources.append(str(sub))
                     skill_names = [sd.name for sd in sub_subdirs if (sd / "SKILL.md").is_file()]
                     logger.info("Skill source '{}': found {} skill(s): {}", sub, len(skill_names), skill_names)
-    return sources
+    return list(dict.fromkeys(sources))

@@ -228,7 +228,7 @@ Current docs index:
 | `docs/design/04_decision_models_system1.md` | Fast System 1 decision models (Clef, Laya, Jev, OpenAI), calibrated rubrics |
 | `docs/design/05_agent_harness_and_middleware.md` | Unified BaseHarness, event streaming, LangChain/DeerFlow adapters, PII/routing |
 | `docs/design/06_sandbox_and_codeact.md` | Sandbox isolation, Docker pre-warming, `ulimit core=0`, LibreOffice isolation |
-| `docs/design/07_workflow_engine_and_prefect.md` | Declarative workflows, `prefect-yaml`, DAG dependencies, route tables |
+| `docs/design/07_workflow_engine_and_prefect.md` | Python Prefect flows, configuration profiles, route tables |
 | `docs/design/08_document_processing_pipeline.md` | Multi-tier converter ladder (Docling, Mistral, MarkItDown), table preservation |
 | `docs/design/09_observability_and_trajectories.md` | NeMo Relay OTLP to Langfuse, ATOF TrajectoryStore, terminal TUI, evaluators |
 | `docs/core.md` | `LlmFactory`, `EmbeddingsFactory`, `EmbeddingsStore`, `LlmCache`, `ChainRegistry` |
@@ -240,7 +240,7 @@ Current docs index:
 | `docs/rag.md` | RAG deep-dive — `RetrieverFactory`, `ManagedRetriever`, hybrid search, agent tools |
 | `docs/markdownize.md` | Document conversion — Docling, Mistral OCR, MarkItDown profiles |
 | `docs/baml.md` | BAML structured extraction — setup, CLI, programmatic API |
-| `docs/workflows.md` | YAML-driven task orchestration, route tables, dispatcher |
+| `docs/workflows.md` | Python Prefect flows, configuration profiles, route tables |
 | `docs/prefect.md` | Prefect flows — ephemeral vs. server mode, available flows, workflow engine |
 | `docs/agents.md` | LangChain / DeerFlow agent profiles, config, and the shared harness layer |
 | `docs/harness.md` | `agents.harness` — `BaseHarness`, shared event model, adapters, middleware |

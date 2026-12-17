@@ -22,7 +22,7 @@ flowchart TD
     end
 
     subgraph Orchestration["2. Workflows & Pipelines"]
-        PREF["Prefect Task & Flow Orchestration (prefect-yaml)"]
+        PREF["Python Prefect Task & Flow Orchestration"]
         DSL["Rule-Selected Ingestion Routes & Dispatcher"]
         DOC["Document OCR & Markdownize Ladder (Docling, Mistral)"]
         RAG["BM25 + Dense Hybrid RAG Pipelines"]
@@ -203,7 +203,7 @@ For a didactic, deep-dive understanding of the internal architecture and design 
 4. **[Design 04: Fast System 1 Decision Models](docs/design/04_decision_models_system1.md)** — Sub-100ms non-autoregressive decision models (`Noul`, `Choice`, `Score`), OpenRouter, EdenAI, Laya, OpenAI, and batch auto-chunking.
 5. **[Design 05: Autonomous Agent Harness & Middleware](docs/design/05_agent_harness_and_middleware.md)** — Unified `BaseHarness`, event streaming, LangChain and DeerFlow adapters, Presidio PII redaction, and user context propagation.
 6. **[Design 06: Sandbox Isolation & Python CodeAct](docs/design/06_sandbox_and_codeact.md)** — `AioSandboxBackend` protocol, Docker OpenSandbox lifecycle, core dump elimination (`ulimit core=0`), LibreOffice concurrency isolation, and CodeAct execution.
-7. **[Design 07: Workflow Engine & Prefect-YAML Integration](docs/design/07_workflow_engine_and_prefect.md)** — Declarative YAML workflow DSL, standalone `prefect-yaml` engine, DAG dependencies, and rule-selected ingestion routing.
+7. **[Design 07: Python Workflows & Prefect](docs/design/07_workflow_engine_and_prefect.md)** — Python flows, typed configuration profiles, and rule-selected ingestion routing.
 8. **[Design 08: Document Processing Pipeline & Markdownization](docs/design/08_document_processing_pipeline.md)** — Converter ladder (Docling, Mistral OCR, MarkItDown), table preservation and splitting for RAG, BAML structured extraction.
 9. **[Design 09: Observability, Trajectories & Evaluation Architecture](docs/design/09_observability_and_trajectories.md)** — NeMo Relay OTLP telemetry to Langfuse, Agent Trajectory Observability Format (ATOF), terminal TUI explorer (`cli trajectory`), and Decision Model evaluators.
 10. **[Design 10: Agent-User Interaction Protocol (AUIP) & Multimodal Frontends](docs/design/10_agent_user_interaction_protocol.md)** — Decoupling agent execution from presentation: normalized AUIP events, NeMo Relay bridge, Rich/Streamlit renderers, and the standard AG-UI FastAPI gateway (`cli auip serve`) used by web clients.
@@ -972,7 +972,7 @@ genai_tk/
 ├── protocols/
 │   ├── auip/        # Agent-User Interaction Protocol: events, NeMo Relay bridge, AG-UI bridge + FastAPI server, renderers
 │   └── mcp/         # MCP server builder, agent-as-tool, adapters
-├── workflow/        # YAML workflow engine, Prefect flows, routing/dispatcher, markdownize, RAG, loaders
+├── workflow/        # Python Prefect flows, configuration profiles, routing, markdownize, RAG, loaders
 ├── webapp/          # Streamlit app: pages, UI components (harness workbench)
 ├── extra/           # NLP (spaCy/Presidio), BAML structured extraction, monitoring, markdownize converters, image analysis, KV store
 ├── config_mgmt/     # OmegaConf config manager, profiles, optional-feature checks

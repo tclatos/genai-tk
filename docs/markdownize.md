@@ -13,12 +13,12 @@ and the LibreOffice → PDF → OCR path are implementation details managed auto
 uv run cli workflow run markdownize --set sources=./docs --set md_output_dir=./md
 
 # Choose a profile
-uv run cli workflow run markdownize --preset fast  --set sources=./docs --set md_output_dir=./md
-uv run cli workflow run markdownize --preset best  --set sources=./docs --set md_output_dir=./md
-uv run cli workflow run markdownize --preset lighton --set sources=./docs --set md_output_dir=./md
-uv run cli workflow run markdownize --preset anydoc --set sources=./docs --set md_output_dir=./md
-uv run cli workflow run markdownize --preset llm --set sources=./docs --set md_output_dir=./md
-uv run cli workflow run markdownize --preset docling --set sources=./docs --set md_output_dir=./md
+uv run cli workflow run markdownize --set profile=fast --set sources=./docs --set md_output_dir=./md
+uv run cli workflow run markdownize --set profile=best --set sources=./docs --set md_output_dir=./md
+uv run cli workflow run markdownize --set profile=lighton --set sources=./docs --set md_output_dir=./md
+uv run cli workflow run markdownize --set profile=anydoc --set sources=./docs --set md_output_dir=./md
+uv run cli workflow run markdownize --set profile=llm --set sources=./docs --set md_output_dir=./md
+uv run cli workflow run markdownize --set profile=docling --set sources=./docs --set md_output_dir=./md
 ```
 
 ```python

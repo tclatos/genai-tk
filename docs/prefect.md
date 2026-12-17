@@ -9,11 +9,11 @@ Every Prefect flow benefits from observability, retries, and optional parallelis
 | Approach | When to use |
 |----------|-------------|
 | **`@flow`-decorated function** (standard Prefect) | Existing flows, custom logic, one-off scripts |
-| **YAML Workflow definition** | Multi-step pipelines, reusable parameterised workflows, scheduled runs |
+| **`WorkflowConfig` profile** | Typed configuration for a Python flow, CLI execution and deployments |
 
 Both approaches share the same **local Prefect server** managed by `cli prefect`.
 
-> **See also:** [workflows.md](workflows.md) — full DSL reference and how to build YAML pipelines.
+> **See also:** [workflows.md](workflows.md) — Python flows and YAML configuration profiles.
 
 ---
 
@@ -50,9 +50,8 @@ cli prefect stop
 cli prefect ui
 ```
 
-When `prefect.auto_start: true` (the default), the server is started automatically the first
-time a `cli workflow run` or `cli workflow serve` is executed — you do not need to start it
-manually.
+When `prefect.auto_start: true`, workflow execution starts the server automatically.
+For deployments, start the server before running `cli workflow serve`.
 
 ### Configuration
 
@@ -79,14 +78,14 @@ Markdown in a single call. Callers pick a **profile** (`fast` / `medium` / `best
 rather than individual converter flags.
 
 ```bash
-uv run cli workflow run markdownize --set base_dir=./docs --set output_dir=./md
-uv run cli workflow run markdownize --preset fast --set base_dir=./docs --set output_dir=./md
+uv run cli workflow run markdownize --set sources=./docs --set md_output_dir=./md
+uv run cli workflow run markdownize/fast --set sources=./docs --set md_output_dir=./md
 ```
 
 ```python
 from genai_tk.workflow.markdownize import markdownize_flow
 
-markdownize_flow(base_dir="./docs", output_dir="./md", profile="medium")
+markdownize_flow(sources="./docs", md_output_dir="./md", profile="medium")
 ```
 
 A `manifest.json` in the output directory tracks content hashes for incremental
@@ -101,7 +100,7 @@ Converts PowerPoint/Impress and Excel files to PDF via LibreOffice headless. Reu
 internally by the markdownize `via_pdf` path, but also runnable standalone.
 
 ```bash
-uv run cli workflow run office2pdf --set base_dir=./slides --set output_dir=./pdfs
+uv run cli workflow run office2pdf --set sources=./slides --set pdf_output_dir=./pdfs
 ```
 
 Requires LibreOffice: `sudo apt-get install libreoffice` or equivalent. Uses a
@@ -223,7 +222,7 @@ The DB path honours `PREFECT_SQLITE_DB` / `PREFECT_HOME`. Non-DB startup failure
 
 ---
 
-## Running YAML-Defined Workflows
+## Running Configured Python Workflows
 
 ### Via CLI (recommended)
 
@@ -234,7 +233,7 @@ uv run cli workflow list
 # Dry-run: see the execution plan without running
 uv run cli workflow run markdownize/docs --dry-run
 
-# Execute a workflow with a named preset
+# Execute a workflow with a named profile
 uv run cli workflow run markdownize/docs
 
 # Pass ad-hoc overrides
@@ -244,53 +243,17 @@ uv run cli workflow run markdownize --base-dir /data/pdfs --to /data/md
 uv run cli workflow run markdownize/docs --force
 ```
 
-### Via `PrefectFlowFactory` (programmatic)
+### From Python
 
 ```python
-from genai_tk.workflow import PrefectFlowFactory
+from genai_tk.workflow import resolve_workflow
 
-# Resolve + compile from config by workflow name / preset
-factory = PrefectFlowFactory.from_profile("markdownize/docs", values={"batch_size": 10})
-results = factory.run()  # execute immediately
-factory.serve(name="nightly-markdownize", cron="0 2 * * *")  # or serve
+cfg = resolve_workflow("markdownize/docs", cli_overrides={"batch_size": 10})
+result = cfg.execute()
 ```
 
-### Via `flow_from_yaml` (inline YAML — great for notebooks and scripts)
-
-`flow_from_yaml` parses a workflow **inline** and returns a standard Prefect `@flow` — no
-config directory needed.  Accepts a YAML **string**, a **`Path`**, or a **`dict`**:
-
-```python
-from genai_tk.workflow import flow_from_yaml
-
-YAML = """
-workflows:
-  convert_docs:
-    description: "PDF → Markdown"
-    run: genai_tk.workflow.markdownize.markdownize_flow
-    defaults:
-      base_dir: /data/pdfs
-      output_dir: /data/md
-      batch_size: 5
-"""
-
-flow = flow_from_yaml(YAML)
-flow()  # execute — visible in the Prefect UI
-```
-
-Multi-step, from a file:
-
-```python
-from pathlib import Path
-from genai_tk.workflow import flow_from_yaml
-
-flow = flow_from_yaml(
-    Path("config/workflows/my_pipeline.yaml"),
-    workflow_name="full_pipeline",
-    values={"batch_size": 10},
-)
-flow()
-```
+YAML configures Python flow parameters; it does not define a workflow graph.
+See [workflows.md](workflows.md) for authoring and profile discovery.
 
 ---
 
@@ -375,29 +338,11 @@ def my_file_flow(input_dir: str, output_dir: str, force: bool = False) -> None:
 
 ---
 
-## Exposing a `@flow` as a YAML Workflow Step
+## Exposing a `@flow` to the Workflow CLI
 
-Once you have a `@flow` function, expose it in YAML so it can be composed and run via CLI:
-
-```yaml
-# config/workflows/my_workflows.yaml
-workflows:
-  uppercase_files:
-    description: "Convert text files to uppercase"
-    run: myapp.my_flow.uppercase_flow
-    defaults:
-      input_dir: "${paths.data_root}/in"
-      output_dir: "${paths.data_root}/out"
-    params:
-      input_dir: {required: true}
-      output_dir: {required: true}
-```
-
-```bash
-uv run cli workflow run uppercase_files --base-dir ./texts --to ./output
-```
-
-See [workflows.md](workflows.md) for the full YAML DSL reference.
+Create a `WorkflowConfig` subclass pointing to the flow, then register its
+`_model` and profile values in the project configuration. Compose multiple
+steps in Python. See [workflows.md](workflows.md) for an example.
 
 ---
 
@@ -406,10 +351,8 @@ See [workflows.md](workflows.md) for the full YAML DSL reference.
 | Symbol | Module | Purpose |
 |--------|--------|---------|
 | `prefect_server()` | `genai_tk.utils.prefect_server` | Singleton — start / stop / configure the local server |
-| `PrefectFlowFactory` | `genai_tk.workflow` | Build and run a Prefect flow from a compiled workflow |
-| `PrefectFlowFactory.from_profile()` | `genai_tk.workflow` | Create factory from a workflow name/preset string |
-| `flow_from_yaml()` | `genai_tk.workflow` | Parse YAML inline and return a `@flow` object |
-| `WorkflowCompiler` | `genai_tk.workflow` | Compile a `WorkflowDefV2` into a `CompiledWorkflow` |
-| `execute_workflow()` | `genai_tk.workflow` | Execute a `ResolvedWorkflowInvocation` |
+| `WorkflowConfig` | `genai_tk.workflow` | Typed profile and Python flow association |
+| `resolve_workflow()` | `genai_tk.workflow` | Resolve a workflow profile and overrides |
+| `discover_workflows()` | `genai_tk.workflow` | Find built-in and configured workflows |
 
 

@@ -31,10 +31,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ### Removed
 
+- **Stale graph skills**: removed duplicate genai-graph skills from genai-tk; the authoritative copies are maintained by genai-graph.
 - **`cli init` and the built-in scaffolder** (`genai_tk/main/scaffolder.py`, `genai_tk/main/commands_init.py`, `genai_tk/templates/project/`): superseded by the Copier template above. `just new <path>` now calls the template's `genai-new` wrapper.
 
 ### Changed
 
+- **Package-backed agent skills**: the LangChain defaults and CodeAct example read toolkit runtime skills directly from the installed package. LangChain deep agents can combine package and project skill directories without keeping runtime copies; project skills retain precedence.
+- **Workflow documentation** now describes Python Prefect flows and typed configuration profiles rather than the removed YAML workflow engine.
 - **Colocated configuration, agent, and skill assets**: `:merge:` now accepts explicitly named YAML files outside `config/` while preserving normal profile overlays and provenance. The default unified agent loader consumes merged `agents:` / `agent_defaults:` sections, and CLI skill discovery/validation includes explicit `skills.directories` roots. `LinkMLProcessor(use_configured_llm_cache=True)` opts into the configured raw LLM response cache without changing global factory defaults; its separate parsed-object cache remains unchanged and is not safe for mutable inputs unless its key includes their content and execution context.
 - **CWD-independent package resources**: Extended `resolve_config_path()` to resolve `package:<importable-package>/<resource-path>` using the package resource resolver already used for skill roots. `LinkMLContract`, `resolve_linkml_contract()`, and configured prompts now accept package-local schema and prompt files without relying on the current working directory.
 - **Web Fetchers Relocated to `extra.markdownize`**: Moved `genai_tk/web/fetchers.py` to [genai_tk/extra/markdownize/web_fetcher.py](genai_tk/extra/markdownize/web_fetcher.py), collocating web-page-to-markdown extraction engines (`BsFetcher`, `TavilyFetcher`, `get_web_page_fetcher`) directly with the markdownize document conversion toolkit. Removed the empty `genai_tk/web/` directory and updated `web_page_flow` and unit tests.

@@ -71,7 +71,7 @@ flowchart TD
 
 | Guide | Description | Key Topics |
 |---|---|---|
-| [workflows.md](workflows.md) | **Workflow Engine** | YAML-driven task orchestration, step dependencies (`needs:`), CLI integration |
+| [workflows.md](workflows.md) | **Workflows** | Python Prefect flows, configuration profiles, CLI integration |
 | [prefect.md](prefect.md) | **Prefect Integration** | Writing Prefect flows, ephemeral vs server modes, background workers |
 | [markdownize.md](markdownize.md) | **Document Conversion** | PDF/Office conversion ladder: Mistral OCR → Docling → MarkItDown |
 | [linkml.md](linkml.md) | **LinkML Structured Extraction** | LinkML schemas, Pydantic v2 codegen & drift checks, OntoGPT prompts, hierarchical enum glossaries, 3-tier recovery |
@@ -105,7 +105,7 @@ flowchart TD
 | [design/04_decision_models_system1.md](design/04_decision_models_system1.md) | **Design 04: Decision Models (System 1)** | Calibrated `Noul`, `Choice`, `Score` classification, sub-100ms drivers |
 | [design/05_agent_harness_and_middleware.md](design/05_agent_harness_and_middleware.md) | **Design 05: Agent Harness & Middleware** | Unified `BaseHarness`, canonical event stream, PII & sensitivity routing |
 | [design/06_sandbox_and_codeact.md](design/06_sandbox_and_codeact.md) | **Design 06: Sandbox & Python CodeAct** | `AioSandboxBackend`, Docker pre-warming, `ulimit core=0`, LibreOffice isolation |
-| [design/07_workflow_engine_and_prefect.md](design/07_workflow_engine_and_prefect.md) | **Design 07: Workflows & Prefect-YAML** | Declarative YAML workflows, `prefect-yaml`, route tables, ingest dispatch |
+| [design/07_workflow_engine_and_prefect.md](design/07_workflow_engine_and_prefect.md) | **Design 07: Python Workflows & Prefect** | Python flows, configuration profiles, route tables, ingest dispatch |
 | [design/08_document_processing_pipeline.md](design/08_document_processing_pipeline.md) | **Design 08: Document Processing** | Converter ladder (Docling, Mistral, MarkItDown), table preservation, BAML |
 | [design/09_observability_and_trajectories.md](design/09_observability_and_trajectories.md) | **Design 09: Observability & Trajectories** | NeMo Relay OTLP to Langfuse, ATOF `TrajectoryStore`, terminal TUI |
 | [design/10_agent_user_interaction_protocol.md](design/10_agent_user_interaction_protocol.md) | **Design 10: AUIP & Multimodal Frontends** | AUIP events, NeMo Relay bridge, AG-UI server (`cli auip serve`), Rich/Streamlit/web clients |

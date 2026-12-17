@@ -18,6 +18,7 @@ agent_defaults:
   enable_file_system: true
   skills:
     directories:
+      - package:genai_tk/skills/runtime
       - ${paths.project}/skills
     trace_loading: true
   default_profile: simple  # profile chosen when -p is omitted (langchain side)

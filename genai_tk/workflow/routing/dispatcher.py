@@ -7,9 +7,7 @@ The dispatcher is the runtime counterpart of an :class:`IngestRouteTable`:
 2. Classify each item against the route table — first matching rule wins —
    and bucket items by ``(workflow, params)``.
 3. Fan out: one Prefect task per bucket, all submitted concurrently. Each task
-   resolves its workflow through the standard engine (``PrefectFlowFactory``),
-   so YAML workflows, presets and ``@workflow``-registered callables are all
-   valid routing targets, and runs it as a subflow.
+   runs a resolved ``WorkflowConfig`` or an imported dotted callable.
 4. Fan in: merge bucket results into a single summary.
 
 Routed workflows must accept ``sources: list[str]`` and ``md_output_dir: str``

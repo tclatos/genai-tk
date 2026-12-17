@@ -1,6 +1,6 @@
 """Reusable 'run a workflow and show live Prefect progress' Streamlit component.
 
-Runs a genai-tk YAML workflow in a background thread (so the Streamlit main thread
+Runs a configured Python workflow in a background thread (so the Streamlit main thread
 remains free to re-render) while polling the Prefect API for task states.  The
 live progress panel renders as a Streamlit fragment that re-renders itself while
 the workflow runs, keeping the rest of the page interactive.
@@ -12,7 +12,7 @@ Usage in any Streamlit page::
     runner = WorkflowRunner(key="my_workflow")
     if runner.idle:
         if st.button("Run workflow"):
-            runner.start("my_workflow_name", values={"source_dir": "/some/path"})
+            runner.start("markdownize", values={"sources": "/some/path", "md_output_dir": "/output"})
             st.rerun()
 
     runner.render_progress()
@@ -141,7 +141,7 @@ class WorkflowRunner:
         values: dict[str, Any] | None = None,
         max_workers: int = 4,
     ) -> None:
-        """Launch a named YAML workflow in a background thread.
+        """Launch a configured Python workflow in a background thread.
 
         Args:
             workflow_or_profile: Workflow name or ``workflow/profile`` string.
@@ -169,7 +169,7 @@ class WorkflowRunner:
         """Launch a pre-built Prefect ``@flow`` function in a background thread.
 
         Use this when you have a Prefect flow object directly (e.g. a demo or
-        test flow) and don't need to go through the YAML workflow engine.
+        test flow) and don't need a workflow configuration profile.
 
         Args:
             flow_fn: A Prefect ``@flow``-decorated callable.

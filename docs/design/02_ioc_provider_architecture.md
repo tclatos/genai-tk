@@ -36,7 +36,7 @@ flowchart TD
         CONF_PROV["providers.yaml\nchat_class: genai_tk.core.providers.chat.OpenAIChat"]
         CONF_CLI["app_conf.yaml\ncli.commands: [genai_graph.core.commands_docgraph.DocGraphCommands]"]
         CONF_CONV["markdownize.yaml\nclass: genai_tk.workflow.markdownize.docling.DoclingConverter"]
-        CONF_WF["workflows.yaml\nuses: genai_tk.workflow.markdownize.markdownize_flow"]
+        CONF_WF["workflows.yaml\n_model: genai_tk.workflow.config.MarkdownizeWorkflowConfig"]
     end
 
     subgraph Resolver["ImportResolver (Dynamic Loader)"]
@@ -49,7 +49,7 @@ flowchart TD
         REG_LLM["Model Factories (LlmFactory, DecisionModelFactory)"]
         REG_CLI["Typer CLI Root Command App"]
         REG_CONV["ConverterFactory (Docling, Mistral, MarkItDown)"]
-        REG_WF["Prefect Workflow Task Graph (prefect-yaml)"]
+        REG_WF["Python Prefect workflows"]
     end
 
     Config --> PARSE
@@ -145,35 +145,20 @@ ui:
 
 The webapp resolves `genai_tk://` paths dynamically to the installed library resources via `importlib.resources`, allowing downstream applications to reuse production UI workbenches without copying files.
 
-### D. Workflow Orchestration Steps (`config/workflows/*.yaml`)
-Workflows compiled by `prefect-yaml` declare step tasks as Python callable paths:
+### D. Python Workflow Configuration (`config/workflows.yaml`)
+Workflow profiles declare a `WorkflowConfig` model. The model supplies the
+Python flow path and validates its parameters:
 
 ```yaml
-workflows:
-  full_ingestion_pipeline:
-    description: "Multi-stage document conversion and knowledge graph construction"
-    steps:
-      - id: office_to_pdf
-        uses: genai_tk.extra.office2pdf_prefect_flow.office2pdf_flow
-        inputs:
-          root_dir: "${profile.raw_dir}"
-          output_dir: "${profile.pdf_dir}"
-
-      - id: convert_to_markdown
-        uses: genai_tk.workflow.markdownize.markdownize_flow
-        needs: [office_to_pdf]
-        inputs:
-          root_dir: "${profile.pdf_dir}"
-          output_dir: "${profile.md_dir}"
-
-      - id: build_graph
-        uses: genai_graph.orchestration.workflow_steps.kg_create_step
-        needs: [convert_to_markdown]
-        inputs:
-          config_name: "${profile.kg_config}"
+markdownize:
+  _model: genai_tk.workflow.config.MarkdownizeWorkflowConfig
+  default:
+    sources: "${paths.data_root}"
+    md_output_dir: "${paths.data_root}/markdown"
 ```
 
-Independent step implementations remain decoupled from the workflow engine and can be executed as standalone Python functions, Prefect flows, or workflow steps.
+Flow composition and task dependencies are implemented in Python. See
+[workflows.md](../workflows.md).
 
 ### E. Document Converters (`config/markdownize.yaml`)
 Document conversion engines are registered in `config/markdownize.yaml`:

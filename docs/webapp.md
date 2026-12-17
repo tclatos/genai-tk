@@ -227,7 +227,7 @@ The `WorkflowRunner` component executes Prefect workflows in a background thread
 ### Basic Usage
 
 ```python
-from genai_tk.utils.streamlit.workflow_runner import WorkflowRunner
+from genai_tk.ui.streamlit.utils.workflow_runner import WorkflowRunner
 import streamlit as st
 
 runner = WorkflowRunner(key="my_runner")
@@ -259,11 +259,11 @@ if runner.completed:
 
 ### Two Ways to Run Workflows
 
-**1. YAML workflow via `start()`:**
+**1. Configured Python workflow via `start()`:**
 ```python
 runner.start(
-    "markdownize_and_merge",  # workflow name from config/workflows/
-    values={"source_dir": "/path/to/docs"},  # override defaults
+    "markdownize",
+    values={"sources": "/path/to/docs", "md_output_dir": "/path/to/md"},
 )
 ```
 
@@ -284,7 +284,7 @@ def my_flow():
     return fetch_data()
 
 
-runner.start_flow(my_flow)  # no YAML config needed
+runner.start_flow(my_flow)  # no workflow profile needed
 ```
 
 ### Progress Display
@@ -299,7 +299,7 @@ The `render_progress()` method shows:
 - **Deduplication** — fan-out tasks (`process_item-0`, `process_item-1`, …) appear as a single `process_item` line
 
 The component automatically:
-- Polls Prefect REST API every 2 seconds (configurable: `rerun_interval=`)
+- Polls Prefect REST API every 2 seconds (configurable with `poll_interval` on the runner)
 - Calls `st.rerun()` to refresh the display
 - Syncs background-thread state into `session_state` before each poll
 

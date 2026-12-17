@@ -71,14 +71,14 @@ if runner.running:
     st.info("Running…")
 ```
 
-**`start(workflow_name, values=None, max_workers=4)`** — Launch a named YAML workflow.
+**`start(workflow_or_profile, values=None, max_workers=4)`** — Launch a configured Python workflow.
 
 ```python
-runner.start("markdownize", values={"source_dir": "/data/docs"})
+runner.start("markdownize", values={"sources": "/data/docs", "md_output_dir": "/data/md"})
 st.rerun()  # trigger a rerun so render_progress can poll
 ```
 
-**`start_flow(flow_fn)`** — Launch a Prefect `@flow` function directly (no YAML config).
+**`start_flow(flow_fn)`** — Launch a Prefect `@flow` function directly (no workflow profile).
 
 ```python
 from prefect import flow, task
@@ -106,17 +106,17 @@ if st.button("Start over"):
     st.rerun()
 ```
 
-**`render_progress(auto_rerun=True, rerun_interval=2.0)`** — Display live progress in `st.status` container.
+**`render_progress()`** — Display live progress in a Streamlit container.
 
 When running, automatically:
-- Polls Prefect API for task/flow state every `rerun_interval` seconds
+- Polls Prefect API for task/flow state using the runner's `poll_interval`
 - Calls `st.rerun()` to refresh the display
 - Shows accumulated task trace (Running + Completed tasks; Pending tasks hidden)
 - Deduplicates fan-out task names (e.g., all `process_item-*` variants show as one row)
 
 ```python
 if not runner.idle:
-    runner.render_progress(auto_rerun=True, rerun_interval=2.0)
+    runner.render_progress()
 ```
 
 ---

@@ -109,6 +109,7 @@ agents:
     harness: langchain
     type: deep
     skill_directories:
+      - package:genai_tk/skills/runtime
       - ${paths.project}/skills/custom
 
 # DeerFlow agent (any mode)
@@ -121,6 +122,10 @@ agents:
     skill_directories:
       - ${paths.project}/skills/custom
 ```
+
+Package sources follow the installed package version; editable installs follow
+the checkout. DeerFlow package skill visibility needs further integration work.
+Use `cli skills sync` when an external editor needs project-local copies.
 
 ## Format Rules (skills.sh compatible)
 

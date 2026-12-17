@@ -15,7 +15,7 @@ This directory contains research studies, comparative evaluations of external fr
 | [cloud_agent_architectures_ms_aws_gcp.md](cloud_agent_architectures_ms_aws_gcp.md) | **Cloud Enterprise Architectures** | Reference patterns for Graph Navigation, Code Sandboxing, and Multi-Agent Orchestration across Azure, AWS, and GCP |
 | [azure_foundry_hosted_agents.md](azure_foundry_hosted_agents.md) | **Azure Foundry Viability** | Technical assessment of Microsoft Azure AI Foundry hosted agents and SDK trade-offs |
 | [nemoclaw_harness_assessment.md](nemoclaw_harness_assessment.md) | **Harness Architecture Assessment** | Comparative assessment of NemoClaw vs DeerFlow for genai-tk unified harness (DeerFlow selected; NemoClaw not integrated) |
-| [workflow_dsl_vs_kestra.md](workflow_dsl_vs_kestra.md) | **Workflow Engine Comparison** | Comparative study of GenAI-TK YAML workflow DSL vs Kestra orchestration (Kestra not adopted; prefect-yaml created) |
+| [workflow_dsl_vs_kestra.md](workflow_dsl_vs_kestra.md) | **Workflow Engine Comparison (Historical)** | Comparison of the former YAML workflow DSL with Kestra; neither is the current workflow implementation |
 | [sandbox_bot_detection.md](sandbox_bot_detection.md) | **Bot Detection & Browser Sandbox** | Diagnostic investigation of third-party login redirects and bot detection blockers in Docker/OpenSandbox |
 | [codebase_audit_2026-09.md](codebase_audit_2026-09.md) | **Codebase Quality & Security Audit** | Comprehensive static analysis audit covering security, performance, and maintainability |
 | [windows_portability_study.md](windows_portability_study.md) | **Windows Portability & Feasibility** | Technical feasibility, gap analysis, and roadmap for running genai-tk natively under Windows |
@@ -31,7 +31,7 @@ This directory contains research studies, comparative evaluations of external fr
 ## Promoted & Implemented Specifications
 
 - **Telemetry, Trajectories & Evaluation**: Formerly an exploratory study, now fully implemented (NeMo Relay OTLP to Langfuse, Decision Model evaluators, ATOF TrajectoryStore) and documented in [docs/design/09_observability_and_trajectories.md](../design/09_observability_and_trajectories.md).
-- **Workflow Engine & Prefect-YAML**: Workflow orchestration delegated to standalone `prefect-yaml`, documented in [docs/design/07_workflow_engine_and_prefect.md](../design/07_workflow_engine_and_prefect.md).
+- **Python Workflows & Prefect**: The current architecture is documented in [docs/design/07_workflow_engine_and_prefect.md](../design/07_workflow_engine_and_prefect.md).
 - **Enterprise Access Control**: Implemented in `genai-graph` and documented in [genai-graph design 03](../../genai-graph/docs/design/03_access_control_and_security_trimming.md).
 
 ---

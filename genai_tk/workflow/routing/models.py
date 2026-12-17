@@ -2,7 +2,7 @@
 
 Generalizes the markdownize profile pattern one level up: instead of selecting
 a converter inside a single flow, an :class:`IngestRouteTable` selects a whole
-**workflow** (YAML-defined or ``@workflow``-registered) per source item.
+**workflow** (a configured Python flow or dotted callable) per source item.
 
 A route table is evaluated for each source item — a file path or a URL string —
 and the winning workflow name plus its parameters are returned.

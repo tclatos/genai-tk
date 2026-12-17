@@ -38,8 +38,16 @@ agents:
       - genai_tk.agents.tools.langchain.search_tools_factory.create_search_function:
           verbose: true          # extra keys become constructor/factory kwargs
     skill_directories:
+      - package:genai_tk/skills/runtime
       - ${paths.project}/skills
 ```
+
+For toolkit-managed runtime skills, prefer `package:<importable-package>/<tier-path>`
+over project copies; use `skills.yaml` and `cli skills sync` when an editor needs
+local files. LangChain `type: react` does not load skills. DeerFlow package
+skill visibility needs further integration work.
+Bundled LangChain defaults load package runtime skills before project skills;
+an explicit `skill_directories` list replaces the defaults.
 
 Tool specs are defined as bare qualified names or single-key dicts with kwargs
 (see `genai_tk/agents/tools/tool_specs.py`); the toolkit automatically determines

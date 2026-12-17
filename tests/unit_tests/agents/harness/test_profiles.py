@@ -119,6 +119,27 @@ def test_unified_loader_exposes_deerflow_profiles_unchanged() -> None:
     assert wb.tool_groups == ["web"]
 
 
+def test_unified_loader_resolves_inherited_package_skill_sources(tmp_path: Path) -> None:
+    source = tmp_path / "agents.yaml"
+    source.write_text(
+        "agent_defaults:\n  skills:\n    directories:\n      - package:genai_tk/skills/runtime\n"
+        "agents:\n  example:\n    harness: langchain\n    type: deep\n",
+        encoding="utf-8",
+    )
+
+    profiles, _, _ = load_agent_profiles(str(source))
+    skills_dir = Path(profiles["example"].skill_directories[0])
+    assert (skills_dir / "browser-automation" / "SKILL.md").is_file()
+
+
+def test_bundled_deep_profile_inherits_package_and_project_skill_sources() -> None:
+    profiles, _, _ = load_agent_profiles(str(_BUNDLED_AGENTS_DIR))
+
+    sources = profiles["Privacy-Safe Research"].skill_directories
+    assert (Path(sources[0]) / "browser-automation" / "SKILL.md").is_file()
+    assert Path(sources[1]) == _BUNDLED_AGENTS_DIR.parents[2] / "skills"
+
+
 def test_chinook_sql_tool_config_loads_database_tool() -> None:
     """The SQL factory receives its config object and creates the database tool."""
     profiles, _defaults, _ = load_agent_profiles(str(_BUNDLED_AGENTS_DIR))

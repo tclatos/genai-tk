@@ -150,7 +150,8 @@ The installed skill is recorded in `skills.yaml` with the git SHA for reproducib
 
 ## Wiring Skills to Agents
 
-In your unified agent profile config (`config/agents.yaml`):
+Use package directories directly for runtime skills instead of syncing copies
+into the project. In your unified agent profile config (`config/agents.yaml`):
 
 ```yaml
 agents:
@@ -160,6 +161,8 @@ agents:
     type: deep
     llm: default
     skill_directories:
+      - package:genai_tk/skills/runtime
+      # - package:genai_graph/skills/runtime  # when genai-graph is installed
       - ${paths.project}/skills/custom
       - ${paths.project}/skills/community
 ```
@@ -175,6 +178,21 @@ agents:
     available_skills:
       - my-domain  # optional filter; omit to expose all
 ```
+
+Package paths resolve from the installed importable package (or the live source
+for an editable install); each tier exposes all its skills. LangChain `react`
+profiles do not load runtime skills. Missing package references are logged and
+skipped. Package skills in DeerFlow need further integration work: they may not
+be visible when a user also has personal skills.
+
+The bundled LangChain defaults include toolkit runtime skills and then project
+skills, so project skills with the same name take precedence. An explicit
+profile `skill_directories` list replaces those defaults.
+
+These settings apply to toolkit agents. Editors such as Copilot may require
+project-local files: use `skills.yaml` and `cli skills sync` for those copies,
+with `include` and `exclude` to select skills. To include locally customized
+runtime skills outside `skills/custom`, add their directory explicitly.
 
 ## Sharing Your Skills
 

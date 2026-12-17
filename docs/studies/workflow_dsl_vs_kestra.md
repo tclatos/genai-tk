@@ -1,5 +1,8 @@
 # GenAI-TK Workflow DSL vs Kestra
 
+> Historical study: the YAML workflow DSL described below has been removed.
+> See [Python workflows](../workflows.md) for the current implementation.
+
 ## Purpose
 
 This note compares the current GenAI-TK workflow DSL, as implemented on top of Prefect, with Kestra as an orchestration platform.

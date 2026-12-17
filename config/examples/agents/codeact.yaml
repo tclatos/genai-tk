@@ -72,7 +72,7 @@ agents:
           executor_type: local
 
     skill_directories:
-      - ${paths.project}/skills/runtime
+      - package:genai_tk/skills/runtime
       - ${paths.project}/skills/custom
 
     enable_planning: true

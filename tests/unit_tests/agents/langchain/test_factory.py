@@ -518,6 +518,26 @@ def test_resolve_skill_dirs_package_reference_resolves_inside_installed_library(
     assert any(s.endswith("runtime") for s in sources)
 
 
+def test_resolve_skill_dirs_deduplicates_package_and_parent_directory() -> None:
+    runtime = Path(_resolve_skill_dirs(["package:genai_tk/skills/runtime"])[0])
+
+    sources = _resolve_skill_dirs(["package:genai_tk/skills/runtime", str(runtime.parent)])
+
+    assert sources.count(str(runtime)) == 1
+
+
+def test_resolve_skill_dirs_keeps_project_override_after_package_source(tmp_path: Path) -> None:
+    local = tmp_path / "custom"
+    (local / "my-skill").mkdir(parents=True)
+    (local / "my-skill" / "SKILL.md").write_text("local")
+    runtime = _resolve_skill_dirs(["package:genai_tk/skills/runtime"])[0]
+
+    sources = _resolve_skill_dirs([runtime, str(local), str(Path(runtime).parent)])
+
+    assert sources.count(runtime) == 1
+    assert sources.index(runtime) < sources.index(str(local))
+
+
 def test_resolve_skill_dirs_drops_unresolvable_package_reference() -> None:
     assert _resolve_skill_dirs(["package:no_such_pkg_zzz/skills"]) == []
 
