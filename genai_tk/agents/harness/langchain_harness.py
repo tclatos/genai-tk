@@ -261,6 +261,14 @@ def _translate_langchain_event(
     data = ev.get("data", {}) or {}
     run_id = ev.get("run_id", "")
 
+    if event_type in {"on_chat_model_stream", "on_chat_model_end"} and ev.get("metadata", {}).get(
+        "lc_subagent_tool_call_id"
+    ):
+        usage = getattr(data.get("output"), "usage_metadata", None)
+        if usage:
+            return [UsageEvent(input_tokens=usage.get("input_tokens", 0), output_tokens=usage.get("output_tokens", 0))]
+        return []
+
     if event_type == "on_chain_stream" and not ev.get("parent_ids"):
         from langgraph.types import Interrupt
 
@@ -309,8 +317,15 @@ def _translate_langchain_event(
         ]
 
     if event_type == "on_tool_end":
+        from langchain_core.messages import ToolMessage
+        from langgraph.types import Command
+
         output = data.get("output")
         content = getattr(output, "content", None)
+        if ev.get("name") == "write_todos" and isinstance(output, Command) and isinstance(output.update, dict):
+            messages = output.update.get("messages")
+            if isinstance(messages, list) and len(messages) == 1 and isinstance(messages[0], ToolMessage):
+                content = messages[0].content
         if content is None:
             content = str(output) if output is not None else ""
         return [

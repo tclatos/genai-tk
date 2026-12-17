@@ -141,6 +141,45 @@ async def test_artifacts_and_hitl_events() -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
+async def test_todos_and_delegation_follow_matching_tool_results() -> None:
+    async def stream():
+        yield ToolCallEvent(
+            tool_name="write_todos",
+            call_id="todos",
+            args={"todos": [{"content": "Research", "status": "in_progress"}]},
+        )
+        yield ToolCallEvent(tool_name="task", call_id="task1", args={"subagent_type": "researcher"})
+        yield ToolResultEvent(tool_name="write_todos", call_id="todos", content="Updated todo list to [...]")
+        yield ToolResultEvent(tool_name="task", call_id="task1", content="Done")
+        yield EndEvent()
+
+    events = [ev async for ev in harness_events_to_ag_ui(stream(), thread_id="t", run_id="r")]
+    custom = [ev for ev in events if isinstance(ev, CustomEvent)]
+    assert [(ev.name, ev.value) for ev in custom] == [
+        ("subagent", {"call_id": "task1", "status": "running", "agent": "researcher", "description": ""}),
+        ("todos", {"todos": [{"content": "Research", "status": "in_progress"}]}),
+        ("subagent", {"call_id": "task1", "status": "finished"}),
+    ]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_failed_todo_tool_does_not_update_plan() -> None:
+    async def stream():
+        yield ToolCallEvent(
+            tool_name="write_todos",
+            call_id="todos",
+            args={"todos": [{"content": "Research", "status": "pending"}]},
+        )
+        yield ToolResultEvent(tool_name="write_todos", call_id="todos", content="Error: denied")
+        yield EndEvent()
+
+    events = [ev async for ev in harness_events_to_ag_ui(stream(), thread_id="t", run_id="r")]
+    assert not any(isinstance(ev, CustomEvent) and ev.name == "todos" for ev in events)
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
 async def test_error_handling() -> None:
     async def stream():
         yield TokenEvent(text="Starting...")

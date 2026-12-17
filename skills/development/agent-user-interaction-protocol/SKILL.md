@@ -135,6 +135,12 @@ the response is the updated thread detail when the resumed run finishes, not a s
 can restore and answer pending questions. Multiple simultaneous interrupts, action/approval
 payloads, and DeerFlow resume are unsupported. Pending session state is lost on restart.
 
+The AG-UI bridge publishes `todos` custom events only after successful `write_todos` results,
+and `subagent` running/finished events around `task` or `batch_task` calls. The client displays
+them without claiming success and does not restore them from history. A profile must enable
+the relevant tools; DeerFlow subagent reporting is not yet verified. These events are not
+provided by the canonical AUIP stream.
+
 ### 3. Dedicated React Web Client (`auip-client`)
 
 A complete reference web client is available in `/home/tcl/prj/auip-client`:

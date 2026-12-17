@@ -1,6 +1,7 @@
 """Offline contract test for the real embedded DeerFlow runtime."""
 
 import importlib
+import json
 from pathlib import Path
 
 import httpx
@@ -34,7 +35,24 @@ async def test_embedded_deerflow_preserves_two_turns_offline(tmp_path: Path, mon
         def bind_tools(self, tools, **kwargs):
             return self
 
-    model = ToolModel(responses=[AIMessage(content="first answer"), AIMessage(content="second answer")])
+    model = ToolModel(
+        responses=[
+            AIMessage(content="first answer"),
+            AIMessage(content="second answer"),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "write_todos",
+                        "args": {"todos": [{"content": "Research", "status": "in_progress"}]},
+                        "id": "plan-1",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(content="planned answer"),
+        ]
+    )
     monkeypatch.setattr(deerflow_client, "create_chat_model", lambda **kwargs: model)
     monkeypatch.setattr(embedded, "_get_checkpointer_db_path", lambda: tmp_path / "checkpoints.db")
     monkeypatch.setattr(embedded, "_DFStreamEvent", None)
@@ -58,7 +76,7 @@ async def test_embedded_deerflow_preserves_two_turns_offline(tmp_path: Path, mon
         config_dir=str(tmp_path), skill_directories=[str(skills)], mcp_server_names=[]
     )
     client = embedded.EmbeddedDeerFlowClient(config_path=config_path, available_skills=set())
-    profile = DeerFlowProfile(name="offline")
+    profile = DeerFlowProfile(name="offline", plan_mode=True)
     harness = DeerFlowHarness(profile)
     harness._client = client
     harness._profile = profile
@@ -105,3 +123,19 @@ async def test_embedded_deerflow_preserves_two_turns_offline(tmp_path: Path, mon
                 ("human", "second question"),
                 ("ai", "second answer"),
             ]
+            response = await api.post(
+                "/agent?profile=offline",
+                json={
+                    "threadId": "offline-test",
+                    "runId": "plan",
+                    "messages": [{"id": "plan-question", "role": "user", "content": "Plan the work"}],
+                },
+            )
+            events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+            assert response.status_code == 200 and not any(event.get("type") == "RUN_ERROR" for event in events)
+            assert any(event.get("delta") == "planned answer" for event in events)
+            assert any(
+                event.get("name") == "todos"
+                and event["value"] == {"todos": [{"content": "Research", "status": "in_progress"}]}
+                for event in events
+            )

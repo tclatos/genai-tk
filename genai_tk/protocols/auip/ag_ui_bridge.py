@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import AsyncIterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from ag_ui.core import (
     BaseEvent,
@@ -33,9 +33,18 @@ from ag_ui.core import (
     ToolCallStartEvent,
 )
 from loguru import logger
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 if TYPE_CHECKING:
     from genai_tk.agents.harness.events import HarnessEvent
+
+
+class _TodoItem(BaseModel):
+    content: str
+    status: Literal["pending", "in_progress", "completed"]
+
+
+_TODO_LIST = TypeAdapter(list[_TodoItem])
 
 
 def _gen_id(prefix: str) -> str:
@@ -97,6 +106,8 @@ async def harness_events_to_ag_ui(
     current_reasoning_id: str | None = None
     active_step: str | None = None
     had_error = False
+    pending_todos: dict[str, list[_TodoItem]] = {}
+    subagent_calls: set[str] = set()
 
     try:
         async for event in event_stream:
@@ -159,6 +170,23 @@ async def harness_events_to_ag_ui(
                     current_reasoning_id = None
 
                 call_id = event.call_id or _gen_id("call")
+                if event.tool_name == "write_todos" and event.call_id:
+                    try:
+                        pending_todos[event.call_id] = _TODO_LIST.validate_python(event.args.get("todos"))
+                    except ValidationError:
+                        logger.warning("Ignoring invalid todo list from tool call {}", event.call_id)
+                if event.tool_name in {"task", "batch_task"} and event.call_id:
+                    subagent_calls.add(event.call_id)
+                    yield CustomEvent(
+                        type=EventType.CUSTOM,
+                        name="subagent",
+                        value={
+                            "call_id": event.call_id,
+                            "status": "running",
+                            "agent": str(event.args.get("subagent_type") or event.tool_name),
+                            "description": str(event.args.get("description") or ""),
+                        },
+                    )
                 yield ToolCallStartEvent(
                     type=EventType.TOOL_CALL_START,
                     tool_call_id=call_id,
@@ -186,6 +214,20 @@ async def harness_events_to_ag_ui(
                     content=event.content,
                     role="tool",
                 )
+                todos = pending_todos.pop(event.call_id, None)
+                if todos is not None and event.content.startswith("Updated todo list to "):
+                    yield CustomEvent(
+                        type=EventType.CUSTOM,
+                        name="todos",
+                        value={"todos": [todo.model_dump() for todo in todos]},
+                    )
+                if event.call_id in subagent_calls:
+                    subagent_calls.remove(event.call_id)
+                    yield CustomEvent(
+                        type=EventType.CUSTOM,
+                        name="subagent",
+                        value={"call_id": event.call_id, "status": "finished"},
+                    )
 
             # 5. Cognitive Steps / Node Transitions
             elif isinstance(event, NodeEvent):

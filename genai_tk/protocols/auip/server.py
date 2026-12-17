@@ -544,6 +544,8 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
                     capabilities=ProfileCapabilities(
                         uploads=files_supported,
                         artifacts=files_supported,
+                        todos=p.harness in {"langchain", "deerflow"},
+                        subagents=p.harness == "langchain" and p.kind == "DeepAgent",
                         thread_history=(
                             active_settings.thread_history_enabled
                             and (

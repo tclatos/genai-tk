@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 import httpx
 import pytest
@@ -49,7 +50,7 @@ async def test_profiles_endpoint(test_app) -> None:
         assert len(data) > 0
         keys = [p["key"] for p in data]
         assert "research" in keys or "browser_agent" in keys or "fake" in keys
-        assert all(not enabled for profile in data for enabled in profile["capabilities"].values())
+        assert all(not profile["capabilities"]["thread_history"] for profile in data)
 
 
 @pytest.mark.unit
@@ -179,6 +180,11 @@ async def test_history_capability_is_conservative(monkeypatch) -> None:
             "deep": True,
             "deer": False,
         }
+        assert {p["key"]: p["capabilities"]["subagents"] for p in profiles} == {
+            "react": False,
+            "deep": True,
+            "deer": False,
+        }
 
 
 @pytest.mark.unit
@@ -264,6 +270,82 @@ async def test_real_graph_clarification_resumes_only_with_matching_id(monkeypatc
                     json={"interrupt_id": pending["interrupt_id"], "response": "2024"},
                 )
             ).status_code == 409
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_real_deepagent_plan_and_subagent_events(monkeypatch) -> None:
+    from deepagents import create_deep_agent
+    from langchain.agents.middleware import TodoListMiddleware
+    from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+    from langchain_core.messages import AIMessage
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from genai_tk.agents.harness.langchain_harness import LangChainHarness
+    from genai_tk.agents.langchain.config import AgentProfileConfig
+
+    class ToolModel(FakeMessagesListChatModel):
+        model_name: str = "offline-fake"
+
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+    model = ToolModel(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "write_todos",
+                        "args": {"todos": [{"content": "Research", "status": "in_progress"}]},
+                        "id": "plan",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "task",
+                        "args": {"description": "Find a fact", "subagent_type": "general-purpose"},
+                        "id": "delegate",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(content="A fact"),
+            AIMessage(content="Finished"),
+        ]
+    )
+    profile = AgentProfileConfig(name="test", type="deep")
+    harness = LangChainHarness(profile)
+    harness._agent = create_deep_agent(model=model, middleware=[TodoListMiddleware()], checkpointer=InMemorySaver())
+    monkeypatch.setattr("genai_tk.protocols.auip.server.lookup_profile", lambda _: profile)
+    monkeypatch.setattr("genai_tk.protocols.auip.server.create_harness", lambda *args, **kwargs: harness)
+    app = create_app(AuipServerSettings(thread_history_enabled=True), tasks={})
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as api:
+            response = await api.post(
+                "/agent?profile=test",
+                json={
+                    "threadId": "deep-plan",
+                    "runId": "run",
+                    "messages": [{"id": "question", "role": "user", "content": "Plan and delegate"}],
+                },
+            )
+            events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+            assert not any(event.get("type") == "RUN_ERROR" for event in events)
+            assert (
+                "".join(event["delta"] for event in events if event.get("type") == "TEXT_MESSAGE_CONTENT") == "Finished"
+            )
+            assert any(event.get("name") == "todos" for event in events), [
+                event for event in events if event.get("type") == "TOOL_CALL_RESULT"
+            ]
+            subagent_events = [event["value"] for event in events if event.get("name") == "subagent"]
+            assert [event["status"] for event in subagent_events] == ["running", "finished"]
+            assert subagent_events[0]["agent"] == "general-purpose"
+            assert subagent_events[0]["call_id"] == subagent_events[1]["call_id"]
 
 
 @pytest.mark.unit
