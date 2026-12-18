@@ -75,6 +75,32 @@ async def test_profiles_endpoint(test_app) -> None:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
+async def test_profiles_report_explicit_and_default_llm(fake_llm_id, monkeypatch) -> None:
+    from genai_tk.core.factories.llm_factory import LlmFactory
+
+    monkeypatch.setattr(
+        "genai_tk.protocols.auip.server.list_harness_profiles",
+        lambda: [
+            HarnessProfileRef(key="explicit", name="Explicit", harness="langchain", llm=fake_llm_id),
+            HarnessProfileRef(key="default", name="Default", harness="langchain"),
+            HarnessProfileRef(key="automatic", name="Automatic", harness="deerflow"),
+            HarnessProfileRef(key="unresolved", name="Unresolved", harness="langchain", llm="invalid-test-llm"),
+        ],
+    )
+    app = create_app(AuipServerSettings())
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/profiles")
+    assert response.status_code == 200
+    assert {profile["key"]: profile["llm"] for profile in response.json()} == {
+        "explicit": LlmFactory.resolve_llm_identifier(fake_llm_id),
+        "default": LlmFactory.resolve_llm_identifier("default"),
+        "automatic": None,
+        "unresolved": "invalid-test-llm",
+    }
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
 async def test_tasks_only_offer_available_matching_harnesses(monkeypatch) -> None:
     monkeypatch.setattr(
         "genai_tk.protocols.auip.server.list_harness_profiles",

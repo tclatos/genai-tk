@@ -118,7 +118,12 @@ AUIP enables a single agent backend to serve diverse client form factors:
   - `POST /agent`: Standard AG-UI Server-Sent Events endpoint consumed out-of-the-box by `@assistant-ui/react-ag-ui` and `@ag-ui/client`.
   - `POST /api/v1/auip/stream`: Canonical AUIP SSE endpoint.
   - `GET /tasks`: Configured task presets and their available harness-to-profile mappings.
-  - `GET /profiles`: Enumerate discoverable agent profiles across LangChain and DeerFlow.
+  - `GET /profiles`: Enumerate discoverable agent profiles across LangChain and DeerFlow,
+    including their resolved `llm` identifier (profile override or LangChain configured default).
+    DeerFlow profiles without an explicit LLM return `null` rather than assuming
+    their automatic model selection matches the LangChain default.
+    If resolution is unavailable, the configured identifier is returned, or `null`
+    when no explicit identifier is available; the server logs a warning.
   - `GET /health`: Liveness probe.
 - **Dedicated Web Client**: [auip-client](/home/tcl/prj/auip-client), a modern React + Vite + TypeScript web interface built with `@assistant-ui/react` and `@assistant-ui/react-ag-ui`, featuring real-time token streaming, collapsible chain-of-thought blocks, tool call inspection badges, and a live agent profile selector.
 - **CLI Commands**: `cli auip serve --profile <profile> --port <port>` and `cli auip info` provided by [genai_tk/protocols/auip/cli_commands.py](/home/tcl/prj/genai-tk/genai_tk/protocols/auip/cli_commands.py).

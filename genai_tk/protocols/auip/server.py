@@ -34,6 +34,7 @@ from genai_tk.agents.harness.base import BaseHarness
 from genai_tk.agents.harness.events import ClarificationEvent, EndEvent, ErrorEvent, StreamEvent, TokenEvent
 from genai_tk.agents.harness.registry import list_harness_profiles, lookup_profile
 from genai_tk.agents.langchain.config import AgentProfileConfig
+from genai_tk.core.factories.llm_factory import LlmFactory
 from genai_tk.protocols.auip.ag_ui_bridge import harness_events_to_ag_ui
 from genai_tk.protocols.auip.config import AuipServerSettings, AuipTask, auip_config
 
@@ -65,6 +66,7 @@ class ProfileSummary(BaseModel):
     kind: str = ""
     description: str = ""
     harness: str = ""
+    llm: str | None = None
     capabilities: ProfileCapabilities = Field(default_factory=ProfileCapabilities)
 
 
@@ -561,6 +563,13 @@ Configure it to connect to this gateway.</p>
         result = []
         for p in profiles:
             files_supported = supports_files(p.key)
+            llm = p.llm or ("default" if p.harness == "langchain" else None)
+            if llm is not None:
+                try:
+                    llm = LlmFactory.resolve_llm_identifier(llm)
+                except (ValueError, NotImplementedError) as error:
+                    logger.warning("Could not resolve LLM for profile '{}': {}", p.key, error)
+                    llm = p.llm
             result.append(
                 ProfileSummary(
                     key=p.key,
@@ -568,6 +577,7 @@ Configure it to connect to this gateway.</p>
                     kind=p.kind,
                     description=p.description,
                     harness=p.harness,
+                    llm=llm,
                     capabilities=ProfileCapabilities(
                         uploads=files_supported,
                         artifacts=files_supported,
