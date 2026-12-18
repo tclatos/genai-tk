@@ -8,6 +8,7 @@ This directory contains interactive Jupyter notebooks demonstrating advanced age
 
 | Notebook | Focus | Key Concepts Demonstrated |
 |---|---|---|
+| [chinook_datalog.ipynb](chinook_datalog.ipynb) | **Executable Datalog Business Rules** | Build Synalog rules over Chinook, verify a customer segment against invoice totals, and save, reopen and extend versioned drafts. Requires the `datalog` extra. |
 | [harness_quickstart.ipynb](harness_quickstart.ipynb) | **Unified Agent Harness Quickstart** | Creating and executing agents across **LangChain** and **DeerFlow** harnesses using the single `BaseHarness` API, streaming event iteration, and MCP tool attachment. |
 | [harness_middleware_demo.ipynb](harness_middleware_demo.ipynb) | **Harness Middleware & Privacy Pipelines** | Cross-harness middleware: automated PII anonymization with Microsoft Presidio, reversible masking, sensitivity-based model routing, and audit logging. |
 | [sandbox_and_python_executor_demo.ipynb](sandbox_and_python_executor_demo.ipynb) | **Sandboxing & Stateful CodeAct Execution** | Executing untrusted Python code safely using `LocalPythonExecutor` and `DockerSandboxBackend` (OpenSandbox), host-tool bridging, and stateful multi-turn computations. |

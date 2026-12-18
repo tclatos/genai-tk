@@ -98,6 +98,12 @@ FEATURES: dict[str, FeatureInfo] = {
         check_modules=["chromadb"],
         install_cmd='uv sync --extra chromadb  # or: uv add "genai-tk[chromadb]"',
     ),
+    "datalog": FeatureInfo(
+        description="Executable Datalog business rules with Synalog and read-only SQLite",
+        packages=["synalog"],
+        check_modules=["synalog"],
+        install_cmd='uv sync --extra datalog  # or: uv add "genai-tk[datalog]"',
+    ),
     "docling": FeatureInfo(
         description="Docling fully local document conversion to Markdown (PDF, Office, HTML, images)",
         packages=["docling", "easyocr"],

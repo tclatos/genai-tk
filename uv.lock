@@ -2,22 +2,38 @@ version = 1
 revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
-    "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
-    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
-    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "(python_full_version < '3.13' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "python_full_version < '3.13' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version < '3.13' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "(python_full_version < '3.13' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version < '3.13' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
 ]
 
 [manifest]
@@ -2750,10 +2766,14 @@ all = [
     { name = "spacy" },
     { name = "streamlit" },
     { name = "streamlit-monaco" },
+    { name = "synalog" },
 ]
 chromadb = [
     { name = "chromadb" },
     { name = "langchain-chroma" },
+]
+datalog = [
+    { name = "synalog" },
 ]
 deerflow = [
     { name = "deerflow-harness", extra = ["tui"] },
@@ -2834,7 +2854,7 @@ requires-dist = [
     { name = "easyocr", marker = "extra == 'docling'", specifier = ">=1.7" },
     { name = "fastembed", specifier = ">=0.8.0" },
     { name = "fuzzysearch", specifier = ">=0.8.0" },
-    { name = "genai-tk", extras = ["aio-sandbox", "deerflow", "nlp", "postgres", "streamlit", "chromadb", "docling", "linkml", "linkml-map"], marker = "extra == 'all'" },
+    { name = "genai-tk", extras = ["aio-sandbox", "deerflow", "nlp", "postgres", "streamlit", "chromadb", "docling", "linkml", "linkml-map", "datalog"], marker = "extra == 'all'" },
     { name = "genai-tk", extras = ["linkml"], marker = "extra == 'linkml-map'" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "jinaai", specifier = ">=0.2.10" },
@@ -2901,6 +2921,7 @@ requires-dist = [
     { name = "spacy", marker = "extra == 'nlp'", specifier = ">=3.8.0" },
     { name = "streamlit", marker = "extra == 'streamlit'", specifier = ">=1.49" },
     { name = "streamlit-monaco", marker = "extra == 'streamlit'", specifier = ">=0.1.3" },
+    { name = "synalog", marker = "extra == 'datalog'", specifier = "==3.0.0" },
     { name = "tavily-python", specifier = ">=0.7.12" },
     { name = "textual", specifier = ">=0.80" },
     { name = "tokenizers", specifier = ">=0.21.0" },
@@ -2911,7 +2932,7 @@ requires-dist = [
     { name = "xxhash", specifier = ">=3.6.0" },
     { name = "zvec", specifier = ">=0.5.0" },
 ]
-provides-extras = ["aio-sandbox", "deerflow", "nlp", "postgres", "streamlit", "linkml", "linkml-map", "chromadb", "docling", "monitoring", "all"]
+provides-extras = ["aio-sandbox", "deerflow", "nlp", "postgres", "streamlit", "linkml", "linkml-map", "chromadb", "datalog", "docling", "monitoring", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -4416,10 +4437,14 @@ name = "langgraph-api"
 version = "0.18.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
+    "python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "python_full_version < '3.13' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version < '3.13' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
 ]
 dependencies = [
     { name = "anyio", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
@@ -4470,18 +4495,30 @@ name = "langgraph-api"
 version = "0.19.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
-    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
-    "(python_full_version < '3.13' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version < '3.13' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version < '3.13' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
 ]
 dependencies = [
     { name = "anyio", marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
@@ -4608,10 +4645,14 @@ name = "langgraph-runtime-inmem"
 version = "0.38.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
+    "python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
+    "python_full_version < '3.13' and platform_machine == 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin'",
+    "(python_full_version < '3.13' and platform_machine == 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine == 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin')",
 ]
 dependencies = [
     { name = "blockbuster", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
@@ -4632,18 +4673,30 @@ name = "langgraph-runtime-inmem"
 version = "0.39.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
-    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
-    "(python_full_version < '3.13' and platform_machine != 'x86_64' and sys_platform == 'darwin') or (python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version >= '3.15' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version >= '3.15' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.14.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version == '3.14.*' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version == '3.13.*' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version == '3.13.*' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'win32'",
+    "(python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'win32') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform == 'win32')",
+    "python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'emscripten'",
+    "(python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'emscripten') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform == 'emscripten')",
+    "(python_full_version < '3.13' and platform_machine != 'x86_64' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
+    "(python_full_version < '3.13' and platform_machine != 'x86_64' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine != 'x86_64' and platform_python_implementation != 'CPython' and sys_platform == 'darwin') or (python_full_version < '3.13' and platform_machine not in 'x86_64 AMD64 arm64 aarch64' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version < '3.13' and platform_python_implementation != 'CPython' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32')",
 ]
 dependencies = [
     { name = "blockbuster", marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
@@ -10442,6 +10495,50 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/83/d3/803453b36afefb7c2bb238361cd4ae6125a569b4db67cd9e79846ba2d68c/sympy-1.14.0.tar.gz", hash = "sha256:d3d3fe8df1e5a0b42f0e7bdf50541697dbe7d23746e894990c030e2b05e72517", size = 7793921, upload-time = "2025-04-27T18:05:01.611Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl", hash = "sha256:e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5", size = 6299353, upload-time = "2025-04-27T18:04:59.103Z" },
+]
+
+[[package]]
+name = "synalog"
+version = "3.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "click" },
+    { name = "duckdb" },
+    { name = "psycopg" },
+    { name = "psycopg", extra = ["binary"], marker = "platform_machine in 'x86_64 AMD64 arm64 aarch64' and platform_python_implementation == 'CPython'" },
+    { name = "rich" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0d/45/99f72f13181775221f66a2d54d923145d6f199ea0eb539c057364ca1eaac/synalog-3.0.0.tar.gz", hash = "sha256:5f6faa3fac7e4dc49b8b7db5805f8e925a7c1acea309c22fde6e74c6a524355b", size = 2994657, upload-time = "2026-12-10T19:23:25.481Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/12/56/48f7058709cafb5238e1004f0b3c7822ac73898be79ec6e7f80da553ec15/synalog-3.0.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:823f40dbf9f0cdae12feedb9d7b15751432c385feb7a617dda14a130591eae98", size = 1653791, upload-time = "2026-12-10T19:22:41.784Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/1f/b2ea12eff6364280f5d0ad5ed80b97fe39597b82d0287d8e43f957776f0f/synalog-3.0.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:a3b5ec65e52dbba62a6820c5819fa09bb4676dac4b0ee81999eb0112d0c86fe5", size = 1523238, upload-time = "2026-12-10T19:22:43.162Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/ca/491e0b608214bcd815710123415a19657a7be7f1685d60fdce7cf71dfed0/synalog-3.0.0-cp310-abi3-manylinux1_i686.manylinux_2_5_i686.whl", hash = "sha256:6654bb3e9a226a70c565c56e7e6ea673f4231b0246aef1c4e3d6bf8ad90a7af8", size = 1876777, upload-time = "2026-12-10T19:22:44.498Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/3c/dc0b0dbde5932f000374ba2e3285e505b76eb71cc98df1086c6d4269f64c/synalog-3.0.0-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:8be72351ce4a45993a887d562868c7e9a0f26d39cde4bd5cdd0eaf25f9a2b3b1", size = 1616675, upload-time = "2026-12-10T19:22:46.632Z" },
+    { url = "https://files.pythonhosted.org/packages/90/82/6d30f2ed31b8e9dbfbe4b16789d9c376bb2f7c2b2660b40745bea2d4c380/synalog-3.0.0-cp310-abi3-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:eb85e448f94752d01e70618a1bcaf7c93f3efcae194e0e4d4bd5b7c5a12f2084", size = 1694850, upload-time = "2026-12-10T19:22:48.037Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/f2/c858573782b173946497175c0486c60e77e09f59aac5f403738c962e4548/synalog-3.0.0-cp310-abi3-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:aa60c67759c8c1972b1318906c2bc63af399cf9724919177d32895eeee75e6dc", size = 1874829, upload-time = "2026-12-10T19:22:49.599Z" },
+    { url = "https://files.pythonhosted.org/packages/61/d7/3ff58d789bef10e5f52be2638c879216c861066e977c1aefe65b4ecd07c2/synalog-3.0.0-cp310-abi3-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:5c8e625073b826345f8c7df28e3d05e0fb445b76244a05499eb82462739a3ec8", size = 1706403, upload-time = "2026-12-10T19:22:51.008Z" },
+    { url = "https://files.pythonhosted.org/packages/89/e3/7384798e9a3938a685b09e741e8e3b8b0b15b0495f28760f9fae9da706b0/synalog-3.0.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:dbbe227c9ae3a6c39af37797ccd6ca26ebd23d3d3ea9207dd4288b07b78585bb", size = 1722177, upload-time = "2026-12-10T19:22:52.743Z" },
+    { url = "https://files.pythonhosted.org/packages/47/77/c98f8cd9c3fddc2347f887f17b3e7f9405cbb198b7938b0ea3e5a2f480a4/synalog-3.0.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:eca9862bfcd61c8da72d8c572337ef313acade1d523c5ce1e5dff19535362f73", size = 1795048, upload-time = "2026-12-10T19:22:54.237Z" },
+    { url = "https://files.pythonhosted.org/packages/37/9b/549644095f8c5bbe4e4b27a93e0dd53d628bc67705b8027529042cfe1f45/synalog-3.0.0-cp310-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:697212eec671ca7a66bddaf3ae9cc2ef0fa473c493d745ebacc54441eb92a012", size = 1969481, upload-time = "2026-12-10T19:22:55.743Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/00/29d5f1ab25d39edfb6a75795d04d40524832a1f8e777abd85f4deefa1c89/synalog-3.0.0-cp310-abi3-musllinux_1_2_i686.whl", hash = "sha256:71d2d58f4672dda28205bd022bb475c15f0535f2176a55a6f527ec2afe7f5848", size = 1990337, upload-time = "2026-12-10T19:22:57.737Z" },
+    { url = "https://files.pythonhosted.org/packages/03/28/30ebc1f9d88aa29b0a324517751400766ece1effda576d060706276f7039/synalog-3.0.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:297af668410b45e41b9b03e6082b2b25aeddc8b79b0fb2c0ea66a6e09748bfd3", size = 1944795, upload-time = "2026-12-10T19:22:59.193Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/23/458b26bdd3b9b1c195c2892080ba7ba7a2b8809546231e369422140f6b03/synalog-3.0.0-cp310-abi3-win32.whl", hash = "sha256:562bbef6d0f92b70b18acf54d54c31887503bbf32412cd17dfd6cd9d493db0f9", size = 1436308, upload-time = "2026-12-10T19:23:00.526Z" },
+    { url = "https://files.pythonhosted.org/packages/b1/0b/16004b0e8568c756d974ef9527f65dc29311e298490e21ac9be9344242c4/synalog-3.0.0-cp310-abi3-win_amd64.whl", hash = "sha256:e65bf87f6b541d53e98008e2bada2aa434c769f6321bd2f1cc8a2200ff9c7ca3", size = 1549430, upload-time = "2026-12-10T19:23:02.703Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/db/78cdf02795715db0db2757489a92a40fae11163b6d24519e6f98d87f39fb/synalog-3.0.0-cp310-abi3-win_arm64.whl", hash = "sha256:7bd4e7bcb3d57ee3a49d0bbd589e39d5ba9c6cfc7b4159d121b24e5f86e28aea", size = 1431897, upload-time = "2026-12-10T19:23:04.043Z" },
+    { url = "https://files.pythonhosted.org/packages/08/6d/a0498f4f4133cdcb1e5e463af3ba6f5a5b0b933ddc0944399e2dca527dbc/synalog-3.0.0-cp314-cp314t-macosx_10_12_x86_64.whl", hash = "sha256:a77572cd7e6710863b145f34fa505941c4543bebf089b248d65ff0224b77fbc3", size = 1655479, upload-time = "2026-12-10T19:23:05.409Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/c3/2633e8591d498002670698c84994f1714aebae4018aa2414a033ffb1c13d/synalog-3.0.0-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:68b6e66daa5bc88e05dc2116f9b543017d927922e56c4900bf407c371f3d2da6", size = 1519220, upload-time = "2026-12-10T19:23:06.767Z" },
+    { url = "https://files.pythonhosted.org/packages/61/c7/38d9f43de68633649bccc7fa61044e2d03e8ad664a3c2e8e489f66b2ea47/synalog-3.0.0-cp314-cp314t-manylinux1_i686.manylinux_2_5_i686.whl", hash = "sha256:bda9518b35a3adf8b4555e406b6f9b31e4345832ad208c2f9070c1777acde225", size = 1871620, upload-time = "2026-12-10T19:23:07.955Z" },
+    { url = "https://files.pythonhosted.org/packages/df/b8/7229e55df08edccf6aeb3e776bb078f128dbdb496b7483065c0f1d1b01fc/synalog-3.0.0-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1718e16f39428a2733961f4123c0f36ede1ba25c63fb20113f16b7c108b10cde", size = 1613976, upload-time = "2026-12-10T19:23:09.351Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/57/32d4686e87984af312b6fec794b14fe89cd390e2f75936d9c3056f8fe9df/synalog-3.0.0-cp314-cp314t-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:7042bd782f26f3c52132c570e0be1d60289f39d9111f3cbe8f369fa390ea93b8", size = 1690053, upload-time = "2026-12-10T19:23:10.739Z" },
+    { url = "https://files.pythonhosted.org/packages/53/ff/d314805924a29292dcc5e31acb2824e5bf303ed05d7eac6e8e9f38dd4176/synalog-3.0.0-cp314-cp314t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:29411439621ff89c5b4e7a64fefaa241ade1111e2990fda12c6afe914a81a960", size = 1868696, upload-time = "2026-12-10T19:23:12.112Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/7e/8a5193202d2e6b7277f9f140d22fa97857159120021d0621d59c9ccce0e0/synalog-3.0.0-cp314-cp314t-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:b7a2b90b8f1ab826adac8ba47442ddb5e10c0df336aac06e9e08e03cea3fb7c4", size = 1700328, upload-time = "2026-12-10T19:23:13.411Z" },
+    { url = "https://files.pythonhosted.org/packages/69/61/76647065fe8e6be90084fd540c7df8778478fd025cf319f24fa672825281/synalog-3.0.0-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:4a150e35ccb6df070deb14ccf8358534211450d858b67883413cc01eafdbd435", size = 1716813, upload-time = "2026-12-10T19:23:15.121Z" },
+    { url = "https://files.pythonhosted.org/packages/43/fa/4ff5897e548c5db36d6eed811507563f4cf64609cc5214c660ba69c631e0/synalog-3.0.0-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:75ce24f11627385eaaa22d11eb0e181e98d4f576824193b89cf3aaf41154508b", size = 1792526, upload-time = "2026-12-10T19:23:16.611Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/e7/379ab702a1088c5a6b7abc07f7ade7bf00d27fb4fefb300c7d2690eaf9be/synalog-3.0.0-cp314-cp314t-musllinux_1_2_armv7l.whl", hash = "sha256:4fafa405fdc1d139cde41469e95c1bf1a58aa5e9c03b8000317d7964c03d71d9", size = 1965530, upload-time = "2026-12-10T19:23:18.299Z" },
+    { url = "https://files.pythonhosted.org/packages/20/e3/d5082664d4da5b726b7e1b6f26bbcdc195b3a619fe7dc85e1f0f456a7106/synalog-3.0.0-cp314-cp314t-musllinux_1_2_i686.whl", hash = "sha256:7b04f72225ea73209cd8fa755edc5d532b73fa19c634db8f55a3cb64421be075", size = 1985068, upload-time = "2026-12-10T19:23:19.552Z" },
+    { url = "https://files.pythonhosted.org/packages/5b/49/c9c2c00fbe6a56a156d2f53a63ccab7cff090379f57ced82cf4b8f159ad2/synalog-3.0.0-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:3805260105a0c13832e2f6888641e34d9e183affd27a8c0cac6b6f636923c8cf", size = 1938852, upload-time = "2026-12-10T19:23:21.248Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/d7/66bbb5dfbd380fc618889378957fbb46e1605e69877612d5481c8159f9bf/synalog-3.0.0-cp314-cp314t-win32.whl", hash = "sha256:997850cb42a64e08879b20071b80a0ae803836bb1d0f0c0c066e45d287f3d4db", size = 1432473, upload-time = "2026-12-10T19:23:22.631Z" },
+    { url = "https://files.pythonhosted.org/packages/cf/38/d866d30bc97992b10d27c8086cccd0441545e6a2eb1a800ce44cecdf05c3/synalog-3.0.0-cp314-cp314t-win_amd64.whl", hash = "sha256:3dbbc7ea6c9eff4e41a8e281cd35f789923d011603bdef65b51e33cb8809b12c", size = 1546957, upload-time = "2026-12-10T19:23:24.061Z" },
 ]
 
 [[package]]

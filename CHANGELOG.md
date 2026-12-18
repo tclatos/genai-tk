@@ -14,6 +14,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ### Added
 
+- **Executable Datalog business rules**: the optional `datalog` extra lets developers and
+  agents turn SQLite data into reusable, named Synalog rules. Configured workspaces
+  run read-only previews and keep named draft versions without overwriting prior work.
+  The [Chinook notebook](notebooks/chinook_datalog.ipynb) demonstrates developing,
+  checking and extending a customer segment, including native `@Assert` contracts
+  with passing checks and deliberately false assumptions yielding counterexamples.
+  See the [Datalog guide](docs/datalog.md).
 - **AUIP client launcher**: `cli auip client` starts a local auip-client checkout for quick
   testing, with options for its path, port and default gateway URL.
 - **AUIP browser entry**: the server root now explains that the chat client runs separately

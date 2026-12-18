@@ -175,6 +175,9 @@ linkml-map = ["genai-tk[linkml]", "linkml-map>=0.6,<0.7"]
 # ChromaDB vector database
 chromadb = ["chromadb>=1.0", "langchain-chroma>=1.0"]
 
+# Executable business rules on SQLite (tested Synalog API and SQL output)
+datalog = ["synalog==3.0.0"]
+
 # Docling: fully local document conversion to Markdown (PDF, Office, HTML, images)
 docling = ["docling>=2.130", "easyocr>=1.7"]
 
@@ -187,7 +190,7 @@ monitoring = [
 ]
 
 # Everything (for full installs / CI images)
-all = ["genai-tk[aio-sandbox,deerflow,nlp,postgres,streamlit,chromadb,docling,linkml,linkml-map]"]
+all = ["genai-tk[aio-sandbox,deerflow,nlp,postgres,streamlit,chromadb,docling,linkml,linkml-map,datalog]"]
 
 [dependency-groups]
 # Developer-only groups (NOT published to PyPI).

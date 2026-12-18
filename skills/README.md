@@ -17,6 +17,7 @@ Use `skills/governance/repo-map` first when you need orientation.
 
 | Skill | Description | Primary Code/Path |
 |---|---|---|
+| `datalog-business-rules` | Author, validate and reuse executable Synalog business-rule drafts | [Datalog guide](../docs/datalog.md) |
 | `browser-automation` | Generic browser automation patterns for navigating websites and forms | `genai_tk/agents/tools/*browser/` |
 | `codeact` | Safe sandbox code execution for multi-step reasoning | `genai_tk/agents/tools/python_executor/` |
 | `ppt-generation` | AI PowerPoint slide generation and layout | `genai_tk/extra/` |
