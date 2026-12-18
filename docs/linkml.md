@@ -72,6 +72,18 @@ The `cli linkml` command group provides end-to-end tooling for schema inspection
 | `cli linkml show-glossary` | — | Display formatted Markdown glossary of enum permissible values (optional `--root-class`) |
 | `cli linkml show-prompt` | — | Preview OntoGPT prompt guidance + root-scoped enum glossary injected into extraction prompts |
 
+The Python `validate_alignment()` API accepts a single schema path or a
+read-only sequence of string/`Path` paths. Enum alignment handles both keyed
+and list-form permissible values, preserving meanings and deprecation metadata.
+Copy-directive expansion requires loaded transformation models and schema views;
+nullable class/slot derivation collections are treated as empty collections.
+
+Generated `LinkMLMeta` keeps LinkML's frozen metadata contract. The generator
+adds a single-rule inline ty annotation to its `root` field because the upstream
+Pydantic `RootModel` field is mutable. Drift checks normalize only this known
+annotation, so older generated modules remain valid while real schema changes
+still fail validation.
+
 ---
 
 ## Quickstart

@@ -89,10 +89,21 @@ uv run cli auip serve --profile coding --port 8080
 
 # Inspect configured endpoints and available agent profiles
 uv run cli auip info
+
+# In a second terminal, start an existing sibling auip-client checkout
+uv run cli auip client
 ```
+
+The gateway serves an information page at `/`, not the chat UI. Start the separate
+[auip-client](https://github.com/tclatos/auip-client) and open the URL printed by Vite.
+Install Node.js and the client's npm dependencies first. The command finds a sibling checkout;
+otherwise pass `--client-dir /path/to/auip-client`. Use `--server-url` for the default gateway URL,
+`--port` for the client port, and `--open` to open a browser. A URL already saved in the
+browser takes precedence. The client binds to localhost; it does not start the gateway.
 
 ### 2. Endpoints Exposed
 
+- `GET /`: Gateway information with links to the client and API documentation.
 - `POST /agent`: Official AG-UI SSE stream consumed by `@assistant-ui/react-ag-ui` and `@ag-ui/client`.
 - `POST /api/v1/auip/stream`: Canonical AUIP SSE stream for custom web applications.
 - `GET /profiles`: Enumerate all available LangChain and DeerFlow agent profiles for UI dropdowns.

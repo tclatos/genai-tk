@@ -432,6 +432,7 @@ class LlmFactory(BaseModel):
         streaming: Whether to enable streaming responses (where supported)
         reasoning: Whether to show reasoning/thinking process (None=default, True=enable, False=disable)
         cache: cache method ("sqlite", "memory", "no_cache", ..) or "default", or None if no change (global setting)
+        prompt_cache: Enable provider prompt caching for Anthropic models where supported.
         llm_params: other llm parameters (temperature, max_token, ....)
     """
 
@@ -440,6 +441,7 @@ class LlmFactory(BaseModel):
     streaming: bool = False
     reasoning: bool | None = None
     cache: str | CacheMethod | None = None
+    prompt_cache: bool = True
     routing: str | dict[str, Any] | None = None
     provider_routing: str | dict[str, Any] | None = None
     llm_params: dict = {}
@@ -847,13 +849,14 @@ class LlmFactory(BaseModel):
             lc_cache = LlmCache.from_value(self.cache)
         else:
             lc_cache = get_llm_cache()
-        common_params = {
+        common_params: dict[str, Any] = {
             "temperature": 0.0,
             "cache": lc_cache,
-            "seed": SEED,
             "max_retries": DEFAULT_MAX_RETRIES,
             "streaming": self.streaming,
         }
+        if self.provider != "anthropic":
+            common_params["seed"] = SEED
         api_key = get_provider_api_key(self.provider)
         llm_params: dict[str, Any] = common_params | self.llm_params
         if self.json_mode:
@@ -867,6 +870,14 @@ class LlmFactory(BaseModel):
                 )
 
         provider_info = self.info.get_provider_info()
+        if self.provider == "anthropic" and self.prompt_cache:
+            model_kwargs = llm_params.get("model_kwargs", {}).copy()
+            model_kwargs.setdefault("cache_control", {"type": "ephemeral"})
+            llm_params["model_kwargs"] = model_kwargs
+        elif self.provider == "openrouter" and self.info.model.startswith("anthropic/") and self.prompt_cache:
+            extra_body = (provider_info.extra_body or {}).copy()
+            extra_body.setdefault("cache_control", {"type": "ephemeral"})
+            provider_info = provider_info.model_copy(update={"extra_body": extra_body})
         target_class_path = provider_info.chat_class
 
         if not target_class_path:
@@ -1073,6 +1084,7 @@ def get_llm(
     cache: str | CacheMethod | None = None,
     routing: str | dict[str, Any] | None = None,
     provider_routing: str | dict[str, Any] | None = None,
+    prompt_cache: bool = True,
     **kwargs,
 ) -> BaseChatModel:
     """Create a configured LangChain BaseLanguageModel instance.
@@ -1087,6 +1099,7 @@ def get_llm(
         cache: cache method ("sqlite", "memory", no"_cache, ..) or "default", or None if no change (global setting)
         routing: Provider routing objective/strategy (e.g. "speed", "cost", "latency", "exact", or dict)
         provider_routing: Alias for `routing`
+        prompt_cache: Enable Anthropic provider prompt caching when supported.
         **kwargs: other llm parameters (temperature, max_token, ....)
 
     Returns:
@@ -1143,6 +1156,7 @@ def get_llm(
             streaming=streaming,
             reasoning=reasoning,
             cache=cache,
+            prompt_cache=prompt_cache,
             routing=routing or provider_routing,
             llm_params=kwargs,
         )

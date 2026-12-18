@@ -1,9 +1,10 @@
 """Unit tests for LinkMLContract, SchemaView introspection, and neutral documentation."""
 
+import runpy
 from pathlib import Path
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 try:
     from genai_tk.extra.structured.exceptions import LinkMLDriftError, LinkMLSchemaNotFoundError
@@ -98,6 +99,25 @@ def test_contract_drift_check_matches_generated_file() -> None:
     has_drift, diff = contract.check_drift(GENERATED_RESUME)
     assert not has_drift, f"Expected no drift, got: {diff}"
     assert diff == ""
+
+
+def test_generated_metadata_remains_frozen_and_drift_free(tmp_path: Path) -> None:
+    contract = LinkMLContract(RESUME_SCHEMA)
+    target = tmp_path / "generated_resume.py"
+    target.write_text(contract.generate_pydantic_code(), encoding="utf-8")
+    namespace = runpy.run_path(str(target))
+    metadata = namespace["LinkMLMeta"]({"key": "value"})
+    with pytest.raises(ValidationError, match="frozen"):
+        metadata.root = {}
+    assert contract.check_drift(target) == (False, "")
+
+
+def test_metadata_annotation_does_not_hide_schema_drift(tmp_path: Path) -> None:
+    contract = LinkMLContract(RESUME_SCHEMA)
+    target = tmp_path / "generated_resume.py"
+    code = contract.generate_pydantic_code()
+    target.write_text(code.replace("root: dict[str, Any] = {}", 'root: dict[str, Any] = {"changed": True}'))
+    assert contract.check_drift(target)[0]
 
 
 def test_contract_drift_check_detects_modification(tmp_path: Path) -> None:

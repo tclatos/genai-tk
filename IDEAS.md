@@ -36,7 +36,7 @@ cli workflow list
 - **New Decision Models**:
   - `perplexity/pplx-decider-v1.2`
   - `perplexity/pplx-decider-flash-v1.2`
-  - `microsoft/microsoft-decision-1`
+  - `microsoft/microsoft-decision-2`
 
 - **Documentation**:
   - Update `docs/design/03_core_llm_and_factories.md` with new LLM string formats, modular factory layout, and cache specs.

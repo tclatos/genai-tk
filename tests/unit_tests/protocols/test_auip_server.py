@@ -27,6 +27,26 @@ def test_app():
 
 @pytest.mark.unit
 @pytest.mark.asyncio
+async def test_browser_entry_explains_gateway_and_links_to_client(test_app) -> None:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=test_app), base_url="http://test") as client:
+        response = await client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "API server, not the chat interface" in response.text
+    assert 'href="docs"' in response.text
+    assert 'href="https://github.com/tclatos/auip-client"' in response.text
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_favicon_request_has_no_missing_resource(test_app) -> None:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=test_app), base_url="http://test") as client:
+        response = await client.get("/favicon.ico")
+    assert response.status_code == 204
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
 async def test_health_endpoint(test_app) -> None:
     transport = httpx.ASGITransport(app=test_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

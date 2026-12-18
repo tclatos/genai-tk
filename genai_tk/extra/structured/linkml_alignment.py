@@ -21,9 +21,9 @@ uv run cli linkml check-alignment app_schema.yaml --reference standard.yaml
 from __future__ import annotations
 
 import difflib
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,7 @@ from genai_tk.extra.structured.linkml_validator import ValidationSeverity
 
 require_feature("linkml", context="genai_tk.extra.structured.linkml_alignment")
 
+from linkml_runtime.linkml_model.meta import ClassDefinition, EnumDefinition, PermissibleValue, SlotDefinition  # noqa: E402
 from linkml_runtime.utils.schemaview import SchemaView  # noqa: E402
 
 MAPPING_FIELDS: tuple[str, ...] = (
@@ -169,6 +170,9 @@ def _expand_curie(curie: str, prefix_map: dict[str, str]) -> str | None:
 
 
 def _prefix_map_of(sv: SchemaView) -> dict[str, str]:
+    schema = sv.schema
+    if schema is None:
+        raise ValueError("CURIE alignment requires a loaded LinkML schema")
     out: dict[str, str] = {}
     try:
         namespaces = sv.namespaces()
@@ -178,20 +182,31 @@ def _prefix_map_of(sv: SchemaView) -> dict[str, str]:
                 out[str(key)] = str(value)
     except Exception:
         pass
-    default_prefix = str(sv.schema.default_prefix or "")
+    default_prefix = str(schema.default_prefix or "")
     if default_prefix and default_prefix not in out:
-        schema_id = str(sv.schema.id or "")
+        schema_id = str(schema.id or "")
         if schema_id:
             out[default_prefix] = schema_id
     return out
+
+
+def _permissible_values(enum_def: EnumDefinition) -> Iterator[tuple[str, PermissibleValue]]:
+    """Iterate keyed or list-form LinkML enum values as typed definitions."""
+    normalized = EnumDefinition(name=enum_def.name, permissible_values=enum_def.permissible_values)
+    # LinkML's constructor normalizes lists and JsonObj mappings to this keyed form.
+    values = cast(dict[str, PermissibleValue], normalized.permissible_values or {})
+    yield from values.items()
 
 
 class _ReferenceIndex:
     """URI/CURIE indexes over a reference ontology SchemaView."""
 
     def __init__(self, sv: SchemaView) -> None:
+        schema = sv.schema
+        if schema is None:
+            raise ValueError("The reference ontology must contain a loaded LinkML schema")
         self.prefix_map = _prefix_map_of(sv)
-        self.default_prefix = str(sv.schema.default_prefix or "")
+        self.default_prefix = str(schema.default_prefix or "")
         self.namespaces: set[str] = set(self.prefix_map) | ({self.default_prefix} if self.default_prefix else set())
         self.namespaces -= VOCABULARY_PREFIXES
         self.by_uri: dict[str, RefTarget] = {}
@@ -210,7 +225,13 @@ class _ReferenceIndex:
             if parts and parts[0] in self.namespaces:
                 self.local_names.setdefault(parts[0], []).append(parts[1])
 
-    def _element_forms(self, sv: SchemaView, name: str, element: Any, uri_field: str) -> tuple[list[str], list[str]]:
+    def _element_forms(
+        self,
+        sv: SchemaView,
+        name: str,
+        element: ClassDefinition | SlotDefinition | EnumDefinition,
+        uri_field: str,
+    ) -> tuple[list[str], list[str]]:
         """Collect all CURIE and URI forms under which one reference element can be cited."""
         curies: list[str] = []
         uris: list[str] = []
@@ -220,8 +241,8 @@ class _ReferenceIndex:
             expanded = _expand_curie(explicit, self.prefix_map)
             uris.append(expanded or explicit)
         try:
-            curies.append(sv.get_uri(name))
-            uris.append(sv.get_uri(name, expand=True))
+            curies.append(sv.get_uri(element))
+            uris.append(sv.get_uri(element, expand=True))
         except Exception:
             pass
         if self.default_prefix:
@@ -232,9 +253,16 @@ class _ReferenceIndex:
                 uris.append(f"{base}{name}")
         return list(dict.fromkeys(c for c in curies if c)), list(dict.fromkeys(u for u in uris if u))
 
-    def _register_element(self, sv: SchemaView, name: str, kind: str, element: Any, uri_field: str) -> RefTarget:
+    def _register_element(
+        self,
+        sv: SchemaView,
+        name: str,
+        kind: Literal["class", "slot", "enum"],
+        element: ClassDefinition | SlotDefinition | EnumDefinition,
+        uri_field: str,
+    ) -> RefTarget:
         deprecated = str(getattr(element, "deprecated", "") or "")
-        target = RefTarget(kind=kind, name=name, deprecated=deprecated, kinds={kind})  # ty: ignore[invalid-argument-type]
+        target = RefTarget(kind=kind, name=name, deprecated=deprecated, kinds={kind})
         curies, uris = self._element_forms(sv, name, element, uri_field)
         for curie in curies:
             self._register(target, curie, None)
@@ -262,7 +290,7 @@ class _ReferenceIndex:
         for enum_name, enum_def in sv.all_enums().items():
             self._register_element(sv, enum_name, "enum", enum_def, "enum_uri")
             enum_curies, enum_uris = self._element_forms(sv, enum_name, enum_def, "enum_uri")
-            for pv_text, pv_def in (enum_def.permissible_values or {}).items():
+            for pv_text, pv_def in _permissible_values(enum_def):
                 pv_deprecated = str(getattr(pv_def, "deprecated", "") or "")
                 pv_target = RefTarget(
                     kind="permissible_value",
@@ -368,7 +396,7 @@ def _iter_curie_refs(sv: SchemaView) -> Iterator[tuple[str, str, str]]:
         path = f"enum {enum_name}"
         for field in MAPPING_FIELDS:
             yield from _yield(path, field, getattr(enum_def, field, None))
-        for pv_text, pv_def in (enum_def.permissible_values or {}).items():
+        for pv_text, pv_def in _permissible_values(enum_def):
             pv_path = f"enum {enum_name}:{pv_text}"
             yield from _yield(pv_path, "meaning", getattr(pv_def, "meaning", None))
             for key in CURIE_ANNOTATION_KEYS:
@@ -376,7 +404,7 @@ def _iter_curie_refs(sv: SchemaView) -> Iterator[tuple[str, str, str]]:
 
 
 def validate_alignment(
-    schema_paths: list[str | Path] | str | Path,
+    schema_paths: Sequence[str | Path] | str | Path,
     reference_path: str | Path,
 ) -> LinkMLAlignmentReport:
     """Validate every ontology CURIE in application schemas against a reference ontology.

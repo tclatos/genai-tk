@@ -40,6 +40,8 @@ description: Work on core LLM, embeddings, vector store, provider, cache, prompt
 - Downstream applications can dynamically add custom providers or local servers (such as on-prem vLLM or Ollama) by defining top-level `providers:` in their YAML configuration.
 - Prefer YAML aliases in `config/providers/*.yaml` for new models.
 - Use fake providers or the `pytest` profile for unit tests.
+- Direct Anthropic and `anthropic/...` OpenRouter models use five-minute provider prompt caching by default.
+  `get_llm(..., prompt_cache=False)` disables it; this is separate from the local response cache.
 - Structured output should use Pydantic models and `with_structured_output` when available.
 
 ## Verification

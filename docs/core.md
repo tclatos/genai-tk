@@ -262,6 +262,26 @@ llm = get_llm(cache=CacheMethod.DEFAULT)
 response = llm.invoke("prompt", cache=False)
 ```
 
+### Anthropic provider prompt caching
+
+The factory enables [automatic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+for direct Anthropic models and `anthropic/...` models on
+[OpenRouter](https://openrouter.ai/docs/guides/best-practices/prompt-caching). This sends a five-minute
+`cache_control` directive with each request, including agent and fallback-model calls. It is separate from the
+local exact-response `cache` above: the provider reuses eligible prompt prefixes but still generates a new answer.
+Other providers and non-Anthropic OpenRouter models are unchanged.
+
+Automatic caching advances the breakpoint as a conversation grows; it does not guarantee reuse of the system
+prompt across unrelated questions. Prefixes must be identical and meet the provider's model-specific minimum
+length. Cache writes cost more than uncached input, so one-off requests may cost more. Inspect Anthropic's
+`response.usage_metadata["input_token_details"]` (`cache_read` / `cache_creation`) or OpenRouter's usage
+metrics to confirm hits. Provider routing and cache expiry can also affect reuse.
+
+```python
+# Disable provider prompt caching for a particular model instance.
+llm = get_llm("claude-haiku@openrouter", prompt_cache=False)
+```
+
 ### MCP Client (`mcp_client.py`)
 
 **Purpose:** Model Context Protocol (MCP) client for integrating external tools via standard MCP servers.

@@ -67,7 +67,7 @@ def _effective_copy_directive(spec_dirs: Any, cd_dirs: Any) -> tuple[bool, set[s
         if not container:
             continue
         items = container.values() if isinstance(container, dict) else container
-        for key, directive in (container.items() if isinstance(container, dict) else [("*", d) for d in items]):
+        for key, directive in container.items() if isinstance(container, dict) else [("*", d) for d in items]:
             if key not in ("*", "slots", "attributes"):
                 continue
             d_copy = directive.get("copy_all") if isinstance(directive, dict) else getattr(directive, "copy_all", None)
@@ -98,13 +98,25 @@ def _expand_copy_directives_on_transformer(transformer: ObjectTransformer) -> No
     slots (and transitively referenced inlined classes when top-level `copy_all` is set)
     allows same-schema and profile transformations to declare only modified slots.
     """
-    from linkml_map.datamodel.transformer_model import ClassDerivation, SlotDerivation
+    from linkml_map.datamodel.transformer_model import ClassDerivation, SlotDerivation, TransformationSpecification
+    from linkml_runtime.utils.schemaview import SchemaView
 
     spec = transformer.specification
     src_sv = transformer.source_schemaview
     tgt_sv = transformer.target_schemaview
     if spec is None or src_sv is None or tgt_sv is None:
         return
+    if not isinstance(spec, TransformationSpecification):
+        raise TypeError("ObjectTransformer must load its transformation specification before expanding copy directives")
+    if not isinstance(src_sv, SchemaView) or not isinstance(tgt_sv, SchemaView):
+        raise TypeError(
+            "ObjectTransformer must load its source and target SchemaViews before expanding copy directives"
+        )
+
+    class_derivations = spec.class_derivations
+    if class_derivations is None:
+        spec.class_derivations = []
+        class_derivations = spec.class_derivations
 
     src_classes = set(src_sv.all_classes())
     tgt_classes = set(tgt_sv.all_classes())
@@ -112,8 +124,8 @@ def _expand_copy_directives_on_transformer(transformer: ObjectTransformer) -> No
 
     # Auto-add identity ClassDerivations for shared inlined child classes when top-level copy_all is set
     if spec_copy_all:
-        existing_sources = {str(cd.populated_from or cd.name) for cd in spec.class_derivations}
-        queue = list(spec.class_derivations)
+        existing_sources = {str(cd.populated_from or cd.name) for cd in class_derivations}
+        queue = list(class_derivations)
         while queue:
             cd = queue.pop(0)
             src_cls = str(cd.populated_from or cd.name)
@@ -123,11 +135,11 @@ def _expand_copy_directives_on_transformer(transformer: ObjectTransformer) -> No
                 rng = str(slot.range or "")
                 if rng in src_classes and rng in tgt_classes and rng not in existing_sources:
                     new_cd = ClassDerivation(name=rng, populated_from=rng)
-                    spec.class_derivations.append(new_cd)
+                    class_derivations.append(new_cd)
                     existing_sources.add(rng)
                     queue.append(new_cd)
 
-    for cd in spec.class_derivations:
+    for cd in class_derivations:
         copy_all, includes, excludes = _effective_copy_directive(spec.copy_directives, cd.copy_directives)
         if not copy_all and not includes:
             continue
@@ -137,13 +149,18 @@ def _expand_copy_directives_on_transformer(transformer: ObjectTransformer) -> No
             continue
         src_slots = {s.name for s in src_sv.class_induced_slots(src_cls)}
         tgt_slots = [s.name for s in tgt_sv.class_induced_slots(tgt_cls)]
+        slot_derivations = cd.slot_derivations
+        if slot_derivations is None:
+            cd.slot_derivations = {}
+            slot_derivations = cd.slot_derivations
         for s_name in tgt_slots:
-            if s_name in cd.slot_derivations or s_name in excludes or s_name not in src_slots:
+            if s_name in slot_derivations or s_name in excludes or s_name not in src_slots:
                 continue
             if copy_all or s_name in includes:
-                cd.slot_derivations[s_name] = SlotDerivation(name=s_name, populated_from=s_name)
+                slot_derivations[s_name] = SlotDerivation(name=s_name, populated_from=s_name)
 
-    transformer._derived_specification = None
+    # linkml-map's cache is nullable at runtime, despite its non-optional annotation.
+    transformer._derived_specification = None  # ty: ignore[invalid-assignment]
 
 
 def _expand_copy_directives_in_dict(

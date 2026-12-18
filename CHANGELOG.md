@@ -5,8 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ## [Unreleased]
 
+- Restore clean toolkit-wide ty checks by accepting read-only schema path sequences,
+  handling LinkML enum input forms and nullable transformation collections, and
+  checking loaded transformation models before expanding copy directives.
+- Preserve frozen LinkML metadata while generating a targeted ty annotation for
+  its mutable Pydantic base field. Drift validation tolerates that annotation
+  without masking schema changes.
+
 ### Added
 
+- **AUIP client launcher**: `cli auip client` starts a local auip-client checkout for quick
+  testing, with options for its path, port and default gateway URL.
+- **AUIP browser entry**: the server root now explains that the chat client runs separately
+  and links to the client and API documentation instead of returning 404.
 - **AUIP task discovery**: configured tasks map a common activity to available LangChain and
   DeerFlow profiles, so web clients can switch harnesses without embedding profile names.
   Task metadata describes, but does not enable or validate, profile resources.
@@ -56,6 +67,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
   a warning instead of preventing DeerFlow configuration.
 - **Package-backed agent skills**: the LangChain defaults and CodeAct example read toolkit runtime skills directly from the installed package. LangChain deep agents can combine package and project skill directories without keeping runtime copies; project skills retain precedence.
 - **Workflow documentation** now describes Python Prefect flows and typed configuration profiles rather than the removed YAML workflow engine.
+- **Anthropic prompt caching**: LLMs using direct Anthropic or Anthropic models on OpenRouter now request
+  five-minute automatic provider-side prompt caching, including agent and fallback calls. Use
+  `get_llm(..., prompt_cache=False)` to opt out. Direct Anthropic calls no longer send the unsupported default
+  `seed` parameter. See [docs/core.md](docs/core.md#anthropic-provider-prompt-caching) for costs and limitations.
 - **Colocated configuration, agent, and skill assets**: `:merge:` now accepts explicitly named YAML files outside `config/` while preserving normal profile overlays and provenance. The default unified agent loader consumes merged `agents:` / `agent_defaults:` sections, and CLI skill discovery/validation includes explicit `skills.directories` roots. `LinkMLProcessor(use_configured_llm_cache=True)` opts into the configured raw LLM response cache without changing global factory defaults; its separate parsed-object cache remains unchanged and is not safe for mutable inputs unless its key includes their content and execution context.
 - **CWD-independent package resources**: Extended `resolve_config_path()` to resolve `package:<importable-package>/<resource-path>` using the package resource resolver already used for skill roots. `LinkMLContract`, `resolve_linkml_contract()`, and configured prompts now accept package-local schema and prompt files without relying on the current working directory.
 - **Web Fetchers Relocated to `extra.markdownize`**: Moved `genai_tk/web/fetchers.py` to [genai_tk/extra/markdownize/web_fetcher.py](genai_tk/extra/markdownize/web_fetcher.py), collocating web-page-to-markdown extraction engines (`BsFetcher`, `TavilyFetcher`, `get_web_page_fetcher`) directly with the markdownize document conversion toolkit. Removed the empty `genai_tk/web/` directory and updated `web_page_flow` and unit tests.

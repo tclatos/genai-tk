@@ -13,7 +13,10 @@ pytest.importorskip("linkml_map")
 
 try:
     from genai_tk.extra.structured.commands_linkml import LinkMLCommands
-    from genai_tk.extra.structured.linkml_map_adapter import build_object_transformer
+    from genai_tk.extra.structured.linkml_map_adapter import (
+        _expand_copy_directives_on_transformer,
+        build_object_transformer,
+    )
 except ImportError:
     pytest.skip("linkml feature not installed", allow_module_level=True)
 
@@ -261,9 +264,24 @@ class TestAdapter:
         assert transformer.source_schemaview is not None
         assert transformer.target_schemaview is not None
 
-    def test_copy_directives_and_ctx_pass_strict_map_check_and_runtime(
-        self, runner: CliRunner, tmp_path: Path
-    ) -> None:
+    def test_copy_all_accepts_nullable_slot_derivations(self, tmp_path: Path) -> None:
+        from linkml_map.datamodel.transformer_model import ClassDerivation, CopyDirective, TransformationSpecification
+        from linkml_map.transformer.object_transformer import ObjectTransformer
+
+        schema = _write(tmp_path, "same.yaml", TARGET_YAML)
+        spec = TransformationSpecification(
+            copy_directives={"*": CopyDirective(element_name="*", copy_all=True)},
+            class_derivations=[
+                ClassDerivation(name="CanonicalAsset", populated_from="CanonicalAsset", slot_derivations=None)
+            ],
+        )
+        transformer = ObjectTransformer(specification=spec, source_schemaview=schema, target_schemaview=schema)
+        _expand_copy_directives_on_transformer(transformer)
+
+        record = {"id": "asset1", "name": "signal1", "km_post": 12.5, "track_type": "MAIN_TRACK"}
+        assert transformer.map_object(record, source_type="CanonicalAsset", target_type="CanonicalAsset") == record
+
+    def test_copy_directives_and_ctx_pass_strict_map_check_and_runtime(self, runner: CliRunner, tmp_path: Path) -> None:
         schema = _write(tmp_path, "same.yaml", TARGET_YAML)
         spec = _write(
             tmp_path,

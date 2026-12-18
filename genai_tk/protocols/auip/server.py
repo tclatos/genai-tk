@@ -1,6 +1,7 @@
 """FastAPI server exposing AUIP and official AG-UI standard streaming endpoints.
 
 Provides:
+- ``GET /``: Gateway information and links to the API documentation and web client.
 - ``POST /agent``: Standard AG-UI protocol endpoint consumed by ``@assistant-ui/react-ag-ui`` / ``@ag-ui/client``.
 - ``POST /api/v1/auip/stream``: Canonical AUIP Server-Sent Events endpoint.
 - ``GET /profiles``: Enumerate discoverable agent profiles for UI selectors.
@@ -24,7 +25,7 @@ from ag_ui.core import RunAgentInput
 from ag_ui.encoder import EventEncoder
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
@@ -249,6 +250,30 @@ def create_app(settings: AuipServerSettings | None = None, *, tasks: dict[str, A
         allow_headers=["*"],
         expose_headers=["X-AUIP-Thread-ID"],
     )
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    async def index() -> str:
+        return """<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>GenAI Toolkit AUIP Gateway</title></head>
+<body>
+<h1>GenAI Toolkit AUIP Gateway</h1>
+<p>This is the API server, not the chat interface.</p>
+<p>To chat, start the separate <a href="https://github.com/tclatos/auip-client">auip-client</a>
+with <code>cli auip client</code> and open the URL printed by its development server.
+Configure it to connect to this gateway.</p>
+<ul>
+<li><a href="docs">API documentation</a></li>
+<li><a href="health">Health</a></li>
+<li><a href="profiles">Available profiles</a></li>
+</ul>
+<p>The gateway has no authentication; use it only on a trusted network.</p>
+</body></html>"""
+
+    @app.get("/favicon.ico", include_in_schema=False, status_code=204)
+    async def favicon() -> Response:
+        return Response(status_code=204)
 
     def reserve_thread(thread_id: str, profile: str | None) -> _ThreadSession:
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", thread_id):
@@ -747,7 +772,8 @@ def serve(
 
     app = create_app(cfg)
     logger.info(
-        "Starting AUIP / AG-UI server at http://{}:{} (default profile: {})",
+        "Starting AUIP / AG-UI API server at http://{}:{} (default profile: {}); "
+        "the auip-client web UI runs separately",
         target_host,
         target_port,
         cfg.default_profile,

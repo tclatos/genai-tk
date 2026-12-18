@@ -72,6 +72,10 @@ llm = get_llm("claude-3-7-sonnet@anthropic", temperature=0.2)
 deep_llm = get_llm("o3-mini@openai", reasoning_effort="high")
 ```
 
+The factory enables five-minute provider-side automatic prompt caching for direct Anthropic and
+`anthropic/...@openrouter` models. `prompt_cache=False` opts out independently of LangChain's local
+response cache. See [core.md](../core.md#anthropic-provider-prompt-caching) for eligibility and cost caveats.
+
 ### Structured Output with Pydantic v2
 Never parse model output with regular expressions. Always use Pydantic models with `with_structured_output`:
 ```python

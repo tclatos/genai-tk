@@ -40,6 +40,8 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
    LinkML YAML files define classes, slots, ranges, and enums with permissible-value descriptions.
 2. **Build-Time Pydantic Generation**:
    Generate Pydantic v2 code with `cli linkml generate <schema.yaml> --out <target.py>`. Never hand-edit generated models.
+   Generated frozen `LinkMLMeta.root` carries a targeted ty annotation for its
+   upstream mutable base field; drift checks normalize that annotation only.
 3. **CI Drift Detection**:
    Verify generated code matches schema via `cli linkml validate-drift <schema.yaml> <target.py>` or `just linkml-validate-drift`.
 4. **LinkML Processor**:
@@ -57,8 +59,10 @@ description: Work on LinkML structured extraction, Pydantic v2 code generation, 
    `ManifestCache` checks source file content hash, schema/import closure hash, prompt template hash, model ID, and pipeline version.
 7. **Cross-Schema CURIE Alignment (`linkml_alignment.py`)**:
    `validate_alignment(app_schemas, reference_schema)` verifies `class_uri`, `slot_uri`, `*_mappings`, enum `meaning`, and `ontology_counterpart` against a compiled reference ontology (`cli linkml check-alignment` or `--reference/-r` on `check` / `validate`).
+   Pass a single path or a read-only sequence of string/`Path` paths. Keyed and list-form enum values preserve meanings and deprecation metadata during alignment.
 8. **Declarative Transformations (`linkml_map_adapter.py`)**:
    `build_object_transformer()` and `validate_map_spec_file()` wrap `linkml-map`'s `ObjectTransformer`, resolving relative `source_schema`/`target_schema` paths, materializing `copy_directives` (`copy_all`, `include`, `exclude`), and registering `ctx` as a safe expression function (`cli linkml map-check` / `map-data`).
+   Expand directives only on loaded `TransformationSpecification`/`SchemaView` instances; nullable derivation collections are initialized as empty collections before adding pass-through fields.
 
 ## Commands
 

@@ -114,6 +114,7 @@ AUIP enables a single agent backend to serve diverse client form factors:
 ### 4. Remote Web App Gateway (SSE / WebSockets) & AG-UI Standard Interoperability
 - **Official AG-UI Protocol Bridge**: `harness_events_to_ag_ui()` in [genai_tk/protocols/auip/ag_ui_bridge.py](/home/tcl/prj/genai-tk/genai_tk/protocols/auip/ag_ui_bridge.py) adapts canonical agent harness events into official AG-UI standard events (`RUN_STARTED`, `TEXT_MESSAGE_CONTENT`, `TOOL_CALL_START`, `TOOL_CALL_RESULT`, `REASONING_*`, etc.) encoded via `ag-ui-protocol`.
 - **FastAPI Gateway**: Implemented in [genai_tk/protocols/auip/server.py](/home/tcl/prj/genai-tk/genai_tk/protocols/auip/server.py):
+  - `GET /`: Information page linking to API documentation and the separate web client.
   - `POST /agent`: Standard AG-UI Server-Sent Events endpoint consumed out-of-the-box by `@assistant-ui/react-ag-ui` and `@ag-ui/client`.
   - `POST /api/v1/auip/stream`: Canonical AUIP SSE endpoint.
   - `GET /tasks`: Configured task presets and their available harness-to-profile mappings.
@@ -122,6 +123,14 @@ AUIP enables a single agent backend to serve diverse client form factors:
 - **Dedicated Web Client**: [auip-client](/home/tcl/prj/auip-client), a modern React + Vite + TypeScript web interface built with `@assistant-ui/react` and `@assistant-ui/react-ag-ui`, featuring real-time token streaming, collapsible chain-of-thought blocks, tool call inspection badges, and a live agent profile selector.
 - **CLI Commands**: `cli auip serve --profile <profile> --port <port>` and `cli auip info` provided by [genai_tk/protocols/auip/cli_commands.py](/home/tcl/prj/genai-tk/genai_tk/protocols/auip/cli_commands.py).
 - Detailed implementation patterns and client code are documented in the skill `agent-user-interaction-protocol`.
+
+The gateway does not serve the chat UI. Start [auip-client](https://github.com/tclatos/auip-client)
+separately with `cli auip client` and open the URL printed by Vite. A sibling `auip-client`
+checkout is discovered automatically; otherwise use `--client-dir /path/to/auip-client`.
+Install Node.js and the checkout's npm dependencies first. Use `--server-url` to set the client's
+default gateway URL (a URL previously saved in the browser takes precedence), `--port` for the
+client port, and `--open` to request opening a browser. The client binds to localhost and
+the gateway must be started separately.
 
 Tasks are configured under `auip.tasks` in [config/auip.yaml](../../config/auip.yaml), with a
 profile key for each supported harness. `/tasks` omits mappings to missing or mismatched

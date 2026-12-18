@@ -87,6 +87,11 @@ def _normalize_source_file_metadata(code: str) -> str:
     """Normalize 'source_file' metadata line to avoid false drift across relative/absolute paths."""
     import re
 
+    code = re.sub(
+        r"(?m)^(\s+root: dict\[str, Any\] = \{\})  # ty: ignore\[incompatible-mutable-override\]$",
+        r"\1",
+        code,
+    )
     return re.sub(r"['\"]source_file['\"]\s*:\s*['\"][^'\"]+['\"]", "'source_file': '<normalized>'", code)
 
 
@@ -563,6 +568,11 @@ class LinkMLContract:
             empty_list_for_multivalued_slots=empty_list_for_multivalued_slots,
         )
         code = gen.serialize()
+        # LinkML intentionally freezes metadata while Pydantic's RootModel base remains mutable.
+        code = code.replace(
+            "class LinkMLMeta(RootModel):\n    root: dict[str, Any] = {}",
+            "class LinkMLMeta(RootModel):\n    root: dict[str, Any] = {}  # ty: ignore[incompatible-mutable-override]",
+        )
         if format_with_ruff:
             try:
                 res = subprocess.run(

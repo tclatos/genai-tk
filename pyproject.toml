@@ -44,6 +44,7 @@ dependencies = [
     "langchain-groq>=1.0",           # Groq inference engine integration
     "langchain-litellm>=0.3.2",      # LiteLLM unified interface
     "langchain-anthropic>=1.3.4",    # Anthropic Claude models integration
+    "anthropic>=0.83.0",             # Top-level prompt caching support
     "langchain-google-genai>=4.2.1", # Google Gemini models integration
     "openai>=1.80.0",                # Official OpenAI Python client
     "litellm>=1.82.5",               # Unified LLM API (100+ models)

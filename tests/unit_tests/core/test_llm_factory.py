@@ -1,6 +1,12 @@
 """Tests for LLM factory functionality."""
 
+import json
+from importlib import import_module
+
+import anthropic._client
+import httpx
 import pytest
+from langchain_anthropic import ChatAnthropic
 from langchain_core.messages.human import HumanMessage
 from pydantic import SecretStr
 
@@ -135,6 +141,131 @@ def test_llm_params_parameter(fake_llm_id) -> None:
     """Test additional LLM parameters."""
     llm = get_llm(llm=fake_llm_id, temperature=0.5, max_tokens=100)
     assert llm is not None
+
+
+@pytest.mark.parametrize(
+    ("provider", "anthropic_model", "prompt_cache", "expected"),
+    [
+        ("anthropic", True, True, True),
+        ("anthropic", True, False, False),
+        ("openrouter", True, True, True),
+        ("openrouter", True, False, False),
+        ("openrouter", False, True, False),
+    ],
+)
+@pytest.mark.parametrize("streaming", [False, True])
+def test_anthropic_prompt_cache_request(
+    monkeypatch, provider: str, anthropic_model: bool, prompt_cache: bool, expected: bool, streaming: bool
+) -> None:
+    """The provider receives a cache directive only for eligible models."""
+    info = next(
+        info
+        for info in LlmFactory.known_items_dict().values()
+        if info.provider == provider
+        and (provider == "anthropic" or info.model.startswith("anthropic/") == anthropic_model)
+    )
+    monkeypatch.setenv("ANTHROPIC_API_KEY" if provider == "anthropic" else "OPENROUTER_API_KEY", "test-key")
+    bodies = []
+
+    anthropic_http = import_module("httpx2" if hasattr(anthropic._client, "httpx2") else "httpx")
+
+    def respond_anthropic(request):
+        bodies.append(json.loads(request.content))
+        if streaming:
+            events = [
+                {
+                    "type": "message_start",
+                    "message": {
+                        "id": "msg_test",
+                        "type": "message",
+                        "role": "assistant",
+                        "model": info.model,
+                        "content": [],
+                        "usage": {"input_tokens": 1, "output_tokens": 0},
+                    },
+                },
+                {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+                {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}},
+                {"type": "content_block_stop", "index": 0},
+                {
+                    "type": "message_delta",
+                    "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                    "usage": {"output_tokens": 1},
+                },
+                {"type": "message_stop"},
+            ]
+            content = "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events)
+            return anthropic_http.Response(200, text=content, headers={"content-type": "text/event-stream"})
+        return anthropic_http.Response(
+            200,
+            json={
+                "id": "msg_test",
+                "type": "message",
+                "role": "assistant",
+                "model": info.model,
+                "content": [{"type": "text", "text": "ok"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            },
+        )
+
+    def respond_openrouter(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        if streaming:
+            chunk = {
+                "id": "chat_test",
+                "object": "chat.completion.chunk",
+                "model": info.model,
+                "choices": [{"index": 0, "delta": {"role": "assistant", "content": "ok"}, "finish_reason": None}],
+            }
+            return httpx.Response(
+                200,
+                text=f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n",
+                headers={"content-type": "text/event-stream"},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "id": "chat_test",
+                "object": "chat.completion",
+                "model": info.model,
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+            },
+        )
+
+    client = (
+        anthropic_http.Client(transport=anthropic_http.MockTransport(respond_anthropic))
+        if provider == "anthropic"
+        else httpx.Client(transport=httpx.MockTransport(respond_openrouter))
+    )
+
+    def lookup(query: str) -> str:
+        """Find a result for the query."""
+        return query
+
+    with client:
+        if prompt_cache:
+            model = get_llm(info.id, streaming=streaming, http_client=client)
+        else:
+            model = get_llm(info.id, streaming=streaming, prompt_cache=False, http_client=client)
+        bound = model.bind_tools([lookup])
+        if streaming:
+            list(bound.stream("hello"))
+        else:
+            bound.invoke("hello")
+
+    assert bodies[0].get("cache_control") == ({"type": "ephemeral"} if expected else None)
+    assert bodies[0]["tools"]
+    if provider == "anthropic":
+        assert "seed" not in bodies[0]
+
+
+def test_anthropic_prompt_cache_preserves_explicit_control(monkeypatch) -> None:
+    info = next(info for info in LlmFactory.known_items_dict().values() if info.provider == "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    model = get_llm(info.id, model_kwargs={"cache_control": {"type": "ephemeral", "ttl": "1h"}})
+    assert isinstance(model, ChatAnthropic)
+    assert model.model_kwargs["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
 
 
 def test_known_items(fake_llm_id) -> None:

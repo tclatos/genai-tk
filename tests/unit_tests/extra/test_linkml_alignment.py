@@ -9,6 +9,8 @@ import pytest
 try:
     from genai_tk.extra.structured.linkml_alignment import (
         ValidationSeverity,
+        _iter_curie_refs,
+        _ReferenceIndex,
         validate_alignment,
     )
 except ImportError:
@@ -73,6 +75,34 @@ def _write(tmp_path: Path, name: str, content: str) -> Path:
 
 def _reference(tmp_path: Path) -> Path:
     return _write(tmp_path, "ref.yaml", REFERENCE_YAML)
+
+
+@pytest.mark.parametrize("list_form", [False, True], ids=["keyed", "list"])
+def test_raw_enum_values_preserve_deprecated_reference_targets(tmp_path: Path, list_form: bool) -> None:
+    from linkml_runtime.utils.schemaview import SchemaView
+
+    view = SchemaView(str(_reference(tmp_path)))
+    enum = view.get_enum("tTrackType")
+    assert enum is not None
+    value = {"text": "retiredTrack", "deprecated": "Use mainTrack"}
+    enum.permissible_values = [value] if list_form else {"retiredTrack": value}
+
+    target = _ReferenceIndex(view).lookup("ex:tTrackType.retiredTrack", {})
+    assert target is not None
+    assert target.deprecated == "Use mainTrack"
+
+
+@pytest.mark.parametrize("list_form", [False, True], ids=["keyed", "list"])
+def test_raw_enum_values_include_meaning_in_alignment_checks(tmp_path: Path, list_form: bool) -> None:
+    from linkml_runtime.utils.schemaview import SchemaView
+
+    view = SchemaView(str(_reference(tmp_path)))
+    enum = view.get_enum("tTrackType")
+    assert enum is not None
+    value = {"text": "MAIN", "meaning": "ex:tTrackType.mainTrack"}
+    enum.permissible_values = [value] if list_form else {"MAIN": value}
+
+    assert ("enum tTrackType:MAIN", "meaning", "ex:tTrackType.mainTrack") in list(_iter_curie_refs(view))
 
 
 def test_valid_alignments_pass_strict(tmp_path: Path) -> None:
@@ -445,4 +475,3 @@ classes:
     kind_warns = [i for i in report.warnings if i.code == "KG_ALIGN_KIND_MISMATCH"]
     elements = {i.element for i in kind_warns}
     assert {"class WrongClass", "slot WrongClass.wrong_slot"} <= elements
-
