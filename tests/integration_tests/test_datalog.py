@@ -1,4 +1,4 @@
-"""Exercise the actual Synalog compiler, SQLite driver, and draft workspace."""
+"""Exercise the actual Synalog compiler, SQLAlchemy SQLite source, and draft workspace."""
 
 import json
 import sqlite3
@@ -26,7 +26,8 @@ def workspace(tmp_path: Path) -> DatalogWorkspace:
     with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute("CREATE TABLE purchase (OrderId INTEGER PRIMARY KEY, CustomerId INTEGER)")
         connection.executemany("INSERT INTO purchase VALUES (?, ?)", [(1, 10), (2, 10), (3, 11), (4, 12), (5, 12)])
-    return DatalogWorkspace(DatalogConfig(database=database, drafts_dir=tmp_path / "drafts"), SynalogCompiler())
+    config = DatalogConfig(url=f"sqlite:///{database}", drafts_dir=tmp_path / "drafts")
+    return DatalogWorkspace(config, SynalogCompiler())
 
 
 def test_query_returns_named_columns_and_bounded_rows(workspace: DatalogWorkspace) -> None:
@@ -83,3 +84,11 @@ def test_chinook_tool_uses_selected_config() -> None:
         "UnitPrice",
         "Quantity",
     ]
+
+
+@pytest.mark.parametrize(
+    ("url", "message"), [("oracle://user@host/db", "cannot enforce read-only"), ("sqlite://", "database file")]
+)
+def test_workspace_rejects_unguarded_sources(url: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        DatalogWorkspace(DatalogConfig(url=url), SynalogCompiler()).schema()

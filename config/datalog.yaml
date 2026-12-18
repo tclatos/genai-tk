@@ -1,6 +1,6 @@
 datalog:
   chinook:
     backend: synalog
-    database: ${paths.project}/tests/data/Chinook.sqlite
+    url: sqlite:///${paths.project}/tests/data/Chinook.sqlite
     drafts_dir: ${paths.data_root}/datalog/chinook
     max_rows: 100

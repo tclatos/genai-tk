@@ -2764,6 +2764,7 @@ all = [
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg2-binary" },
     { name = "spacy" },
+    { name = "sqlalchemy" },
     { name = "streamlit" },
     { name = "streamlit-monaco" },
     { name = "synalog" },
@@ -2773,6 +2774,7 @@ chromadb = [
     { name = "langchain-chroma" },
 ]
 datalog = [
+    { name = "sqlalchemy" },
     { name = "synalog" },
 ]
 deerflow = [
@@ -2919,6 +2921,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.18.1" },
     { name = "snowballstemmer", specifier = ">=2.0" },
     { name = "spacy", marker = "extra == 'nlp'", specifier = ">=3.8.0" },
+    { name = "sqlalchemy", marker = "extra == 'datalog'", specifier = ">=2.0" },
     { name = "streamlit", marker = "extra == 'streamlit'", specifier = ">=1.49" },
     { name = "streamlit-monaco", marker = "extra == 'streamlit'", specifier = ">=0.1.3" },
     { name = "synalog", marker = "extra == 'datalog'", specifier = "==3.0.0" },

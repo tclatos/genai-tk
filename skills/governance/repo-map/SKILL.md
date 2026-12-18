@@ -26,7 +26,7 @@ Read the closest doc first, then inspect the matching implementation paths. Do n
 | Webapp | `docs/webapp.md` | `genai_tk/webapp/`, `config/webapp.yaml` |
 | LinkML / Structured | `docs/linkml.md` | `genai_tk/extra/structured/`, `genai_tk/workflow/prefect/flows/structured_flow.py` |
 | BAML | `docs/baml.md` | `genai_tk/extra/structured/`, `genai_tk/workflow/prefect/flows/baml_flow.py` |
-| Executable Datalog business rules | `docs/datalog.md`, `skills/runtime/datalog-business-rules/SKILL.md` | `genai_tk/extra/datalog.py`, `config/datalog.yaml` |
+| Executable Datalog business rules | `docs/datalog.md`, `skills/runtime/datalog-business-rules/SKILL.md`, `skills/development/synalog-datalog/SKILL.md` | `genai_tk/extra/datalog.py`, `config/datalog.yaml` |
 | Evaluation/testing | `docs/TESTING_GUIDE.md`, `docs/evaluation_testing.md` | `tests/`, `pyproject.toml` dependency groups |
 
 ## Implementation Rules

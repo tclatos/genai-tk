@@ -1,11 +1,11 @@
 """LangChain tools for a configured Datalog business-rules workspace."""
 
 import json
-import sqlite3
 from collections.abc import Callable
 from functools import wraps
 
 from langchain_core.tools import BaseTool, StructuredTool, ToolException
+from sqlalchemy.exc import SQLAlchemyError
 
 from genai_tk.extra.datalog import get_datalog_workspace
 
@@ -15,7 +15,7 @@ def _datalog_tool[**P](function: Callable[P, str]) -> BaseTool:
     def invoke(*args: P.args, **kwargs: P.kwargs) -> str:
         try:
             return function(*args, **kwargs)
-        except (ValueError, OSError, sqlite3.Error) as exc:
+        except (ValueError, OSError, SQLAlchemyError) as exc:
             raise ToolException(str(exc)) from exc
 
     return StructuredTool.from_function(invoke, handle_tool_error=lambda exc: f"Datalog error: {exc}")
@@ -27,7 +27,7 @@ def create_datalog_tools(workspace: str) -> list[BaseTool]:
 
     @_datalog_tool
     def datalog_schema() -> str:
-        """Inspect the configured SQLite tables and their columns without reading data."""
+        """Inspect the configured database tables and their columns without reading data."""
         return json.dumps(datalog.schema())
 
     @_datalog_tool
@@ -37,7 +37,7 @@ def create_datalog_tools(workspace: str) -> list[BaseTool]:
 
     @_datalog_tool
     def datalog_query(source: str, predicate: str, limit: int = 20) -> str:
-        """Run one named predicate from a complete draft against the read-only SQLite data source."""
+        """Run one named predicate from a complete draft against the read-only data source."""
         return datalog.query(source, predicate, limit=limit).model_dump_json()
 
     tools = [datalog_schema, datalog_validate, datalog_query]

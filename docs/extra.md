@@ -1,6 +1,6 @@
 # Extra Module (`genai_tk.extra`)
 
-For versioned Datalog business rules that compile to read-only SQLite queries, see
+For versioned Datalog business rules that compile to read-only SQL queries (SQLite, PostgreSQL, MySQL/MariaDB via SQLAlchemy), see
 [Executable Datalog Business Rules](datalog.md).
 
 > **Quick nav:** [Agent Graphs](#agent-graphs-extragraphs) · [RAG Systems](#rag-systems-workflowrag) · [Data Loaders](#data-loaders-workflowloaders) · [Retrievers](#retrievers-workflowretrievers) · [NLP](#nlp-extranl) · [BAML / Structured Extraction](#structured-extraction-baml-extrastructured) · [Image Analysis](#image-analysis-extraimage_analysis) · [KV Store](#kv-store-extrakv_store)

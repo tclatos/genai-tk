@@ -15,11 +15,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 ### Added
 
 - **Executable Datalog business rules**: the optional `datalog` extra lets developers and
-  agents turn SQLite data into reusable, named Synalog rules. Configured workspaces
+  agents turn relational data into reusable, named Synalog rules. Workspaces point at a
+  SQLAlchemy URL (SQLite, PostgreSQL or MySQL/MariaDB); the URL's dialect selects the
+  generated SQL and per-dialect read-only and timeout guards. Configured workspaces
   run read-only previews and keep named draft versions without overwriting prior work.
-  The [Chinook notebook](notebooks/chinook_datalog.ipynb) demonstrates developing,
-  checking and extending a customer segment, including native `@Assert` contracts
-  with passing checks and deliberately false assumptions yielding counterexamples.
+  The [Chinook notebook](notebooks/chinook_datalog.ipynb) configures the workspace inline
+  and teaches the language with labeled results, two generated SQL examples, and three
+  reports readers can compare with a linked SQL notebook. It uses rules to check the grain
+  and reports native `@Assert` contracts alongside counterexamples. A development skill,
+  [synalog-datalog](skills/development/synalog-datalog/SKILL.md), gives coding agents the
+  Datalog↔SQL mental model, syntax pitfalls and workspace invariants.
   See the [Datalog guide](docs/datalog.md).
 - **AUIP client launcher**: `cli auip client` starts a local auip-client checkout for quick
   testing, with options for its path, port and default gateway URL.
