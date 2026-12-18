@@ -113,6 +113,13 @@ async def create_langchain_agent(
     if not any(isinstance(mw, EmptyResponseRetryMiddleware) for mw in middlewares):
         middlewares.insert(0, EmptyResponseRetryMiddleware(max_retries=1))
 
+    # OS errors raised by tools (E2BIG, ENOENT...) are recoverable by the model; never let them abort the run.
+    from genai_tk.agents.langchain.middleware.tool_os_error_middleware import ToolOSErrorMiddleware  # noqa: PLC0415
+
+    if not any(isinstance(mw, ToolOSErrorMiddleware) for mw in middlewares):
+        middlewares.insert(1, ToolOSErrorMiddleware())
+
+
     # 7. Backend (deep agents only; ignored for react/custom with a warning)
     backend_cfg = profile.backend or BackendConfig(type="none", root_dir=None, class_path=None, kwargs={})
     if backend_cfg.type != "none" and profile.type != "deep":

@@ -26,6 +26,7 @@ Built-in middlewares (pre-existing)
     :class:`~genai_tk.agents.langchain.middleware.observation_truncation_middleware.ObservationTruncationMiddleware`
     :class:`~genai_tk.agents.langchain.middleware.prompt_cache.PromptCacheMiddleware`
     :class:`~genai_tk.agents.langchain.middleware.wrap_up_middleware.WrapUpMiddleware`
+    :class:`~genai_tk.agents.langchain.middleware.tool_os_error_middleware.ToolOSErrorMiddleware`
 """
 
 from genai_tk.agents.langchain.middleware.anonymization_middleware import AnonymizationConfig, AnonymizationMiddleware
@@ -43,6 +44,7 @@ from genai_tk.agents.langchain.middleware.sensitivity_scorer import (
     SensitivityAssessment,
     SensitivityScorer,
 )
+from genai_tk.agents.langchain.middleware.tool_os_error_middleware import ToolOSErrorMiddleware
 from genai_tk.agents.langchain.middleware.wrap_up_middleware import WrapUpMiddleware
 from genai_tk.extra.nlp import (
     CustomRecognizerConfig,
@@ -74,4 +76,5 @@ __all__ = [
     "ObservationTruncationMiddleware",
     "PromptCacheMiddleware",
     "WrapUpMiddleware",
+    "ToolOSErrorMiddleware",
 ]

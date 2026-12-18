@@ -42,3 +42,36 @@ def test_shared_ladybug_parallel_invalid_workers() -> None:
             preload_extensions=[],
             worker_factory=lambda db, threads: object(),
         )
+
+
+class _FakeDatabase:
+    def __init__(self, path: str, *, read_only: bool, **_: object) -> None:
+        if read_only and _FakeLadybug.pending_failures > 0:
+            _FakeLadybug.pending_failures -= 1
+            raise RuntimeError("Cannot open database in read-only mode while checkpoint recovery is pending.")
+        if not read_only:
+            _FakeLadybug.pending_failures = 0  # a read-write open replays the WAL
+        _FakeLadybug.opens.append(read_only)
+
+    def close(self) -> None:
+        pass
+
+
+class _FakeLadybug:
+    Database = _FakeDatabase
+    pending_failures = 0
+    opens: list[bool] = []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("failures", "expected_opens"), [(2, [True]), (99, [False, True])])
+def test_read_only_open_waits_out_pending_checkpoint_recovery(
+    monkeypatch: pytest.MonkeyPatch, failures: int, expected_opens: list[bool]
+) -> None:
+    from genai_tk.utils.ladybug import shared
+
+    monkeypatch.setattr(shared.time, "sleep", lambda _: None)
+    monkeypatch.setattr(_FakeLadybug, "pending_failures", failures)
+    monkeypatch.setattr(_FakeLadybug, "opens", [])
+    shared._open_database(_FakeLadybug, "/tmp/db", 4096, False, True)
+    assert _FakeLadybug.opens == expected_opens

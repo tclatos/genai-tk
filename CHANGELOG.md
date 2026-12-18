@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ## [Unreleased]
 
+- **Tool OS errors no longer abort an agent run:** a model stuck in a repetition loop
+  produced a multi-megabyte grep pattern, `rg` failed with `OSError: [Errno 7] Argument
+  list too long`, and LangGraph re-raised it, killing the whole extraction stream. The new
+  `ToolOSErrorMiddleware` (auto-inserted right after `EmptyResponseRetryMiddleware` by the
+  LangChain agent factory) turns any `OSError` raised by a tool into an error
+  `ToolMessage`, so the model sees the failure and can recover or stop.
+- **Ladybug read-only opens survive checkpoint recovery:** `get_shared_database(..., read_only=True)`
+  used to fail outright with "checkpoint recovery is pending" when another process was
+  checkpointing or a previous writer died mid-checkpoint, so every read tool of a
+  long-running agent failed and the agent looped until its recursion limit. It now
+  retries with backoff and, as a last resort when this process holds no read-write
+  handle, replays the WAL with a short-lived read-write open before reopening read-only.
 - Restore clean toolkit-wide ty checks by accepting read-only schema path sequences,
   handling LinkML enum input forms and nullable transformation collections, and
   checking loaded transformation models before expanding copy directives.

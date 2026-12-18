@@ -12,6 +12,7 @@ import atexit
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +56,51 @@ def _parse_buffer_pool_size(value: int | str) -> int:
     return int(float(match.group(1)) * factor)
 
 
+def _is_pending_recovery(exc: Exception) -> bool:
+    """Return True when Ladybug refused a read-only open because a WAL still needs replaying."""
+    return "checkpoint recovery is pending" in str(exc).lower()
+
+
+_RECOVERY_RETRY_DELAYS_S = (0.5, 1.0, 2.0, 4.0, 8.0)
+
+
+def _open_database(
+    ladybug: Any, norm_path: str, buffer_pool_size: int, enable_multi_writes: bool, read_only: bool
+) -> Any:
+    """Open a ``ladybug.Database``, waiting out another process's checkpoint on read-only opens.
+
+    Ladybug refuses a read-only open while a WAL is pending recovery (typically another
+    process checkpointing). Retry with backoff, then replay the WAL with a short-lived
+    read-write handle as a last resort when this process holds no read-write handle itself.
+    """
+
+    def _open(ro: bool) -> Any:
+        return ladybug.Database(
+            norm_path,
+            buffer_pool_size=buffer_pool_size,
+            enable_multi_writes=False if ro else enable_multi_writes,
+            read_only=ro,
+        )
+
+    if not read_only:
+        return _open(False)
+    for delay in (*_RECOVERY_RETRY_DELAYS_S, None):
+        try:
+            return _open(True)
+        except RuntimeError as exc:
+            if not _is_pending_recovery(exc):
+                raise
+            if delay is None:
+                if (norm_path, False) in _SHARED_DATABASES:
+                    raise
+                logger.info("ladybug: replaying pending WAL for {} before read-only open", norm_path)
+                _open(False).close()
+                return _open(True)
+            logger.debug("ladybug: checkpoint recovery pending for {}; retrying in {}s", norm_path, delay)
+            time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def get_shared_database(
     db_path: str,
     *,
@@ -94,12 +140,7 @@ def get_shared_database(
     with _DB_LOCK:
         db = _SHARED_DATABASES.get(key)
         if db is None:
-            db = ladybug.Database(
-                norm_path,
-                buffer_pool_size=buffer_pool_size,
-                enable_multi_writes=False if read_only else enable_multi_writes,
-                read_only=read_only,
-            )
+            db = _open_database(ladybug, norm_path, buffer_pool_size, enable_multi_writes, read_only)
             if preload_extensions:
                 preload_ladybug_extensions(db, extensions=preload_extensions)
             _SHARED_DATABASES[key] = db

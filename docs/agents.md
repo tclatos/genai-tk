@@ -242,6 +242,7 @@ middlewares:
 - `SensitivityRouterMiddleware` - Route sensitive queries to private models
 - `ToolCallLimitMiddleware` - Limit tool calls per thread
 - `SummarizationMiddleware` - Summarize long conversations
+- `ToolOSErrorMiddleware` - *(Auto-inserted)* Turns an `OSError` raised by a tool (e.g. `Argument list too long`) into an error `ToolMessage` instead of aborting the run
 - `RichToolCallMiddleware` - *(Deprecated)* Replaced by NeMo Relay + AUIP rendering
 
 ### Checkpointing
