@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ## [Unreleased]
 
+- **Tool-call guard against loops and infrastructure failures:** the La Poste extraction
+  rerun showed that containing `E2BIG` was not enough — a looping model kept emitting
+  megabyte-long arguments and identical calls until its budget was gone, and agents hitting
+  a Ladybug lock (`Could not set lock on file`) retried the same tool until the recursion
+  limit. The new `ToolCallGuardMiddleware`, auto-inserted by the LangChain agent factory
+  right after `ToolOSErrorMiddleware`, rejects calls whose arguments exceed
+  `max_args_chars` (20 000) without running the tool, rejects identical calls beyond
+  `max_identical_calls` (3) per run, ends the run gracefully after `stop_after` (6) such
+  calls (tools stripped, final answer forced), and raises `InfrastructureToolError` to
+  abort the run immediately on DB locks, missing DB files and permission errors. Ordinary
+  OS errors stay recoverable. Declare it in a profile to tune it or `enabled: false` to
+  disable it.
+- **Quieter decision-model tracing:** the harmless "Decision-model tracing scope close
+  failed" message (NeMo Relay cannot pop scopes across threads / interleaved coroutines)
+  is now logged once at DEBUG and then at TRACE instead of flooding DEBUG logs.
+
 - **Tool OS errors no longer abort an agent run:** a model stuck in a repetition loop
   produced a multi-megabyte grep pattern, `rg` failed with `OSError: [Errno 7] Argument
   list too long`, and LangGraph re-raised it, killing the whole extraction stream. The new

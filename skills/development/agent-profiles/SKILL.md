@@ -91,7 +91,7 @@ backend, or runtime skill injection.
 | Concern | Paths |
 |---|---|
 | LangChain profiles and factory | `genai_tk/agents/langchain/` |
-| Middleware | `genai_tk/agents/langchain/middleware/` |
+| Middleware | `genai_tk/agents/langchain/middleware/` — the factory auto-inserts `EmptyResponseRetryMiddleware`, `ToolOSErrorMiddleware` and `ToolCallGuardMiddleware` (argument cap, identical-call loop detector, fail-fast `InfrastructureToolError` on DB lock / missing DB / permission errors); declare one in `middlewares:` to tune it, `enabled: false` disables the guard |
 | Tool specs and factories | `genai_tk/agents/tools/` |
 | DeerFlow bridge | `genai_tk/agents/deer_flow/` |
 | Shared harness layer (`BaseHarness`, `create_harness`, canonical events) | `genai_tk/agents/harness/` |

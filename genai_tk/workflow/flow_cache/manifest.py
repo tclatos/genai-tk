@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Self
 
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
+
+_SAVE_LOCK = threading.Lock()
 
 
 class CacheRecord(BaseModel):
@@ -27,6 +31,7 @@ class ManifestCache(BaseModel):
     """Persistent fingerprint-keyed JSON manifest cache."""
 
     records: dict[str, CacheRecord] = Field(default_factory=dict)
+    _dirty: set[str] = PrivateAttr(default_factory=set)
 
     def is_fresh(
         self,
@@ -62,6 +67,7 @@ class ManifestCache(BaseModel):
             status="ok",
             outputs=dict(outputs or {}),
         )
+        self._dirty.add(key)
 
     def record_failure(
         self,
@@ -79,6 +85,7 @@ class ManifestCache(BaseModel):
             status="error",
             outputs={"error": error},
         )
+        self._dirty.add(key)
 
     def get_output(self, key: str, field: str = "result") -> Any:
         """Return a stored output value for *key*, or ``None`` if absent."""
@@ -89,7 +96,24 @@ class ManifestCache(BaseModel):
         """Persist the manifest atomically to *path*."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(self.model_dump_json(indent=2), encoding="utf-8")
+        tmp = target.with_name(f"{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(self.model_dump_json(indent=2), encoding="utf-8")
+        os.replace(tmp, target)
+
+    def save_merged(self, path: str | Path) -> None:
+        """Merge the records changed since load into the manifest at *path* and persist it.
+
+        Concurrent flows sharing one manifest (e.g. several dispatcher buckets
+        writing to the same output directory) each only overwrite the keys they
+        recorded, so incremental saves never drop another writer's progress.
+        """
+        with _SAVE_LOCK:
+            on_disk = type(self).load(path)
+            for key in self._dirty:
+                on_disk.records[key] = self.records[key]
+            on_disk.save(path)
+            self.records = dict(on_disk.records)
+            self._dirty.clear()
 
     @classmethod
     def load(cls, path: str | Path, *, warn_on_error: bool = False) -> Self:

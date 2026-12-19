@@ -27,6 +27,8 @@ Built-in middlewares (pre-existing)
     :class:`~genai_tk.agents.langchain.middleware.prompt_cache.PromptCacheMiddleware`
     :class:`~genai_tk.agents.langchain.middleware.wrap_up_middleware.WrapUpMiddleware`
     :class:`~genai_tk.agents.langchain.middleware.tool_os_error_middleware.ToolOSErrorMiddleware`
+    :class:`~genai_tk.agents.langchain.middleware.tool_call_guard_middleware.ToolCallGuardMiddleware`
+    :class:`~genai_tk.agents.langchain.middleware.tool_call_guard_middleware.InfrastructureToolError`
 """
 
 from genai_tk.agents.langchain.middleware.anonymization_middleware import AnonymizationConfig, AnonymizationMiddleware
@@ -43,6 +45,10 @@ from genai_tk.agents.langchain.middleware.sensitivity_scorer import (
     DefaultSensitivityScorer,
     SensitivityAssessment,
     SensitivityScorer,
+)
+from genai_tk.agents.langchain.middleware.tool_call_guard_middleware import (
+    InfrastructureToolError,
+    ToolCallGuardMiddleware,
 )
 from genai_tk.agents.langchain.middleware.tool_os_error_middleware import ToolOSErrorMiddleware
 from genai_tk.agents.langchain.middleware.wrap_up_middleware import WrapUpMiddleware
@@ -77,4 +83,6 @@ __all__ = [
     "PromptCacheMiddleware",
     "WrapUpMiddleware",
     "ToolOSErrorMiddleware",
+    "ToolCallGuardMiddleware",
+    "InfrastructureToolError",
 ]

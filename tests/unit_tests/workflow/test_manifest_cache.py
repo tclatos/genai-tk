@@ -171,3 +171,15 @@ class TestComputeStepFingerprint:
         fp = compute_step_fingerprint("s", {})
         assert len(fp) == 16
         assert all(c in "0123456789abcdef" for c in fp)
+
+
+def test_save_merged_keeps_records_written_by_a_concurrent_writer(tmp_path: Path) -> None:
+    path = tmp_path / "manifest.json"
+    writer_a = ManifestCache.load(path)
+    writer_b = ManifestCache.load(path)
+    writer_a.record_success("a.pdf", "fa")
+    writer_a.save_merged(path)
+    writer_b.record_success("b.pdf", "fb")
+    writer_b.save_merged(path)
+
+    assert set(ManifestCache.load(path).records) == {"a.pdf", "b.pdf"}

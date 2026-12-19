@@ -182,4 +182,11 @@ The `via_pdf` route can be assigned to any Office format rule to convert the doc
 
 ## Incremental Processing
 
-A `manifest.json` in the output cache directory records each source file's content hash and the profile fingerprint. Re-runs only reprocess files that changed — or all files if you switch profiles or pass `force_stage="md"`.
+A `manifest.json` in `<output_dir>/.cache/` records, per source file, its content hash, the produced Markdown path and a **converter signature** — the converter chain that file actually uses (e.g. `docling`, `via_pdf>docling`, `copy`) plus a short digest of that converter's definition. A file is reconverted only when its bytes change, its own converter (or that converter's settings) changes, or its Markdown output is missing. Consequences:
+
+- Editing a profile rule for *other* file types (e.g. adding `xlsb` to a spreadsheet rule) no longer invalidates PDFs or Word files.
+- Moving/renaming a file, or reaching the same folder through a different path, reuses the existing Markdown when a record with the same content hash exists (the output is copied to the new name).
+- Manifests written by older versions (profile fingerprint `pattern->converter;...`) stay valid as long as the old profile routed the file to the same converter.
+- The manifest is saved after every converted batch (atomic write, merged with concurrent writers), so an interrupted run keeps its progress.
+
+Force stages keep their meaning: `force_stage="md"` (or `pdf`/`unzip`/`all`) reconverts everything; `force_stage="graph"` or later only re-runs downstream stages and reuses cached Markdown.

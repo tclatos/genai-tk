@@ -25,6 +25,27 @@ from genai_tk.core.decision_models.types import (
     Usage,
 )
 
+_scope_close_failure_reported = False
+
+
+def _log_scope_close_failure(exc: Exception) -> None:
+    """Report a tracing-scope close failure once at DEBUG, then at TRACE.
+
+    NeMo Relay keeps its scope stack in native thread-local storage, so scopes opened by
+    concurrent decision calls (worker threads, interleaved coroutines) routinely cannot be
+    popped. The failure is harmless and would otherwise flood DEBUG logs.
+    """
+    global _scope_close_failure_reported
+    if _scope_close_failure_reported:
+        logger.trace("Decision-model tracing scope close failed: {}: {}", type(exc).__name__, exc)
+        return
+    _scope_close_failure_reported = True
+    logger.debug(
+        "Decision-model tracing scope close failed: {}: {} (harmless; further occurrences logged at TRACE)",
+        type(exc).__name__,
+        exc,
+    )
+
 
 class BaseDecisionModel(RunnableSerializable[ClassifierRequest, ClassifierResponse], abc.ABC):
     """Abstract base class for decision models.
@@ -118,9 +139,7 @@ class BaseDecisionModel(RunnableSerializable[ClassifierRequest, ClassifierRespon
                 try:
                     scope_cm.__exit__(*exc_info) if exc_info[0] is not None else scope_cm.__exit__(None, None, None)
                 except Exception as close_exc:  # noqa: BLE001 - tracing must never fail the call
-                    logger.debug(
-                        "Decision-model tracing scope close failed: {}: {}", type(close_exc).__name__, close_exc
-                    )
+                    _log_scope_close_failure(close_exc)
 
     def _emit_trace_event(self, handle: Any, response: ClassifierResponse) -> None:
         """Emit a decision.verdict event if NeMo Relay is active."""

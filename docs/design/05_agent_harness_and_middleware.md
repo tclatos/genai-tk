@@ -85,7 +85,17 @@ Leverages Microsoft Presidio and spaCy NLP to detect French and English names, s
 ### 2. Sensitive Model Routing Middleware
 Employs a System 1 Decision Model (`04_decision_models_system1.md`) to categorize user queries. Unrestricted public queries are routed to high-speed cloud models; queries containing internal company identifiers or financial data are dynamically diverted to on-prem air-gapped instances.
 
-### 3. User Context & Scope Propagation
+### 3. Tool-Call Robustness Middlewares (LangChain agents)
+The LangChain agent factory ([genai_tk/agents/langchain/factory.py](../../genai_tk/agents/langchain/factory.py)) always wires three LangChain `AgentMiddleware` guards, outermost first, unless the profile already declares them:
+
+1. `EmptyResponseRetryMiddleware` — retries a model turn that produced thinking tokens but no visible output.
+2. `ToolOSErrorMiddleware` — turns recoverable `OSError`s raised by tools (`E2BIG`, `ENOENT` on a hallucinated path) into error observations.
+3. `ToolCallGuardMiddleware` ([tool_call_guard_middleware.py](../../genai_tk/agents/langchain/middleware/tool_call_guard_middleware.py)) — the loop and infrastructure guard:
+   - **Argument cap**: rejects calls whose serialised arguments exceed `max_args_chars` before the tool runs, and compacts oversized arguments already in history in the request sent to the model.
+   - **Loop detector**: counts identical calls (name + canonical JSON arguments) since the last human message; beyond `max_identical_calls` the call is rejected with a "change approach" observation; at `stop_after` the next model request has its tools stripped and a final-answer directive appended, and an `after_model` hook (`can_jump_to=["end"]`) ends the run if the model still emits tool calls.
+   - **Fail fast**: infrastructure failures (DB lock, missing DB file, permission, read-only / full disk) raise `InfrastructureToolError`, which propagates out of the graph and aborts the run with an actionable message instead of letting the model retry until the recursion limit. Because it sits *inside* `ToolOSErrorMiddleware`, it sees the raw exception first; it also inspects returned error observations, so tools that catch their own exceptions are covered.
+
+### 4. User Context & Scope Propagation
 Propagates identity claims (`user_id`, `roles`, `organization_id`) down through the agent execution tree into data retrieval tools, enforcing access control and security trimming.
 
 ---

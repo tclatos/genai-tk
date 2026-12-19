@@ -230,6 +230,36 @@ async def test_empty_response_retry_not_duplicated_when_present(fake_llm_id: str
     assert empties[0]._max_retries == 3
 
 
+async def test_tool_call_guard_inserted_after_os_error_middleware(fake_llm_id: str) -> None:
+    profile = _react_profile(llm=fake_llm_id)
+
+    with spy_react_engine() as captured:
+        await create_langchain_agent(profile)
+
+    types = _middleware_types(captured["middleware"])
+    assert types.index("ToolCallGuardMiddleware") == types.index("ToolOSErrorMiddleware") + 1
+
+
+async def test_tool_call_guard_from_profile_not_duplicated(fake_llm_id: str) -> None:
+    profile = _react_profile(
+        llm=fake_llm_id,
+        middlewares=[
+            MiddlewareConfig.model_validate(
+                {
+                    "class": "genai_tk.agents.langchain.middleware.tool_call_guard_middleware.ToolCallGuardMiddleware",
+                    "enabled": False,
+                }
+            ),
+        ],
+    )
+
+    with spy_react_engine() as captured:
+        await create_langchain_agent(profile)
+
+    guards = [m for m in captured["middleware"] if type(m).__name__ == "ToolCallGuardMiddleware"]
+    assert len(guards) == 1 and not guards[0].enabled
+
+
 # --------------------------------------------------------------------------- #
 # System prompt passthrough
 # --------------------------------------------------------------------------- #

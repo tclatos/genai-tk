@@ -243,6 +243,21 @@ middlewares:
 - `ToolCallLimitMiddleware` - Limit tool calls per thread
 - `SummarizationMiddleware` - Summarize long conversations
 - `ToolOSErrorMiddleware` - *(Auto-inserted)* Turns an `OSError` raised by a tool (e.g. `Argument list too long`) into an error `ToolMessage` instead of aborting the run
+- `ToolCallGuardMiddleware` - *(Auto-inserted right after `ToolOSErrorMiddleware`)* Guards against degenerate loops and infrastructure failures:
+  - rejects calls whose JSON-serialised arguments exceed `max_args_chars` (default `20000`) without running the tool, and compacts such arguments in the history sent to the model;
+  - rejects identical calls (same tool + same arguments) beyond `max_identical_calls` (default `3`) per run with an error observation asking the model to change approach;
+  - after `stop_after` (default `6`) identical or oversized calls, strips all tools and forces a final answer, then ends the run if the model still calls tools;
+  - with `fail_fast_on_infrastructure` (default `true`), raises `InfrastructureToolError` — aborting the run — on database locks (`Could not set lock on file`, `database is locked`), missing database files, permission errors, read-only or full file systems, whether the tool raised them or returned them as an error observation. Ordinary `E2BIG` / `ENOENT` on a hallucinated path stay recoverable. Add patterns with `infrastructure_patterns`.
+
+  Declare it in `middlewares:` to tune it; `enabled: false` disables it (and prevents auto-insertion):
+
+  ```yaml
+  middlewares:
+    - class: genai_tk.agents.langchain.middleware.tool_call_guard_middleware.ToolCallGuardMiddleware
+      max_args_chars: 20000
+      max_identical_calls: 3
+      stop_after: 6
+  ```
 - `RichToolCallMiddleware` - *(Deprecated)* Replaced by NeMo Relay + AUIP rendering
 
 ### Checkpointing

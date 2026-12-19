@@ -15,10 +15,12 @@ from genai_tk.extra.markdownize.factory import ConverterFactory
 from genai_tk.extra.markdownize.selector import MarkdownizeProfile
 from genai_tk.workflow.flow_cache.manifest import ManifestCache
 from genai_tk.workflow.force import ForceStage, stage_active
+from genai_tk.workflow.markdownize.cache import converter_signature, effective_converter, pdf_converter
 from genai_tk.workflow.markdownize.config import get_markdownize_profile
 from genai_tk.workflow.markdownize.manifest import MarkdownizeManifest, MarkdownizeManifestEntry
 from genai_tk.workflow.markdownize.routing import (
     ALL_DOCUMENT_EXTS,
+    _FileToProcess,
     _is_markdownize_compatible,
     _output_paths,
     _prepare_files,
@@ -165,14 +167,27 @@ def markdownize_flow(
     manifest_path = cache_root / "manifest.json"
     cache = ManifestCache.load(manifest_path)
 
-    code_version = resolved_profile.fingerprint()
+    signatures: dict[str, str] = {}
+
+    def signature_for(path: Path) -> str:
+        chain = effective_converter(path, resolved_profile)
+        if chain not in signatures:
+            signatures[chain] = converter_signature(chain)
+        return signatures[chain]
+
     compatible = [rf for rf in resolved_files if _is_markdownize_compatible(rf.path)]
     to_process, skipped = _prepare_files(
-        compatible, cache, force=force_convert, already_processed=already_processed, code_version=code_version
+        compatible,
+        cache,
+        force=force_convert,
+        already_processed=already_processed,
+        output_dir=output_upath,
+        signature_for=signature_for,
     )
+    cache.save_merged(manifest_path)
 
     if not to_process:
-        logger.info(f"Skipped {skipped} unchanged files based on manifest")
+        logger.info(f"Skipped {skipped} unchanged files based on content-hash manifest")
         return _manifest_from_cache(cache)
 
     logger.info(f"Processing {len(to_process)} files")
@@ -181,16 +196,10 @@ def markdownize_flow(
 
     # Pre-validate converter dependencies upfront so missing packages fail fast
     # without launching dozens of failing task threads with long tracebacks.
-    needed_converters = {c for c in routes.values() if c not in ("copy", "via_pdf")}
-    pdf_route = resolved_profile.select_route(Path("sample.pdf"))
-    if pdf_route == "via_pdf":
-        pdf_route = "mistral_ocr"
-    if any(routes[str(fi.path)] == "via_pdf" or fi.path.suffix.lower() == ".pdf" for fi in to_process):
-        needed_converters.add(pdf_route)
+    chains = {str(fi.path): effective_converter(fi.path, resolved_profile) for fi in to_process}
+    needed_converters = {c.rsplit(">", 1)[-1] for c in chains.values() if c != "copy"}
 
     for c_name in needed_converters:
-        if c_name == "messy_xls_parser":
-            c_name = "messy_xls"
         try:
             ConverterFactory.validate_converter(c_name)
         except (ImportError, ModuleNotFoundError) as exc:
@@ -198,6 +207,20 @@ def markdownize_flow(
             raise exc from None
 
     results: list[tuple[str, str]] = []
+    hashes = {str(fi.path): fi.content_hash for fi in to_process}
+
+    def record(batch: list[tuple[str, str]]) -> None:
+        """Record converted files and persist the manifest so interrupted runs keep their progress."""
+        for source_path, relative_output_path in batch:
+            cache.record_success(
+                key=source_path,
+                fingerprint=hashes.get(source_path, ""),
+                code_version=signature_for(Path(source_path)),
+                outputs={"output_path": relative_output_path},
+            )
+        results.extend(batch)
+        if batch:
+            cache.save_merged(manifest_path)
 
     # 1. LibreOffice-convert 'via_pdf' files
     via_pdf_files = [fi for fi in to_process if routes[str(fi.path)] == "via_pdf"]
@@ -215,22 +238,20 @@ def markdownize_flow(
                     continue
                 pdf_source[src] = pdf
 
-    # 2. Convert PDFs (intermediate via_pdf or native)
-    pdf_converter_name = resolved_profile.select_route(Path("sample.pdf"))
-    if pdf_converter_name == "via_pdf":
-        pdf_converter_name = "mistral_ocr"
-
-    pdf_items: list[tuple] = []
+    # 2. Convert PDFs (intermediate via_pdf or native), grouped by the converter selected per file
+    default_pdf_converter = pdf_converter(resolved_profile)
+    pdf_groups: dict[str, list[tuple[_FileToProcess, str]]] = {}
     for fi in to_process:
         if str(fi.path) in pdf_source:
-            pdf_items.append((fi, pdf_source[str(fi.path)]))
-        elif fi.path.suffix.lower() == ".pdf":
-            pdf_items.append((fi, str(fi.path)))
+            pdf_groups.setdefault(default_pdf_converter, []).append((fi, pdf_source[str(fi.path)]))
+        elif fi.path.suffix.lower() == ".pdf" and chains[str(fi.path)] != "copy":
+            pdf_groups.setdefault(chains[str(fi.path)], []).append((fi, str(fi.path)))
+    pdf_items = [item for items in pdf_groups.values() for item in items]
 
-    if pdf_items:
-        if pdf_converter_name in ("mistral", "mistral_ocr"):
+    for pdf_converter_name, group in pdf_groups.items():
+        if pdf_converter_name == "mistral_ocr":
             converter = ConverterFactory.create("mistral_ocr")
-            pdf_paths = [Path(p) for _, p in pdf_items]
+            pdf_paths = [Path(p) for _, p in group]
             try:
                 texts = asyncio.run(converter.batch_convert(pdf_paths))
             except Exception as e:
@@ -238,7 +259,7 @@ def markdownize_flow(
                 texts = {}
                 try:
                     anydoc_fb = ConverterFactory.create("anydoc")
-                    for _, p in pdf_items:
+                    for _, p in group:
                         try:
                             t = asyncio.run(anydoc_fb.convert(Path(p)))
                             if t and t.strip():
@@ -249,43 +270,45 @@ def markdownize_flow(
                     pass
 
                 # Final fallback for any missing PDFs
-                missing = [p for _, p in pdf_items if str(p) not in texts]
+                missing = [p for _, p in group if str(p) not in texts]
                 if missing:
                     logger.warning("Falling back to markitdown for {} files", len(missing))
                     fallback = ConverterFactory.create("markitdown")
                     for p in missing:
                         texts[str(p)] = asyncio.run(fallback.convert(Path(p)))
-            for file_info, pdf in pdf_items:
+            converted: list[tuple[str, str]] = []
+            for file_info, pdf in group:
                 rel_out, out_abs = _output_paths(file_info.path, file_info.root, output_upath)
                 text = texts.get(str(pdf), "")
                 _write_markdown(out_abs, file_info.path, text)
-                results.append((str(file_info.path), str(rel_out)))
+                converted.append((str(file_info.path), str(rel_out)))
+            record(converted)
         else:
-            for pdf_batch in _chunked(pdf_items, batch_size):
+            for pdf_batch in _chunked(group, batch_size):
                 futures = []
                 for fi, pdf in pdf_batch:
                     rel_out, out_abs = _output_paths(fi.path, fi.root, output_upath)
                     futures.append(
                         _convert_file_task.submit(str(fi.path), pdf, pdf_converter_name, str(out_abs), str(rel_out))
                     )
-                results.extend(_collect_results(futures))
+                record(_collect_results(futures))
 
     # 3. Direct conversions for all other non-PDF, non-via_pdf, non-copy files
     pdf_processed_sources = {str(fi.path) for fi, _ in pdf_items}
     direct_files = [
-        fi for fi in to_process if routes[str(fi.path)] != "copy" and str(fi.path) not in pdf_processed_sources
+        fi
+        for fi in to_process
+        if routes[str(fi.path)] not in ("copy", "via_pdf") and str(fi.path) not in pdf_processed_sources
     ]
     for batch in _chunked(direct_files, batch_size):
         futures = []
         for fi in batch:
             rel_out, out_abs = _output_paths(fi.path, fi.root, output_upath)
-            converter_name = routes[str(fi.path)]
-            if converter_name == "messy_xls_parser":
-                converter_name = "messy_xls"
+            converter_name = chains[str(fi.path)]
             futures.append(
                 _convert_file_task.submit(str(fi.path), str(fi.path), converter_name, str(out_abs), str(rel_out))
             )
-        results.extend(_collect_results(futures))
+        record(_collect_results(futures))
 
     # 4. Copy pre-existing Markdown files
     copy_files = [fi for fi in to_process if routes[str(fi.path)] == "copy"]
@@ -294,19 +317,9 @@ def markdownize_flow(
         for fi in batch:
             rel_out, out_abs = _output_paths(fi.path, fi.root, output_upath, route="copy")
             futures.append(_copy_file_task.submit(str(fi.path), str(out_abs), str(rel_out)))
-        results.extend(_collect_results(futures))
+        record(_collect_results(futures))
 
-    # Record manifest
-    for source_path, relative_output_path in results:
-        file_hash = next((f.content_hash for f in to_process if str(f.path) == source_path), "")
-        cache.record_success(
-            key=source_path,
-            fingerprint=file_hash,
-            code_version=code_version,
-            outputs={"output_path": relative_output_path},
-        )
-
-    cache.save(manifest_path)
+    cache.save_merged(manifest_path)
     logger.success(f"Conversion completed. {len(results)} files processed, {skipped} skipped.")
 
     manifest = _manifest_from_cache(cache)

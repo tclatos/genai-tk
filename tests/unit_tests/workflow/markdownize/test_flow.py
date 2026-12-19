@@ -363,6 +363,7 @@ def test_markdownize_flow_all_cached_returns_without_reprocessing(
         outputs={"output_path": "data_json.md"},
     )
     cache.save(cache_dir / "manifest.json")
+    (out / "data_json.md").write_text("# Ada\n", encoding="utf-8")
 
     # If the flow reprocesses, markitdown runs — prevent it to prove caching works.
     async def _boom(*args, **kwargs):
@@ -374,3 +375,100 @@ def test_markdownize_flow_all_cached_returns_without_reprocessing(
     assert str(f) in manifest.entries
     manifest = markdownize_flow(sources=str(src), md_output_dir=str(out))
     assert str(f) in manifest.entries
+
+
+# ---------------------------------------------------------------------------
+# Content-hash Markdown cache
+# ---------------------------------------------------------------------------
+
+
+def _forbid_markitdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _boom(*args, **kwargs):
+        raise AssertionError("should not reconvert a cached file")
+
+    monkeypatch.setattr("genai_tk.extra.markdownize.markitdown_converter.MarkItDownConverter.convert", _boom)
+
+
+def _json_profile(*extra_rules: tuple[str, str]) -> MarkdownizeProfile:
+    from genai_tk.extra.markdownize.selector import ConverterRule
+
+    rules = [ConverterRule(pathspec=p, converter=c) for p, c in extra_rules]
+    return MarkdownizeProfile(rules=[*rules, ConverterRule(pathspec="**/*", converter="markitdown")])
+
+
+@pytest.mark.fake_models
+def test_markdownize_flow_profile_change_for_other_types_keeps_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "data.json").write_text('{"name": "Ada"}', encoding="utf-8")
+    out = tmp_path / "out"
+    markdownize_flow(sources=str(src), md_output_dir=str(out), profile=_json_profile())
+
+    _forbid_markitdown(monkeypatch)
+    changed = _json_profile(("**/*.{xlsx,xlsb}", "messy_xls"))
+    manifest = markdownize_flow(sources=str(src), md_output_dir=str(out), profile=changed, force_stage="graph")
+    assert str(src / "data.json") in manifest.entries
+
+
+@pytest.mark.fake_models
+def test_markdownize_flow_reuses_markdown_for_same_bytes_under_new_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "out"
+    first = tmp_path / "Deal" / "a"
+    first.mkdir(parents=True)
+    (first / "data.json").write_text('{"name": "Ada"}', encoding="utf-8")
+    markdownize_flow(sources=str(first / "data.json"), md_output_dir=str(out), profile=_json_profile())
+
+    moved = tmp_path / "deal" / "b"
+    moved.mkdir(parents=True)
+    (moved / "renamed.json").write_bytes((first / "data.json").read_bytes())
+    _forbid_markitdown(monkeypatch)
+    manifest = markdownize_flow(sources=str(moved / "renamed.json"), md_output_dir=str(out), profile=_json_profile())
+
+    assert manifest.entries[str(moved / "renamed.json")].output_path == "renamed_json.md"
+    assert "Ada" in (out / "renamed_json.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.fake_models
+def test_markdownize_flow_reconverts_when_cached_output_is_missing(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "data.json").write_text('{"name": "Ada"}', encoding="utf-8")
+    out = tmp_path / "out"
+    markdownize_flow(sources=str(src), md_output_dir=str(out), profile=_json_profile())
+    (out / "data_json.md").unlink()
+
+    markdownize_flow(sources=str(src), md_output_dir=str(out), profile=_json_profile())
+    assert (out / "data_json.md").exists()
+
+
+@pytest.mark.fake_models
+def test_markdownize_flow_force_md_reconverts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "data.json").write_text('{"name": "Ada"}', encoding="utf-8")
+    out = tmp_path / "out"
+    markdownize_flow(sources=str(src), md_output_dir=str(out), profile=_json_profile())
+
+    async def _fresh(*args, **kwargs) -> str:
+        return "reconverted"
+
+    monkeypatch.setattr("genai_tk.extra.markdownize.markitdown_converter.MarkItDownConverter.convert", _fresh)
+    markdownize_flow(sources=str(src), md_output_dir=str(out), profile=_json_profile(), force_stage="md")
+    assert "reconverted" in (out / "data_json.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("legacy_fingerprint", "expected"),
+    [
+        ("**/*.{xlsx,xls,ods}->messy_xls;**/*->docling", True),
+        ("**/*.{xlsx,xls,ods}->messy_xls;**/*->mistral_ocr", False),
+    ],
+)
+def test_signature_compatible_with_legacy_profile_fingerprint(legacy_fingerprint: str, expected: bool) -> None:
+    from genai_tk.workflow.markdownize.cache import signature_compatible
+
+    assert signature_compatible(legacy_fingerprint, "docling@1234abcd", Path("x/scan.pdf")) is expected

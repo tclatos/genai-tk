@@ -119,6 +119,13 @@ async def create_langchain_agent(
     if not any(isinstance(mw, ToolOSErrorMiddleware) for mw in middlewares):
         middlewares.insert(1, ToolOSErrorMiddleware())
 
+    # Reject oversized / looping tool calls and abort on infrastructure failures (DB lock, permission...).
+    # Declare ToolCallGuardMiddleware in the profile to tune it, or with ``enabled: false`` to disable it.
+    from genai_tk.agents.langchain.middleware.tool_call_guard_middleware import ToolCallGuardMiddleware  # noqa: PLC0415
+
+    if not any(isinstance(mw, ToolCallGuardMiddleware) for mw in middlewares):
+        os_idx = next(i for i, mw in enumerate(middlewares) if isinstance(mw, ToolOSErrorMiddleware))
+        middlewares.insert(os_idx + 1, ToolCallGuardMiddleware())
 
     # 7. Backend (deep agents only; ignored for react/custom with a warning)
     backend_cfg = profile.backend or BackendConfig(type="none", root_dir=None, class_path=None, kwargs={})

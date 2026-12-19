@@ -87,6 +87,9 @@ _MIDDLEWARE_REGISTRY: dict[str, dict[str, Any]] = {
     "WrapUpMiddleware": {
         "class": "genai_tk.agents.langchain.middleware.wrap_up_middleware.WrapUpMiddleware",
     },
+    "ToolCallGuardMiddleware": {
+        "class": "genai_tk.agents.langchain.middleware.tool_call_guard_middleware.ToolCallGuardMiddleware",
+    },
 }
 
 

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from genai_tk.extra.markdownize.selector import MarkdownizeProfile
 from genai_tk.workflow.flow_cache.manifest import ManifestCache
+from genai_tk.workflow.markdownize.cache import find_reusable_record, reuse_record
 from genai_tk.workflow.markdownize.text import _normalize_markdown, _origin_comment
 from genai_tk.workflow.sources import ResolvedSourceFile
 
@@ -35,8 +36,17 @@ def _prepare_files(
     force: bool,
     already_processed: Callable[[str], bool] | None = None,
     code_version: str | None = None,
+    *,
+    output_dir: Path | None = None,
+    signature_for: Callable[[Path], str] | None = None,
 ) -> tuple[list[_FileToProcess], int]:
-    """Prepare files for processing, skipping unchanged entries in the cache."""
+    """Prepare files for processing, skipping unchanged entries in the cache.
+
+    When *output_dir* and *signature_for* are given, freshness is decided per file by
+    content hash + converter signature (see `genai_tk.workflow.markdownize.cache`), and
+    Markdown already produced for identical bytes under another path is reused.
+    Otherwise the record must match *code_version* exactly.
+    """
     from genai_tk.utils.hashing import buffer_digest
 
     to_process: list[_FileToProcess] = []
@@ -54,7 +64,33 @@ def _prepare_files(
             skipped += 1
             continue
 
-        if cache.is_fresh(str(rf.path), fingerprint=content_hash, force=force, code_version=code_version):
+        if output_dir is not None and signature_for is not None:
+            signature = signature_for(rf.path)
+            rec = None
+            if not force:
+                rec = find_reusable_record(
+                    cache,
+                    str(rf.path),
+                    content_hash=content_hash,
+                    signature=signature,
+                    path=rf.path,
+                    output_dir=output_dir,
+                )
+            if rec is not None:
+                route = "copy" if signature == "copy" else "convert"
+                rel_out, _ = _output_paths(rf.path, rf.root, output_dir, route=route)
+                reuse_record(
+                    cache,
+                    rec,
+                    str(rf.path),
+                    content_hash=content_hash,
+                    signature=signature,
+                    rel_out=rel_out,
+                    output_dir=output_dir,
+                )
+                skipped += 1
+                continue
+        elif cache.is_fresh(str(rf.path), fingerprint=content_hash, force=force, code_version=code_version):
             skipped += 1
             continue
 
