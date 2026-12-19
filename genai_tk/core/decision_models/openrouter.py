@@ -5,6 +5,7 @@ Communicates with OpenRouter's /api/alpha/decisions (or /systemone) endpoint.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -20,6 +21,17 @@ from genai_tk.core.decision_models.types import (
 from genai_tk.core.providers import get_provider_api_key
 
 _DEFAULT_OPENROUTER_URL = "https://openrouter.ai/api/alpha/decisions"
+
+# The Decisions API rejects question keys outside this set with an opaque 422
+# "Invalid request" (observed 2026-12: colons, as in navigator keys `file_x::1`).
+_SAFE_KEY = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+def _wire_keys(question_ids: list[str]) -> dict[str, str]:
+    """Map each question id to a key the API accepts, keeping safe ids unchanged."""
+    if all(_SAFE_KEY.fullmatch(q_id) for q_id in question_ids):
+        return {q_id: q_id for q_id in question_ids}
+    return {q_id: f"q{i}" for i, q_id in enumerate(question_ids)}
 
 
 class OpenRouterDecisionModel(BaseDecisionModel):
@@ -42,15 +54,22 @@ class OpenRouterDecisionModel(BaseDecisionModel):
 
     def _build_payload(self, request: ClassifierRequest) -> dict[str, Any]:
         serialized_state = serialize_decision_state(request.state)
+        wire = _wire_keys(list(request.questions))
         questions_payload: dict[str, Any] = {}
         for q_id, q in request.questions.items():
-            questions_payload[q_id] = q.model_dump(exclude_none=True)
+            questions_payload[wire[q_id]] = q.model_dump(exclude_none=True)
 
         return {
             "model": self.model,
             "state": serialized_state,
             "questions": questions_payload,
         }
+
+    @staticmethod
+    def _restore_keys(request: ClassifierRequest, answers: dict[str, Any]) -> dict[str, Any]:
+        """Map answers keyed by wire keys back to the caller's question ids."""
+        original = {wire: q_id for q_id, wire in _wire_keys(list(request.questions)).items()}
+        return {original.get(key, key): value for key, value in answers.items()}
 
     def _build_headers(self) -> dict[str, str]:
         headers = {
@@ -85,7 +104,7 @@ class OpenRouterDecisionModel(BaseDecisionModel):
             response = ClassifierResponse.model_validate(
                 {
                     "model": data.get("model", self.model),
-                    "answers": data.get("answers", {}),
+                    "answers": self._restore_keys(request, data.get("answers", {})),
                     "usage": data.get("usage", {}),
                     "provider": data.get("provider", "openrouter"),
                     "request_id": data.get("id"),
@@ -115,7 +134,7 @@ class OpenRouterDecisionModel(BaseDecisionModel):
             response = ClassifierResponse.model_validate(
                 {
                     "model": data.get("model", self.model),
-                    "answers": data.get("answers", {}),
+                    "answers": self._restore_keys(request, data.get("answers", {})),
                     "usage": data.get("usage", {}),
                     "provider": data.get("provider", "openrouter"),
                     "request_id": data.get("id"),

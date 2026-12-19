@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — [Semantic V
 
 ## [Unreleased]
 
+- **OpenRouter decision model: question-id aliasing.** In December 2026 the OpenRouter
+  Decisions API started rejecting question keys that contain a colon with an opaque
+  `422 Invalid request`. DocGraph navigation keys its questions `file_<id>::<n>`, so every
+  `navigate_folder` call failed and agents silently fell back to TOC browsing.
+  [genai_tk/core/decision_models/openrouter.py](genai_tk/core/decision_models/openrouter.py)
+  now sends `q0..qN` aliases whenever an id is outside `[A-Za-z0-9_.-]` and maps the
+  answers back, so callers keep their own ids.
+
 - **Tool-call guard against loops and infrastructure failures:** the La Poste extraction
   rerun showed that containing `E2BIG` was not enough — a looping model kept emitting
   megabyte-long arguments and identical calls until its budget was gone, and agents hitting

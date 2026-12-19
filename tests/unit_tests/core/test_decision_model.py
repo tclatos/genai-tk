@@ -206,6 +206,31 @@ def test_edenai_decision_model_wire_format() -> None:
 
 
 @pytest.mark.unit
+def test_openrouter_aliases_question_ids_the_api_rejects() -> None:
+    """Ids with colons (navigator keys like `file_x::1`) are sent as safe aliases and mapped back."""
+    from unittest.mock import MagicMock, patch
+
+    from genai_tk.core.decision_models.openrouter import OpenRouterDecisionModel
+
+    model = OpenRouterDecisionModel(model="cloudflare/clef-flash", api_key="mock-key")  # type: ignore[arg-type]
+    req = ClassifierRequest(
+        state="Service desk hours table.",
+        questions={"file_a::1": Noul(instructions="Relevant?"), "file_a::2": Noul(instructions="Relevant?")},
+    )
+    mock_resp = MagicMock()
+    mock_resp.is_success = True
+    mock_resp.json.return_value = {
+        "answers": {"q0": {"type": "noul", "noul": 0.9}, "q1": {"type": "noul", "noul": 0.1}}
+    }
+
+    with patch("httpx.Client.post", return_value=mock_resp) as mock_post:
+        res = model.invoke(req)
+
+    assert set(mock_post.call_args.kwargs["json"]["questions"]) == {"q0", "q1"}
+    assert res.nouls["file_a::1"].noul == 0.9
+
+
+@pytest.mark.unit
 def test_laya_decision_model_server_mode_wire_format() -> None:
     """Test LayaDecisionModel in server mode targeting laya-serve /v1/systemone."""
     from unittest.mock import MagicMock, patch
